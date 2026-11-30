@@ -1,217 +1,168 @@
-# Dish Finder: an AI food helper for a Wolt-like app
+# Dish Finder — AI Food Helper
 
-## 1. Business
+## Business
+Dish Finder is an AI food helper for a Wolt-like delivery marketplace. It targets users who are hungry but undecided: they scroll through many dishes, repeat familiar orders, or leave without ordering. Cuisine and restaurant filters do not capture intent such as “something light, not pizza again.” The helper aims to turn that intent into a relevant dish quickly while helping users discover restaurants they have not tried.
 
-- **Product:** a food-delivery marketplace like Wolt, where users browse many restaurants and order.
-- **Users:** people who are hungry and undecided. They open the app, scroll, and either reorder the same thing or close the app without ordering.
-- **Problem:** choice overload. Hundreds of dishes, and filters by cuisine or restaurant don't capture "something light, not pizza again, not from that place."
-- **This project:** the **Food Helper**, which goes from "I don't know what I want" to one specific dish in under a minute.
+**Business hypotheses:** improve helper-to-order conversion, reduce time to decision, and increase discovery of new-to-user restaurants. The demo tracks mock-order conversion, time to dish selection, session abandonment, and new-to-user restaurant selections. A single demo user cannot prove commercial impact.
 
-**Business value** (hypotheses; the system logs each KPI)
+## Solution and scope
+The helper recommends individual dishes using code-based filtering/ranking plus retrieval-augmented LLM reranking, explanations, and free-text preference parsing. Session feedback changes current intent; mock orders update long-term preferences.
 
-| Lever | Evidence | KPI |
-|---|---|---|
-| Convert undecided sessions | Personalized recs: users >25% more likely to order ([DoorDash via VentureBeat](https://venturebeat.com/ai/doordash-sees-25-lift-from-ai-recommendations)); AI assistant +15% conversion on open-ended queries ([InfoQ](https://infoq.com/news/2026/07/doordash-ai-ask-assistant)) | Helper sessions → order |
-| Retention | Personalization: typically 10–15% revenue lift, mostly via repeat use ([McKinsey](https://www.mckinsey.com/business-functions/growth-marketing-and-sales/our-insights/the-value-of-getting-personalization-right-or-wrong-is-multiplying)) | Repeat helper use per user per week |
-| Merchant discovery | Dish-level suggestions surface smaller restaurants ([DoorDash](https://careersatdoordash.com/?p=15516)) | Orders from restaurants new to the user |
+**MVP:** one preconfigured demo user; onboarding/preferences; seeded menu; recommendations; feedback; free text; basic UI; mock orders. No registration, authentication, or multi-user support. The demo profile can be reset.
 
-## 2. Solution
+**Out of scope:** payments, restaurant order submission, delivery, live availability, reviews, user-uploaded menus, and guaranteed allergy safety. Recommendations reflect catalog tags only; tags may be incomplete or incorrect. Do not present the feature as an allergy-safety tool.
 
-**Does:** suggests specific dishes (not restaurants) that respect hard constraints, lean toward the user's tastes, and match what they want now. The user narrows with 👍/👎, yes/no questions, or free text.
-
-**Does not:** take payments, send orders to restaurants, handle delivery, track live availability, or show reviews. Menus are seeded and "Order" creates a mock record. Allergy safety is **not** guaranteed: filters rely on menu tags.
-
-## 3. User flow
+## Main user flow
 
 ```mermaid
 flowchart TD
-    A[Onboarding: hard prefs + a few favorites] --> B[Press Food Helper]
-    B --> C[System: 2 suggestions from preferables + history]
-    C -->|Tap a dish| O[Order page → mock order placed]
-    C -->|Thumbs up / down| D[Session wants updated: more / less like this]
-    D -->|optional after 👎| N[Never show: restaurant / dish / ingredient → hard prefs]
-    N --> E
-    D --> E[3–4 new suggestions]
-    E --> C
-    C -->|Assistant button| Q[Yes/No question that best splits the remaining candidates]
-    Q --> D
-    C -->|Free text: 'something warm, not too heavy'| P[LLM parses text into structured wants]
-    P --> D
-    O --> L[Profile learns: preferables updated from the order]
+    A[Demo profile: favorites and exclusions] --> B[Start helper session]
+    B --> C[2 dish suggestions with reasons]
+    C -->|Select dish| D[Dish details / mock order]
+    D --> E[Profile saves order and updates preferences]
+    C -->|👍 / 👎| F[Update session intent]
+    C -->|Yes / no| G[Update session preference]
+    C -->|Free text| H[LLM parses structured intent]
+    F --> I[3–4 new suggestions, if available]
+    G --> I
+    H --> I
+    I --> C
+    C -->|👎 → Never show| J[Save persistent exclusion]
+    J --> I
 ```
-
-**Feedback semantics**
 
 | Signal | Scope | Effect |
 |---|---|---|
-| 👍 / 👎 | Session only | "More / less like this": shifts current wants; never bans anything by itself |
-| Yes/no answer, free text | Session only | Adds or removes required tags (e.g. `temperature:hot_dish`, `diet:vegetarian`, `cuisine:chinese`) |
-| Order placed | Long-term | Increases preferable weight for the dish's tags and restaurant |
-| 👎 → optional "Never show" menu (restaurant / dish / ingredient) | Long-term | Adds to the ban/hate list immediately; the current results are refreshed |
-| Edit hard prefs (settings) | Long-term | Add or remove bans and hated foods at any time |
+| 👍 / 👎 | Session | Adjusts vector/tag weights; does not permanently ban a dish |
+| Yes / no | Session | Increases/decreases the asked-about tag's weight |
+| Free text | Session | Parses required, excluded, and preferred tags |
+| Mock order | Long-term | Increases preference weights for the dish's tags and restaurant |
+| 👎 → Never show / Settings | Long-term | Adds or edits banned restaurants/dishes and hated ingredients |
 
-## 4. Service architecture
+## Service architecture
 
 ```mermaid
 flowchart LR
-    UI[Web UI] -->|HTTP/JSON| REC[Recommender service]
-    UI -->|HTTP/JSON| PROF[Profile service]
-    UI -->|HTTP/JSON| CAT[Catalog service]
-    REC -->|HTTP| CAT
-    REC -->|HTTP| PROF
+    UI[Web UI] -->|HTTP/JSON| REC[Recommender]
+    UI -->|HTTP/JSON| PROF[Profile]
+    UI -->|HTTP/JSON| CAT[Catalog]
+    REC -->|HTTP/JSON: menu snapshot| CAT
+    REC -->|HTTP/JSON: profile and orders| PROF
     REC -->|HTTPS| LLM[(LLM API)]
-    REC -.traces.-> LF[(Langfuse)]
-    CAT -->|menu.uploaded| SQS[[SQS queue + DLQ]]
-    SQS --> ENR[Enrichment worker - container]
-    ENR -->|HTTPS| LLM
-    ENR -->|PATCH dish tags + embedding| CAT
+    REC -. traces .-> LF[(Langfuse)]
 ```
 
-| Service | Responsibility | Owns |
-|---|---|---|
-| **Catalog** (FastAPI) | Restaurants, dishes, similarity search (in-memory cosine) | `restaurant`, `dish`, `dish_tag`, dish embeddings (float array column) |
-| **Profile** (FastAPI) | Users, onboarding, preferences, and orders | `user`, `hard_pref`, `preferable`, `order` |
-| **Recommender** (FastAPI) | Helper sessions, scoring, the assistant, and all user-facing LLM calls | `session`, `session_event`; the LLM API key |
-| **Enrichment worker** (container, SQS) | Tags new dishes against the fixed vocabulary and computes embeddings | No data of its own; writes through the Catalog API |
-| **Web UI** | Onboarding, helper screen, order page | — |
-
-**AI pattern:** RAG over the menu catalog: retrieval + scoring pick candidates; the LLM reranks and explains, seeing only those dishes. Traced in Langfuse.
-
-**Recommendation pipeline** (inside Recommender):
-
-1. **Hard filter (code):** drop dishes from banned restaurants or with hated ingredients or tags. The LLM never sees filtered dishes.
-2. **Retrieve + score (code):** in-memory cosine over all remaining dishes (NumPy), then on the top ~100: `score = w1·cos(want_vec, dish_vec) + w2·tag_match(session_wants) + w3·preferable_match + w4·order_history − w5·already_shown`.
-3. **LLM rerank:** the top ~10 candidates plus the session context go to the LLM, which returns the top 2–4 with a one-line reason each, at most one dish per restaurant per set. If the LLM times out or returns invalid output, fall back to the score order.
-
-**Assistant** (plain functions; *stretch:* LangGraph agent with tools `search_dishes`, `get_user_prefs`, `record_feedback`):
-
-- **Question selection:** among the remaining candidates, find the tags whose yes/no split is closest to 50/50 (highest information gain). The LLM chooses the most natural of the top 3 and phrases it as a question.
-- **Free text:** one LLM call with structured output turns the text into `{include_tags, exclude_tags}` (vocabulary tags only), which is merged into the session wants.
-- **Thumbs:** Rocchio update, `want_vec += α·dish_vec` (👍) or `−= β·dish_vec` (👎), plus ± on the dish's tags.
-
-**Tag vocabulary (fixed):** enrichment output is validated with Pydantic enums; anything else is rejected. Each group maps to a yes/no question ("Something light?").
-
-| Group | Allowed values |
+| Component | Responsibility and data ownership |
 |---|---|
-| cuisine | italian, chinese, japanese, indian, mexican, middle_eastern, american, thai, … |
-| diet | vegetarian, vegan, gluten_free, kosher |
-| spice | none, mild, medium, hot |
-| temperature | hot_dish, cold_dish |
-| weight | light, heavy |
-| flavor | savory, sweet, sour, umami |
-| price | budget, mid, premium |
-| ingredient | normalized list (cilantro, mushrooms, pork, peanuts, …) |
+| **Catalog (FastAPI)** | Restaurants, dishes, normalized tags, and stored dish embeddings; exposes published menu data. |
+| **Profile (FastAPI)** | The demo user's favorites, persistent exclusions, soft preferences, and mock orders. |
+| **Recommender (FastAPI)** | Sessions/events, in-memory retrieval index, filtering, scoring, question selection, and all user-facing LLM calls. |
+| **Web UI** | Onboarding, settings, helper, dish details, and mock-order screens. |
 
-**Seed data:** [MenuVision](https://huggingface.co/datasets/erezmelzer/MenuVision) (MIT, ~10k synthetic dishes with cuisine, ingredients, diet, spice, flavor, price range)
-- Seed script: sample ~1,000 dishes → ~50 invented restaurants → ILS prices → map columns to the vocabulary
-- Enrichment worker adds the groups the dataset lacks (temperature, weight)
-- Embeddings use the Recommender's own model (not the dataset's vectors), so dishes and free text share one vector space
+**Ownership and data flow:** Recommender owns similarity retrieval and ranking. It loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index at startup and refreshes it periodically. Catalog and Profile remain their respective sources of truth. Each service accesses only its own database schema; cross-service data is obtained over HTTP.
 
-## 5. Requirements
+**Embeddings:** use one fixed, versioned embedding model for dishes and user text. The seed process generates dish embeddings and stores the model identifier with each vector; Recommender uses the same model for text/query embeddings. A session vector starts from the demo user's favorite-dish embeddings and is updated by feedback. Without favorites, ranking falls back to tags and profile preferences until the user supplies intent.
 
-**Functional**
+## Recommendation and AI behavior
 
-| # | Requirement |
+1. **Load context:** Recommender fetches the demo profile and current catalog snapshot. If Profile or Catalog is unavailable, return `UNAVAILABLE`; never ignore exclusions to keep the helper running.
+2. **Filter in code:** remove dishes matching persistent exclusions (banned restaurant/dish, hated ingredient) or session-required/excluded tags.
+3. **Retrieve and score in code:** cosine similarity plus weighted tag matches, long-term preferences, and a small new-to-user restaurant novelty signal. Previously shown dishes are excluded for the rest of the session. Send at most 10 eligible candidates to the LLM.
+4. **LLM rerank:** the LLM sees only eligible candidates and session intent. It returns structured JSON with candidate IDs and short explanations grounded in supplied catalog fields. It may select only supplied IDs.
+5. **Validate in code:** accept only unique IDs from the eligible shortlist; recheck exclusions, already-shown status, and at most one dish per restaurant per suggestion set. On timeout or invalid output, use deterministic score order. The LLM never decides eligibility.
+6. **Return results:** 2 initial suggestions or 3–4 after feedback, when enough candidates exist. If none remain, explain why and offer to broaden session preferences.
+
+**Assistant behavior:**
+- **Yes/no questions:** code selects a tag that most evenly splits remaining candidates (closest to 50/50); a fixed template phrases it. Answers affect session weights only.
+- **Free text:** one LLM call returns `{required_tags, excluded_tags, preferred_tags}` using the fixed vocabulary. Code applies required/excluded tags and scores preferred tags. Invalid/unmappable output is rejected and the user is asked to rephrase; constraints are never guessed.
+- **Thumbs:** Rocchio-style update: `want_vec += α × dish_vec` for 👍 or `want_vec -= β × dish_vec` for 👎, followed by normalization; adjust related tag weights. Session-only.
+- **Order:** UI sends the selected dish through Recommender. Recommender verifies it was shown and remains eligible, fetches canonical metadata from Catalog, then asks Profile to save the mock order and update long-term preferences.
+
+**Fixed tag vocabulary:** `cuisine`, `diet` (vegetarian, vegan, gluten_free, kosher), `spice`, `temperature`, `weight`, `flavor`, `price`, `dish_type` (pizza, salad, soup, burger, etc.), and normalized `ingredient` values. All tags are validated against the vocabulary. Missing ingredient tags do not mean a dish is allergen-free.
+
+## Functional requirements
+
+| ID | Requirement |
 |---|---|
-| FR1 | A user can register and complete onboarding: hated foods, banned restaurants, favorites |
-| FR2 | A user can view and edit their hard prefs and preferables in settings |
-| FR2a | From a 👎, one tap bans the restaurant or dish, or marks an ingredient as hated; applies immediately and permanently |
-| FR3 | Food Helper returns 2 initial dish suggestions, each with a reason |
-| FR4 | 👍/👎 on a suggestion returns 3–4 new suggestions that reflect the feedback |
-| FR5 | The assistant asks yes/no questions; each answer narrows the candidates |
-| FR6 | The assistant accepts free text and turns it into session wants |
-| FR7 | Tapping a suggestion opens the order page; "Order" creates a mock order |
-| FR8 | Placed orders update the user's preferables |
-| FR9 | An admin uploads a menu (JSON); dishes are tagged and embedded asynchronously |
-| FR10 | A dish is never suggested twice in the same session unless the user goes back to it |
+| FR1 | Complete onboarding for the preconfigured demo profile with favorite dishes and persistent exclusions. |
+| FR2 | View/edit favorites, soft preferences, and persistent exclusions in settings. |
+| FR3 | Return 2 initial dish suggestions with reasons, when eligible dishes exist. |
+| FR4 | Thumbs update session intent and return 3–4 new suggestions when available; thumbs alone never create persistent bans. |
+| FR5 | Ask a yes/no question selected by information gain; the answer changes session preferences only. |
+| FR6 | Parse free text into validated required, excluded, and preferred tags. |
+| FR7 | Open dish details and create a mock order. |
+| FR8 | Update long-term preferences after a mock order. |
+| FR9 | “Never show” persists a restaurant/dish ban or hated ingredient and applies it to the next recommendation request. |
+| FR10 | Never suggest the same dish twice in one session. |
+| FR11 | MVP menu is seeded; menu upload and automatic enrichment are not required. |
 
-**Non-functional**
+## Non-functional requirements
 
-| # | Requirement |
+| ID | Requirement |
 |---|---|
-| NFR1 | **Safety of hard prefs:** 0 suggestions may violate hard prefs; enforced in code and covered by tests |
-| NFR2 | Latency: suggestions p95 < 3 s with the LLM, < 500 ms on the fallback path |
-| NFR3 | Resilience: an LLM failure or timeout (2.5 s) falls back to score-only results; the helper never errors out |
-| NFR4 | Observability: every LLM call is traced in Langfuse (prompt, output, latency, tokens, cost); service logs go to CloudWatch (*stretch:* alarms) |
-| NFR5 | Enrichment is idempotent; failed messages go to the DLQ after 3 retries |
-| NFR6 | Cost: average LLM cost per helper session is tracked and below $0.01 |
-| NFR7 | Scale: helper latency excluding the LLM stays < 100 ms with 10,000 dishes (the LLM sees only the top ~10) |
-| NFR8 | Baseline: structured errors `{error: {code, message, details}}`; secrets in SSM, never in the repo |
+| NFR1 | **Constraint enforcement:** no result conflicts with recorded persistent exclusions or session-required/excluded tags. Enforce before and after reranking; test with property-based tests. Guarantee is limited to catalog metadata, not real-world allergen safety. |
+| NFR2 | **Latency:** recommendation p95 < 3 s with the LLM; deterministic fallback p95 < 500 ms. At most one LLM call per user action: free-text parsing or recommendation reranking. |
+| NFR3 | **Resilience:** LLM timeout (2.5 s), invalid JSON, or invalid IDs trigger deterministic fallback. Profile/Catalog failures return structured `UNAVAILABLE`, not potentially unsafe results. |
+| NFR4 | **Observability:** trace every LLM call in Langfuse (prompt/version, output, latency, tokens, cost); send service logs to CloudWatch. Do not log secrets or unnecessary personal data. |
+| NFR5 | **Cost:** track model/API cost per helper session; target average < USD 0.01, subject to selected model and measured usage. Configure token and call limits. |
+| NFR6 | **Scale:** local retrieval/scoring p95 < 100 ms (excluding model/network calls) with 10,000 dishes; benchmark separately. LLM sees at most 10 candidates. |
+| NFR7 | **Errors/secrets:** return `application/problem+json` (RFC 9457) with stable codes `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`. Store secrets in SSM Parameter Store, never in the repo. |
 
-## 6. Data model
+## Data model
 
 | Entity | Key fields | Owner |
 |---|---|---|
 | `restaurant` | id, name, cuisine, active | Catalog |
-| `dish` | id, restaurant_id, name, description, price, embedding (float[]), enriched_at | Catalog |
-| `dish_tag` | dish_id, group, value (from the fixed vocabulary, e.g. `spice:hot`, `ingredient:cilantro`) | Catalog |
-| `user` | id, name, created_at | Profile |
-| `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_tag`), value, source (`onboarding` / `settings` / `feedback`) | Profile |
-| `preferable` | user_id, type (`tag` / `restaurant`), value, weight | Profile |
-| `order` | id, user_id, dish_id, created_at (mock) | Profile |
-| `session` | id, user_id, want_vec, tag_weights, shown_dish_ids, status | Recommender |
-| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `pick`), payload, ts | Recommender |
+| `dish` | id, restaurant_id, name, description, price, embedding, embedding_model, published | Catalog |
+| `dish_tag` | dish_id, group, value | Catalog |
+| `demo_user` | id, created_at | Profile |
+| `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source | Profile |
+| `preferable` | user_id, type (`dish` / `tag` / `restaurant`), value, weight | Profile |
+| `order` | id, user_id, dish_id, created_at, mock=true | Profile |
+| `session` | id, user_id, want_vec, required/excluded/preferred tags, shown_dish_ids, status | Recommender |
+| `session_event` | session_id, type, payload, created_at | Recommender |
 
-## 7. Cloud architecture (AWS)
+The MVP has one seeded demo user, no credentials, and no multi-user authorization. Profile commits the mock order and its preference updates together. Recommender never reads another service's tables directly.
+
+## AWS deployment
 
 ```mermaid
 flowchart TB
-    U[Browser] -->|HTTPS| EC2
+    U[Browser] -->|HTTPS| N[EC2: nginx + Web UI]
     subgraph VPC
       subgraph Public subnet
-        EC2[EC2: Docker Compose<br/>nginx + UI, catalog, profile, recommender, enrichment worker]
+        N --> API[Docker Compose: Catalog, Profile, Recommender]
       end
       subgraph Private subnet
-        RDS[(RDS PostgreSQL<br/>schema per service)]
+        DB[(RDS PostgreSQL<br/>schema per service)]
       end
     end
-    EC2 --> RDS
-    EC2 -->|SendMessage / ReceiveMessage| SQS[[SQS menu-enrichment + DLQ]]
-    EC2 --> CW[CloudWatch Logs]
-    EC2 --> SSM[SSM Parameter Store: secrets]
-    GH[GitHub Actions] -->|CD on merge to main| EC2
+    API --> DB
+    API --> CW[CloudWatch Logs]
+    API --> SSM[SSM Parameter Store]
+    API --> EXT[Langfuse and external LLM API]
+    GH[GitHub Actions] -->|CD on merge to main| EC2[EC2 deployment]
 ```
 
-- **EC2:** everything runs in Docker Compose behind nginx; the instance role grants SQS, SSM and CloudWatch access.
-- **RDS:** one PostgreSQL instance, one schema per service; cross-service data goes only through HTTP.
-- **Design note:** pgvector and Lambda were deferred. In-memory cosine is instant at ~1,000 dishes (benchmarked at 10k), and one deploy target keeps CD simple. Both can be swapped in without API changes.
+- EC2 runs nginx, UI, and the three FastAPI services in Docker Compose. Only nginx is public; RDS is private and accepts connections only from the application security group.
+- One RDS PostgreSQL instance has a separate schema per service. Services access only their own schema.
+- The EC2 role has least-privilege CloudWatch/SSM access; LLM and Langfuse credentials are loaded from SSM at runtime.
+- GitHub Actions runs CI on every PR and CD to EC2 on merge to `main`. Work in feature branches and PRs from day one; do not commit directly to `main`.
 
-## 8. Test plan
+## Test plan
 
-| Level | What | How |
-|---|---|---|
-| Unit | Scoring formula, Rocchio update, question selection (info gain), hard filter, vocabulary validation | pytest with fixed fixtures |
-| Benchmark | NFR7: load the full MenuVision set (~10k dishes) and measure the pipeline without the LLM | pytest-benchmark, run on demand |
-| Property | **No suggestion ever violates hard prefs**, whatever the LLM returns (including a malicious rerank output) | `hypothesis`: random prefs + catalogs, LLM mocked to return banned items |
-| Contract (*stretch*) | Recommender ↔ Catalog/Profile calls match the OpenAPI specs | Schemas in `contracts/openapi/*.json`, validated in CI |
-| Async | Enrichment handler: idempotent, bad LLM output → retry → DLQ | Handler unit tests with mocked LLM; `moto` for SQS |
-| LLM fallback | Timeout or invalid JSON → score-only results | Mocked LLM client injected through dependency injection |
-| AI eval (*stretch*) | ~20 scripted scenarios ("vegetarian, wants spicy, hates cilantro") → the top-3 must satisfy the scenario | Run on demand against the real LLM, results traced in Langfuse; not in CI |
-| E2E smoke | Onboarding → helper → 👎 → question → order | Runs after each deploy against EC2 |
-
-CI on every PR runs everything above except benchmark, AI eval and E2E, with the LLM, Langfuse and SQS mocked.
-
-## 9. Scope: must / stretch
-
-| Must (demo at review) | Stretch (only after must is deployed) |
+| Level | Coverage |
 |---|---|
-| Onboarding, settings, "Never show" from 👎 | LangGraph agent wrapping the assistant functions |
-| Helper: filter → score → LLM rerank with reasons, plus fallback | AI eval suite (~20 scenarios) in Langfuse |
-| Thumbs (Rocchio), yes/no questions (info gain), free text | OpenAPI contract tests |
-| Mock order → preferables update | CloudWatch alarms (DLQ depth, 5xx) |
-| SQS enrichment worker + DLQ; seed data tagged by script | pgvector / Lambda (see design note) |
-| Langfuse tracing, structured errors, CI on PR, CD to EC2 | Menu-upload admin UI (API-only in must) |
+| Unit | Filtering, scoring, Rocchio updates, tag validation, question selection, and final LLM-output validation. |
+| API/integration | Endpoints, persistence, structured errors, and HTTP communication among Recommender, Catalog, and Profile. |
+| Property | Random catalogs/preferences prove no result violates constraints, even when mocked LLM returns banned, unknown, duplicate, or non-candidate IDs. |
+| LLM fallback | Mock timeout, invalid JSON, and invalid IDs; verify score-only fallback and safe parser failure. |
+| AI evaluation | About 20 fixed scenarios measure constraint compliance, relevance, and diversity separately. Run against the real model on demand and inspect traces in Langfuse. |
+| Performance | Benchmark local retrieval/scoring with 10,000 dishes, excluding model/network latency. |
+| E2E smoke | Deployed flow: onboarding → recommendations → feedback/question/free text → Never show → mock order → updated preferences. |
 
-**Plan** (AI-assisted coding, ~6 days of work; assumes approval by 03-12)
+CI on every PR runs unit, API/integration, property, and mocked fallback tests. Real-model evaluation, performance benchmarks, and deployed E2E run separately; external dependencies are mocked in CI.
 
-| Date | Milestone |
-|---|---|
-| 04-12 | Repo, Compose, CI, CD to EC2, RDS: a merge to `main` deploys |
-| 05-12 | Catalog + Profile; seed script (~1,000 dishes) |
-| 06-12 | Recommender pipeline + fallback + Langfuse; hard-filter property test first |
-| 07-12 | Thumbs, "Never show", questions, free text |
-| 08-12 | SQS worker + DLQ; orders → preferables |
-| 09-12 | UI |
-| 10-12 | E2E on EC2, prompt/weight tuning, 10k benchmark |
-| 11-12 | Buffer / one stretch item |
-| 12-12 | Freeze, update spec, submit |
+## Stretch (only after MVP works)
+
+Admin JSON menu upload → SQS queue → container worker. The worker validates tags, generates embeddings, and writes through Catalog API. Processing is idempotent; failed messages retry up to 3 times before the DLQ. A dish is not recommended until enrichment is complete. Other stretch items: CloudWatch alarms (including DLQ depth), OpenAPI contract tests, optional LangGraph orchestration, or pgvector if the catalog outgrows the in-memory index.
