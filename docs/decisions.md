@@ -64,11 +64,11 @@ Decisions made while writing the spec, with the reasons and the alternatives rej
 | D31 | Property test: no result ever violates exclusions, even if the mocked LLM returns banned, unknown or duplicate IDs | The one guarantee AI-written code could silently break | Example-based tests only |
 | D32 | AI eval: ~20 scenarios with acceptance criteria; metrics are compliance, **hit@2**, diversity and ungrounded-reason rate; **agent vs score-only** | Measures whether the AI is actually useful, not just whether it follows rules | Compliance-only evaluation |
 
-## Open decisions (settle in M0)
+## Tooling and providers (settled in M0)
 
-| Topic | Options | Notes |
-|---|---|---|
-| LLM provider | OpenAI / Anthropic / whatever the course uses | Must support structured JSON output; keep it behind an interface |
-| Embedding model | e.g. OpenAI `text-embedding-3-small` | Must be pinned and versioned (D23) |
-| Frontend | Plain HTML + JS served by nginx, or a small React/Vite app | Kept simple: one page with a few screens |
-| Python dependency tool | uv / pip-tools / poetry | One tool for all services |
+| # | Decision | Why | Rejected |
+|---|---|---|---|
+| D33 | **LLM: Anthropic Claude**, Haiku 5.5 for the per-action agent calls (`claude-haiku-5-5`), behind a provider interface | Cheap and fast enough for the < $0.01 per session target; structured output via tool use; the interface keeps it swappable | OpenAI (kept as a swap option, not built) |
+| D34 | **Embeddings: AWS Bedrock default embedding model**, Amazon Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`), fixed 1024 dimensions, model ID stored with each vector | Same AWS account and IAM role as the rest of the deploy; no second provider key. Titan V2 is Bedrock's default embedding model | OpenAI `text-embedding-3-small` (second key); local sentence-transformers (adds model weight to the EC2 image and CPU load) |
+| D35 | **Frontend: Next.js** (TypeScript), built as a standalone server and routed by nginx | The user chose it; standalone output keeps the container small | Plain HTML + JS (simpler but no component structure); Vite SPA |
+| D36 | **Python dependencies: uv**, one `pyproject.toml` and `uv.lock` per service, Python 3.12 | Fast, lockfiles, same commands in CI and Docker | pip-tools; poetry |
