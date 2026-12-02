@@ -27,7 +27,9 @@ def upgrade() -> None:
     op.create_table(
         "dish",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("restaurant_id", sa.Integer(), sa.ForeignKey(f"{S}.restaurant.id"), nullable=False),
+        sa.Column(
+            "restaurant_id", sa.Integer(), sa.ForeignKey(f"{S}.restaurant.id"), nullable=False
+        ),
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("description", sa.Text()),
         sa.Column("price", sa.Numeric(8, 2), nullable=False),

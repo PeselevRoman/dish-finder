@@ -1,3 +1,6 @@
+import hashlib
+import subprocess
+import sys
 from collections.abc import Iterator
 from decimal import Decimal
 
@@ -54,9 +57,13 @@ def engine(temp_engine: Engine) -> Engine:
             ]
         )
         s.flush()
-        s.add_all([DishTag(dish_id=1, group="diet", value="vegan"),
-                   DishTag(dish_id=1, group="diet", value="halal"),
-                   DishTag(dish_id=1, group="spice", value="mild")])
+        s.add_all(
+            [
+                DishTag(dish_id=1, group="diet", value="vegan"),
+                DishTag(dish_id=1, group="diet", value="halal"),
+                DishTag(dish_id=1, group="spice", value="mild"),
+            ]
+        )
         s.commit()
     return temp_engine
 
@@ -161,12 +168,74 @@ def test_snapshot_of_empty_catalog_is_empty_not_error(client: TestClient, engine
     assert body["dishes"] == []
     assert body["embedding_model"] is None
     assert body["dimensions"] is None
-    assert len(body["version"]) == 64
+    # layout: "<ids joined by ','>\n<model>\n<count>" -> "\n\n0" when empty
+    assert body["version"] == hashlib.sha256(b"\n\n0").hexdigest()
 
 
-@pytest.mark.parametrize(
-    "change", [{"embedding_model": "other-model"}, {"embedding": vec(1, 512)}]
-)
+def test_snapshot_version_matches_documented_hash(client: TestClient) -> None:
+    # Hashed string layout: "<sorted ids joined by ','>\n<embedding model>\n<row count>"
+    expected = hashlib.sha256(f"1,2,3,4,5\n{MODEL}\n5".encode()).hexdigest()
+    assert client.get("/snapshot").json()["version"] == expected
+
+
+def test_snapshot_version_changes_when_only_model_changes(
+    client: TestClient, engine: Engine
+) -> None:
+    before = client.get("/snapshot").json()["version"]
+    with Session(engine) as s:
+        s.execute(update(Dish).values(embedding_model="model-2"))
+        s.commit()
+    after = client.get("/snapshot").json()
+    assert after["version"] == hashlib.sha256(b"1,2,3,4,5\nmodel-2\n5").hexdigest()
+    assert after["version"] != before
+
+
+def test_unknown_or_miscased_cuisine_is_422_validation(client: TestClient) -> None:
+    for value in ("Italian", "klingon"):
+        r = client.get("/dishes", params={"cuisine": value})
+        assert r.status_code == 422
+        assert r.headers["content-type"].startswith("application/problem+json")
+        assert r.json()["code"] == "VALIDATION"
+
+
+def test_valid_cuisine_still_filters(client: TestClient) -> None:
+    ids = [d["id"] for d in client.get("/dishes", params={"cuisine": "japanese"}).json()]
+    assert ids == [4, 5]
+
+
+def test_routes_importable_first_in_fresh_interpreter() -> None:
+    subprocess.run([sys.executable, "-c", "import app.routes"], check=True)
+
+
+def test_main_get_session_is_the_override_key(engine: Engine) -> None:
+    from app import deps
+
+    assert get_session is deps.get_session
+
+    def override() -> Iterator[Session]:
+        with Session(engine) as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    try:
+        with TestClient(app) as c:
+            assert c.get("/restaurants/1").status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_snapshot_null_model_with_embedding_is_500_internal(
+    client: TestClient, engine: Engine
+) -> None:
+    with Session(engine) as s:
+        s.execute(update(Dish).where(Dish.id == 2).values(embedding_model=None))
+        s.commit()
+    r = client.get("/snapshot")
+    assert r.status_code == 500
+    assert r.json()["code"] == "INTERNAL"
+
+
+@pytest.mark.parametrize("change", [{"embedding_model": "other-model"}, {"embedding": vec(1, 512)}])
 def test_snapshot_inconsistent_embeddings_is_500_internal(
     client: TestClient, engine: Engine, change: dict[str, object]
 ) -> None:

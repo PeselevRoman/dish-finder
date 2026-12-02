@@ -3,11 +3,12 @@ from collections import defaultdict
 from typing import Annotated
 
 from dish_common import NotFoundError
+from dish_common.vocabulary import Cuisine
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.main import get_session
+from app.deps import get_session
 from app.models import Dish, DishTag, Restaurant
 from app.schemas import DishOut, RestaurantOut, Snapshot, SnapshotDish
 
@@ -73,13 +74,13 @@ def get_restaurant(restaurant_id: int, session: SessionDep) -> Restaurant:
 @router.get("/dishes", response_model=list[DishOut])
 def list_dishes(
     session: SessionDep,
-    cuisine: str | None = None,
+    cuisine: Cuisine | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[DishOut]:
     stmt = _published_dishes()
     if cuisine is not None:
-        stmt = stmt.where(Restaurant.cuisine == cuisine)
+        stmt = stmt.where(Restaurant.cuisine == cuisine.value)
     rows = session.execute(stmt.order_by(Dish.id).limit(limit).offset(offset)).all()
     tags = _tags(session, [dish.id for dish, _ in rows])
     return [_dish_out(dish, restaurant, tags.get(dish.id, {})) for dish, restaurant in rows]
@@ -100,6 +101,8 @@ def get_snapshot(session: SessionDep) -> Snapshot:
         _published_dishes().where(Dish.embedding.is_not(None)).order_by(Dish.id)
     ).all()
     models = {dish.embedding_model for dish, _ in rows}
+    if None in models:
+        raise SnapshotInconsistentError("published dish has an embedding but no embedding_model")
     lengths = {len(dish.embedding) for dish, _ in rows}
     if len(models) > 1:
         raise SnapshotInconsistentError(f"mixed embedding models: {sorted(map(str, models))}")
