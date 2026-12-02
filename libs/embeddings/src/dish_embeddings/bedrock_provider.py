@@ -39,6 +39,8 @@ class BedrockEmbeddingProvider:
             vector = json.loads(response["body"].read())["embedding"]
         except Exception as exc:
             raise EmbeddingError(f"Bedrock embedding request failed: {exc}") from exc
+        if not isinstance(vector, list):
+            raise EmbeddingError("Bedrock response 'embedding' is not a list")
         if len(vector) != self.dimensions:
             raise EmbeddingError(f"expected {self.dimensions} dimensions, got {len(vector)}")
         return vector
@@ -49,5 +51,6 @@ class BedrockEmbeddingProvider:
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        self._get_client()  # resolve once before workers start (client creation is not thread-safe)
         with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
             return list(pool.map(self._embed, texts))

@@ -3,6 +3,7 @@ import json
 import math
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -12,16 +13,22 @@ from dish_embeddings.provider import EmbeddingError
 
 
 class StubClient:
-    def __init__(self, dimensions=4, error=None):
+    def __init__(self, dimensions=4, error=None, delay=False, payload=None):
         self.calls = []
         self.dimensions = dimensions
         self.error = error
+        self.delay = delay
+        self.payload = payload
 
     def invoke_model(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
         text = json.loads(kwargs["body"])["inputText"]
+        if self.delay:
+            time.sleep(max(0.0, 0.3 - 0.01 * len(text)))
+        if self.payload is not None:
+            return {"body": io.BytesIO(json.dumps(self.payload).encode())}
         vec = [float(len(text))] + [0.0] * (self.dimensions - 1)
         return {"body": io.BytesIO(json.dumps({"embedding": vec}).encode())}
 
@@ -56,8 +63,9 @@ def test_bedrock_request_body_and_model_id():
 
 
 def test_bedrock_embed_documents_preserves_input_order():
-    texts = ["x" * n for n in range(1, 30)]
-    p = BedrockEmbeddingProvider(client=StubClient(), dimensions=4, max_workers=8)
+    # earlier (shorter) texts sleep longer, so completion order is the reverse of input order
+    texts = ["x" * n for n in range(1, 25)]
+    p = BedrockEmbeddingProvider(client=StubClient(delay=True), dimensions=4, max_workers=24)
     out = p.embed_documents(texts)
     assert [v[0] for v in out] == [float(len(t)) for t in texts]
 
@@ -97,3 +105,24 @@ def test_live_titan_similarity():
         return sum(x * y for x, y in zip(u, v, strict=True))
 
     assert cos(a, b) > cos(a, c)
+
+
+def test_bedrock_null_embedding_raises_embedding_error():
+    p = BedrockEmbeddingProvider(client=StubClient(payload={"embedding": None}), dimensions=4)
+    with pytest.raises(EmbeddingError):
+        p.embed_query("hello")
+
+
+def test_bedrock_default_client_created_once_for_many_texts(monkeypatch):
+    import boto3
+
+    created = []
+
+    def fake_client(*args, **kwargs):
+        created.append(1)
+        return StubClient()
+
+    monkeypatch.setattr(boto3, "client", fake_client)
+    p = BedrockEmbeddingProvider(dimensions=4, max_workers=8)
+    p.embed_documents([f"t{i}" for i in range(16)])
+    assert len(created) == 1
