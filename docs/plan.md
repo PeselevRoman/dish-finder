@@ -14,8 +14,8 @@ Branch: `feat/m0-skeleton`
 - [x] Web proxy: `/api/<service>/…` allow-listed route handler and `/healthz` (D37)
 - [x] `ci.yml`: ruff + pytest per Python project, web typecheck and build (not yet run on GitHub)
 - [x] `infra/docker-compose.yml` written for M7 (not used locally, never run: no Docker here)
-- [ ] Local run instructions in the README: how to start each service and the web app with the right env vars
-- [ ] Local PostgreSQL: create the database and the three schemas from `infra/postgres/init.sql`
+- [x] Local run instructions in the README: how to start each service and the web app with the right env vars
+- [x] Local PostgreSQL: create the database and the three schemas from `infra/postgres/init.sql`
 
 **Done when:** the three services and the web app run together on your machine, and `/api/{catalog,profile,recommender}/health` returns OK through the web proxy.
 
