@@ -22,7 +22,7 @@ Branch: `feat/m0-skeleton`
 ## M1: Catalog, Profile and seed data 🟨
 Branch: `feat/m1-catalog-profile`
 
-Status: built and reviewed; the real seed run and the real `alembic upgrade head` on the local database are pending the developer's go-ahead.
+Status: built, reviewed, and run for real on the local database (2026-12-02): `alembic upgrade head` applied to `catalog` and `profile`; the seed loaded 50 restaurants, 1,000 dishes and 15,989 tags with Claude enrichment (0 fallbacks, 10.8% `other`) and 1,000 Titan V2 vectors (1024 dimensions). Not yet checked against the running Catalog API (`/snapshot`).
 
 - [x] Catalog schema + Alembic: `restaurant`, `dish` (embedding, embedding_model, photo_url, photo_credit, published), `dish_tag`
 - [x] Tag vocabulary as Pydantic enums (spec §5), shared by the seed script and the Recommender
