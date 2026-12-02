@@ -69,8 +69,9 @@ Run locally with no Docker. Services use ports 8001-8003 and the web app uses 30
 (cd web && npm ci && cp .env.example .env.local)
 
 # run, one terminal each
-cd services/catalog     && uv run uvicorn app.main:app --port 8001
-cd services/profile     && uv run uvicorn app.main:app --port 8002
+# (catalog and profile read DATABASE_URL from the root .env; the recommender does not use the database yet)
+cd services/catalog     && uv run --env-file ../../.env uvicorn app.main:app --port 8001
+cd services/profile     && uv run --env-file ../../.env uvicorn app.main:app --port 8002
 cd services/recommender && uv run uvicorn app.main:app --port 8003
 cd web && npm run dev
 
