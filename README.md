@@ -109,7 +109,8 @@ psql "$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" -v ON_ERROR_STOP=1 -f in
 cd services/catalog && uv run --env-file ../../.env alembic upgrade head
 cd services/profile && uv run --env-file ../../.env alembic upgrade head
 
-# tests, per project (they use throwaway schemas in the local database)
+# tests, per project: libs/common, libs/embeddings, services/catalog, services/profile
+# (they use throwaway schemas in the local database; ../../.env works from these directories)
 uv run --env-file ../../.env pytest
 ```
 
@@ -118,7 +119,7 @@ uv run --env-file ../../.env pytest
 ```
 cd services/catalog
 uv sync --group seed
-uv run python -m app.seed --dry-run   # no database, no Bedrock
+uv run python -m app.seed --dry-run   # no database, no Bedrock (first run downloads the dataset; use --source PATH for a local file)
 uv run --env-file ../../.env python -m app.seed   # real run: needs Bedrock access and a migrated database
 ```
 
@@ -128,5 +129,5 @@ With `BEDROCK_LLM_MODEL_ID` empty the seed uses keyword rules only for temperatu
 
 1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
 2. Create an IAM user access key with Bedrock permission.
-3. Fill `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
+3. Fill `AWS_REGION` (`AWS_DEFAULT_REGION` also works), uncomment and fill `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and fill `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
 4. Never paste secrets into chat and never commit them (`.env` is git-ignored).

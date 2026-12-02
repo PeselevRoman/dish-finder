@@ -59,19 +59,21 @@ def download_dataset(dest: Path, client: httpx.Client | None = None) -> None:
 def _aws_session():
     import boto3
 
-    session = boto3.Session()
+    session = boto3.Session(region_name=os.environ.get("AWS_REGION") or None)
     if session.get_credentials() is None:
         raise CliError("AWS credentials not found; configure them (or use --dry-run)")
     if not session.region_name:
-        raise CliError("AWS region not set; set AWS_REGION or AWS_DEFAULT_REGION (or --dry-run)")
+        raise CliError(
+            "AWS region not set; set AWS_REGION (or AWS_DEFAULT_REGION), or use --dry-run"
+        )
     return session
 
 
 def default_embedder() -> EmbeddingProvider:
     from dish_embeddings.bedrock_provider import BedrockEmbeddingProvider
 
-    _aws_session()
-    return BedrockEmbeddingProvider()
+    session = _aws_session()
+    return BedrockEmbeddingProvider(region_name=session.region_name)
 
 
 def default_enricher() -> Enricher:
@@ -79,9 +81,13 @@ def default_enricher() -> Enricher:
     if not model_id:
         print("note: BEDROCK_LLM_MODEL_ID is not set; using rule-based enrichment")
         return RuleEnricher()
+    from botocore.config import Config
+
     from app.seed.llm_enrich import BedrockEnricher
 
-    client = _aws_session().client("bedrock-runtime")
+    client = _aws_session().client(
+        "bedrock-runtime", config=Config(retries={"mode": "adaptive", "max_attempts": 5})
+    )
     return BedrockEnricher(client, model_id, fallback=RuleEnricher())
 
 

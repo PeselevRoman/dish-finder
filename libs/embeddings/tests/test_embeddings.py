@@ -126,3 +126,19 @@ def test_bedrock_default_client_created_once_for_many_texts(monkeypatch):
     p = BedrockEmbeddingProvider(dimensions=4, max_workers=8)
     p.embed_documents([f"t{i}" for i in range(16)])
     assert len(created) == 1
+
+
+@pytest.mark.parametrize(
+    ("arg", "env", "expected"),
+    [("eu-west-1", "us-east-1", "eu-west-1"), (None, "us-east-1", "us-east-1"), (None, None, None)],
+)
+def test_bedrock_client_region(monkeypatch, arg, env, expected):
+    import boto3
+
+    seen = {}
+    monkeypatch.setattr(boto3, "client", lambda *a, **kw: seen.update(kw) or object())
+    monkeypatch.delenv("AWS_REGION", raising=False)
+    if env:
+        monkeypatch.setenv("AWS_REGION", env)
+    BedrockEmbeddingProvider(region_name=arg)._get_client()
+    assert seen["region_name"] == expected

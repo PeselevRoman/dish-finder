@@ -113,9 +113,56 @@ def test_default_embedder_checks_aws_credentials_and_region(monkeypatch):
     class Sess:
         region_name = None
 
+        def __init__(self, region_name=None):
+            pass
+
         def get_credentials(self):
             return None
 
     monkeypatch.setattr(boto3, "Session", Sess)
     with pytest.raises(cli.CliError, match="AWS"):
         cli.default_embedder()
+
+
+def _fake_boto(monkeypatch):
+    import boto3
+
+    seen = {}
+
+    class Sess:
+        def __init__(self, region_name=None):
+            import os
+
+            self.region_name = region_name or os.environ.get("AWS_DEFAULT_REGION")
+            seen["region"] = self.region_name
+
+        def get_credentials(self):
+            return object()
+
+    monkeypatch.setattr(boto3, "Session", Sess)
+    monkeypatch.delenv("AWS_REGION", raising=False)
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    return seen
+
+
+def test_aws_region_env_passes_region_check(monkeypatch):
+    seen = _fake_boto(monkeypatch)
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    emb = cli.default_embedder()
+    assert seen["region"] == "us-east-1"
+    assert emb._region_name == "us-east-1"
+
+
+def test_missing_region_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
+    _fake_boto(monkeypatch)
+    src = _parquet(tmp_path / "m.parquet")
+    code = cli.main(
+        ["--source", str(src)],
+        engine_factory=lambda: object(),
+        enricher_factory=lambda: RuleEnricher(),
+    )
+    err = capsys.readouterr().err
+    assert code == 2
+    assert err.count("\n") == 1
+    assert "AWS_REGION (or AWS_DEFAULT_REGION)" in err
+    assert "Traceback" not in err

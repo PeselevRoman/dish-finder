@@ -1,4 +1,5 @@
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -10,8 +11,15 @@ class BedrockEmbeddingProvider:
 
     model_id = "amazon.titan-embed-text-v2:0"
 
-    def __init__(self, client: Any = None, dimensions: int = 1024, max_workers: int = 8) -> None:
+    def __init__(
+        self,
+        client: Any = None,
+        dimensions: int = 1024,
+        max_workers: int = 8,
+        region_name: str | None = None,
+    ) -> None:
         self._client = client
+        self._region_name = region_name
         self.dimensions = dimensions
         self.max_workers = max_workers
 
@@ -22,6 +30,7 @@ class BedrockEmbeddingProvider:
 
             self._client = boto3.client(
                 "bedrock-runtime",
+                region_name=self._region_name or os.environ.get("AWS_REGION") or None,
                 config=Config(retries={"mode": "adaptive", "max_attempts": 5}),
             )
         return self._client
