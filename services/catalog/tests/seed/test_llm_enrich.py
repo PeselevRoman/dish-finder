@@ -137,3 +137,16 @@ def test_prompt_lists_only_allowed_vocabulary_values():
     assert "7" in text
     assert "dessert_x" not in text
     assert call["messages"][0]["role"] == "user"
+
+
+def test_dessert_gets_no_weight_even_if_claude_returns_one():
+    out = _enricher(StubClient([_resp(json.dumps([_entry(5, "cold_dish", "heavy", "dessert")]))]))
+    got = out.enrich(make_dish(5))
+    assert got.dish_type == DishType("dessert")
+    assert got.weight is None
+
+
+def test_prompt_states_the_dessert_no_weight_rule():
+    client = StubClient([_resp("[]")])
+    _enricher(client).enrich_many([make_dish(7)])
+    assert "weight must be null for dessert" in client.calls[0]["system"][0]["text"]

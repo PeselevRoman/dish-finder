@@ -36,6 +36,7 @@ def _system_prompt() -> str:
         '"id", "temperature", "weight" and "dish_type".\n'
         f"temperature must be one of: {_values(Temperature)}.\n"
         f"weight must be one of: {_values(Weight)}, or null if unclear.\n"
+        "weight must be null for dessert dishes.\n"
         f"dish_type must be one of: {_values(DishType)}.\n"
         "Respond with ONLY a JSON array of these objects, one per dish, and nothing else."
     )
@@ -146,5 +147,6 @@ class BedrockEnricher:
             except ValidationError:
                 continue
             if entry.id in wanted and entry.id not in parsed:
-                parsed[entry.id] = Enrichment(entry.temperature, entry.weight, entry.dish_type)
+                weight = None if entry.dish_type == DishType("dessert") else entry.weight
+                parsed[entry.id] = Enrichment(entry.temperature, weight, entry.dish_type)
         return parsed
