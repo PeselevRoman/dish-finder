@@ -2,21 +2,26 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Catalog and Profile services backed by the local PostgreSQL, plus a seed that loads ~1,000 tagged, embedded dishes from MenuVision, all running locally with **no API keys**.
+**Goal:** Catalog and Profile services backed by the local PostgreSQL, plus a seed that loads ~1,000 tagged, embedded dishes from MenuVision. Everything runs on your machine; the only AWS use is calling Bedrock (Titan embeddings and Claude) with your account.
 
-**Architecture:** Shared pieces go in `libs/common` (tag vocabulary, DB helpers) and a new `libs/embeddings` (embedding provider interface). Catalog and Profile use SQLAlchemy 2 (sync) + psycopg 3 + Alembic, each in its own schema. The seed lives inside the Catalog service (`services/catalog/app/seed/`, run as `python -m app.seed`) and is a pipeline of pure, tested transforms. Dish enrichment uses keyword rules by default; the LLM and Unsplash steps are optional later providers.
+**Architecture:** Shared pieces go in `libs/common` (tag vocabulary, DB helpers) and a new `libs/embeddings` (embedding provider interface with a Bedrock Titan implementation). Catalog and Profile use SQLAlchemy 2 (sync) + psycopg 3 + Alembic, each in its own schema. The seed lives inside the Catalog service (`services/catalog/app/seed/`, run as `python -m app.seed`) and is a pipeline of pure, tested transforms. Dish enrichment uses Claude on Bedrock when a model ID is configured, with keyword rules as the per-dish fallback.
 
-**Tech Stack:** Python 3.12, FastAPI, SQLAlchemy 2, psycopg 3, Alembic, pyarrow, httpx, fastembed (ONNX, model `BAAI/bge-small-en-v1.5`), pytest.
+**Tech Stack:** Python 3.12, FastAPI, SQLAlchemy 2, psycopg 3, Alembic, pyarrow, httpx, boto3 (Bedrock: Titan Text Embeddings V2 and Claude), pytest.
 
-**Spec:** `docs/spec.md` §5 (vocabulary, seed data), §8 (data model); `docs/decisions.md` D21–D24, D38, D39; milestone M1 in `docs/plan.md`. Branch `feat/m1-catalog-profile`, created from `feat/m0-skeleton` (M0 is not merged yet).
+**Spec:** `docs/spec.md` §5 (vocabulary, seed data), §8 (data model); `docs/decisions.md` D21–D24, D33, D34, D38, D39; milestone M1 in `docs/plan.md`. Branch `feat/m1-catalog-profile`, created from `feat/m0-skeleton` (M0 is not merged yet).
+
+## Prerequisites (yours, before Task 8's real run)
+
+In the AWS Bedrock console, enable model access for **Titan Text Embeddings V2** and the **Claude model** you want, in one region. Then add to the git-ignored `.env`: `AWS_REGION`, AWS credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `AWS_PROFILE`), and `BEDROCK_LLM_MODEL_ID` (the model ID or inference-profile ID your account shows). The plan never hardcodes a Claude model ID.
 
 ## Global Constraints
 
-- Embeddings: model ID `BAAI/bge-small-en-v1.5`, 384 dimensions, L2-normalized; the model ID is stored with every vector. English only.
+- Embeddings: Bedrock `amazon.titan-embed-text-v2:0`, 1024 dimensions, `normalize: true`; the model ID is stored with every vector. English only.
 - Each service reads and writes only its own schema (`catalog`, `profile`). Cross-service references are plain IDs with no foreign keys.
 - Tag vocabulary is closed (Pydantic enums); anything outside it is rejected, never stored.
 - Errors: RFC 9457 `application/problem+json` with `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`.
-- Tests never call real external services: no model download, no LLM, no Unsplash, no Hugging Face. Embeddings use the fake provider.
+- Tests never call real external services: no Bedrock, no Hugging Face, no Unsplash. Tests use stub Bedrock clients and the fake embedding provider. CI has no AWS credentials.
+- Any real Bedrock call (a live test, the seed run) is billed to your account and needs the user's confirmation first.
 - Secrets and `DATABASE_URL` come from the environment (`.env` locally, passed with `uv run --env-file ../../.env`).
 - Seed determinism: `random.Random(42)`; the same input gives the same output.
 - Prices in ILS whole shekels: budget 25–45, mid 46–75, premium 76–120.
@@ -26,20 +31,20 @@
 
 1. **Vocabulary extensions** (the dataset has values the spec lacks): `diet` adds `halal`, `dairy_free`, `nut_free`; `spice` adds `very_hot` (spec: none, mild, medium, hot); `flavor` becomes savory, sweet, sour, umami, smoky, herby, rich with dataset `tangy`→`sour` and `spicy`→`savory` (heat is in `spice`); `cuisine` is the dataset's 20 cuisines (the spec's `middle_eastern` is dropped: no dish would carry it); `dish_type` is the 19 values in Task 1.
 2. **Ingredient vocabulary** = normalized ingredients that appear in at least 15 dishes of the full 10,037. Rarer ones are dropped (a missing tag never means "absent").
-3. **fastembed instead of sentence-transformers** for `bge-small-en-v1.5`: same model, ONNX runtime, avoids a ~2 GB PyTorch install. D39 is amended.
+3. **Titan V2 at 1024 dimensions through boto3**, one request per text (Titan takes one text per call) with a pool of 8 threads and retries. The snapshot JSON will be about 10 MB for 1,000 dishes, fine locally. This reverts D39 (local bge-small) to D34, and amends D38: Bedrock API calls from your machine are allowed; deployment infrastructure still comes last.
 4. **Seed inside the Catalog service**, not `scripts/seed/`, so it reuses the Catalog models. Heavy seed dependencies live in a `seed` dependency group, not in the runtime image.
 5. **Sampling:** 50 dishes per cuisine (1,000 total); 50 restaurants: the 10 largest cuisines get 3, the other 10 get 2. Dish IDs = MenuVision `dish_id` (stable across reseeds).
-6. **Enrichment by keyword rules** (temperature, weight, dish_type). Unmatched `dish_type` → `other`; unmatched `weight` → no tag; temperature defaults to `hot_dish`.
+6. **Enrichment:** Claude on Bedrock, 10 dishes per call, when `BEDROCK_LLM_MODEL_ID` is set; keyword rules are the per-dish fallback and the default when it is unset. Unmatched rule results: `dish_type` → `other`, `weight` → no tag, temperature defaults to `hot_dish`.
 7. **Photos stay empty** (`photo_url`/`photo_credit` NULL) until an Unsplash key exists. The plan's M1 "with photos" is deferred; M5 must show a placeholder.
 8. **Tests use temporary schemas** in the same local database (the role can't create databases), isolated with SQLAlchemy's `schema_translate_map`.
 
 ## Review Focus
 
-1. **Ingredient normalization:** `onion`/`onions`, `Cilantro `/`cilantro` collapse to one tag; an ingredient outside the vocabulary is dropped, never invented. Task 1, Task 6.
-2. **Seed idempotency:** running the seed twice gives identical IDs and counts with no duplicates, and existing Profile favorites keep pointing at the same dishes. Task 7.
+1. **Dataset dirt and ingredient normalization:** `onion`/`onions` and `Cilantro `/`cilantro` collapse to one tag; an ingredient outside the vocabulary is dropped, never invented; dietary tags `none` (10 rows), blank or padded ingredient strings and unknown flavor values don't crash. Tasks 1 and 6.
+2. **Seed idempotency:** running the seed twice gives identical IDs and counts with no duplicates, and existing Profile favorites keep pointing at the same dishes. Task 8.
 3. **Profile edge cases:** reset is idempotent and recreates the demo user; a duplicate hard preference returns `CONFLICT`; a `hated_ingredient` outside the vocabulary returns `VALIDATION`. Task 5.
-4. **Snapshot integrity:** only published dishes; one `embedding_model`; every vector has 384 dimensions; an empty catalog returns an empty list, not an error. Task 4.
-5. **Dirty dataset rows:** dietary tags `none` (10 rows), empty or padded ingredient strings, unknown flavor values. Task 6.
+4. **Snapshot integrity:** only published dishes; one `embedding_model`; every vector has 1024 dimensions; an empty catalog returns an empty list, not an error. Task 4.
+5. **Bedrock failures:** throttling, a malformed or out-of-vocabulary Claude answer, a batch response missing a dish, or a wrong-length embedding must fall back to rules or raise a clear error, never crash the seed or store an invented tag. Tasks 2 and 7.
 
 ## Task 1: Shared vocabulary
 
@@ -58,21 +63,21 @@
 - [ ] **Step 4: Verify:** same command → PASS; `uv run ruff check .` clean.
 - [ ] **Step 5: Commit:** `git add libs/common && git commit -m "feat(common): closed tag vocabulary and ingredient normalization"` (with the Co-Authored-By line).
 
-## Task 2: Embedding provider
+## Task 2: Embedding provider (Bedrock Titan)
 
 **Files:**
-- Create: `libs/embeddings/pyproject.toml` (package `dish-embeddings`, optional extra `fastembed`, dev deps like `libs/common`), `libs/embeddings/src/dish_embeddings/__init__.py`, `provider.py`, `fake.py`, `fastembed_provider.py`, `libs/embeddings/tests/test_embeddings.py`
+- Create: `libs/embeddings/pyproject.toml` (package `dish-embeddings`, extra `bedrock` = `boto3`, dev deps like `libs/common`, pytest marker `live` deselected by default via `addopts = "-m 'not live'"`), `libs/embeddings/src/dish_embeddings/__init__.py`, `provider.py`, `fake.py`, `bedrock_provider.py`, `libs/embeddings/tests/test_embeddings.py`
 
 **Interfaces:**
-- Produces: `class EmbeddingProvider(Protocol)` with `model_id: str`, `dimensions: int`, `embed_documents(self, texts: list[str]) -> list[list[float]]`, `embed_query(self, text: str) -> list[float]`.
-- Produces: `FakeEmbeddingProvider(dimensions: int = 384)`: deterministic hash-based unit vectors, `model_id = "fake-hash-v1"`; same text → same vector.
-- Produces: `FastEmbedProvider()`: wraps `fastembed.TextEmbedding("BAAI/bge-small-en-v1.5")`; `embed_query` uses fastembed's query embedding; `model_id = "BAAI/bge-small-en-v1.5"`, `dimensions = 384`. Imports `fastembed` lazily inside `__init__`.
+- Produces in `provider.py`: `class EmbeddingProvider(Protocol)` with `model_id: str`, `dimensions: int`, `embed_documents(self, texts: list[str]) -> list[list[float]]`, `embed_query(self, text: str) -> list[float]`; `class EmbeddingError(Exception)`.
+- Produces: `FakeEmbeddingProvider(dimensions: int = 1024)`: deterministic hash-based unit vectors, `model_id = "fake-hash-v1"`; same text → same vector.
+- Produces: `BedrockEmbeddingProvider(client=None, dimensions: int = 1024, max_workers: int = 8)`: `model_id = "amazon.titan-embed-text-v2:0"`. For each text it calls `client.invoke_model(modelId=..., contentType="application/json", accept="application/json", body=json.dumps({"inputText": text, "dimensions": dimensions, "normalize": True}))` and reads `embedding` from the JSON body. `embed_documents` runs texts in a thread pool and returns vectors in input order; `embed_query` is a single call (Titan has no query prefix). Any client error, or a vector whose length differs from `dimensions`, raises `EmbeddingError`. The default client is `boto3.client("bedrock-runtime", config=Config(retries={"mode": "adaptive", "max_attempts": 5}))`, created lazily so importing never needs credentials.
 
-- [ ] **Step 1: Write failing tests:** `test_fake_is_deterministic`, `test_fake_vectors_are_unit_length_with_requested_dimensions`, `test_fake_different_texts_differ`, `test_fastembed_provider_declares_model_and_dimensions` (checks only the two attributes, never downloads).
-- [ ] **Step 2: Run to verify failure:** `cd libs/embeddings && uv sync && uv run pytest -q` → FAIL.
+- [ ] **Step 1: Write failing tests** (stub client that records `invoke_model` kwargs and returns `{"body": io.BytesIO(json_bytes)}`): `test_fake_is_deterministic`, `test_fake_vectors_are_unit_length_with_requested_dimensions`, `test_fake_different_texts_differ`, `test_bedrock_request_body_and_model_id`, `test_bedrock_embed_documents_preserves_input_order`, `test_bedrock_wrong_dimension_raises_embedding_error`, `test_bedrock_client_error_raises_embedding_error`, `test_importing_provider_needs_no_aws_credentials`. A `@pytest.mark.live` test embeds two sentences and asserts 1024 dimensions and cosine(similar) > cosine(unrelated); it runs only when the user asks (billed).
+- [ ] **Step 2: Run to verify failure:** `cd libs/embeddings && uv sync --extra bedrock && uv run pytest -q` → FAIL.
 - [ ] **Step 3: Implement** as specified.
-- [ ] **Step 4: Verify:** tests PASS, ruff clean. A real-model test marked `@pytest.mark.slow` (deselected by default via `addopts = "-m 'not slow'"`) embeds two sentences and asserts 384 dimensions and cosine(similar) > cosine(unrelated); it only runs when the user asks.
-- [ ] **Step 5: Commit:** `feat(embeddings): provider interface, fake and fastembed providers`.
+- [ ] **Step 4: Verify:** tests PASS, ruff clean.
+- [ ] **Step 5: Commit:** `feat(embeddings): provider interface, fake and Bedrock Titan providers`.
 
 ## Task 3: Database layer and Catalog schema
 
@@ -96,7 +101,7 @@
 
 **Files:**
 - Create: `services/catalog/app/routes.py`, `services/catalog/app/schemas.py`, `services/catalog/tests/test_api.py`
-- Modify: `services/catalog/app/main.py` (include the router; the engine comes from a FastAPI dependency so tests can override it)
+- Modify: `services/catalog/app/main.py` (include the router; the session comes from a FastAPI dependency so tests can override it)
 
 **Interfaces:**
 - Consumes: `models.py`, `db.py` from Task 3.
@@ -104,9 +109,9 @@
 - `GET /snapshot` returns `{ "version": str, "embedding_model": str | null, "dimensions": int | null, "dishes": [ { id, restaurant_id, name, description, price, restaurant_name, tags: {group: [values]}, embedding: [float] } ] }`. `version` = SHA-256 of the published dish IDs, embedding model and a row count. Only published dishes with an embedding are included.
 - Dependency: `get_session() -> Iterator[Session]` in `app/main.py`, overridable with `app.dependency_overrides`.
 
-- [ ] **Step 1: Write failing tests** with a `temp_schema_engine`-backed client and a small inserted fixture (3 restaurants, 6 dishes, one unpublished): `test_list_dishes_excludes_unpublished`, `test_get_unpublished_dish_is_404_problem_json`, `test_list_dishes_filters_by_cuisine_and_paginates`, `test_snapshot_contains_only_published_dishes_with_embeddings`, `test_snapshot_has_one_model_and_consistent_dimensions` (all vectors length 384 and `dimensions == 384`), `test_snapshot_version_changes_when_a_dish_is_unpublished`, `test_snapshot_of_empty_catalog_is_empty_not_error` (`dishes == []`, `embedding_model is None`).
+- [ ] **Step 1: Write failing tests** with a `temp_schema_engine`-backed client and a small inserted fixture (3 restaurants, 6 dishes with 1024-dimension fake vectors, one unpublished): `test_list_dishes_excludes_unpublished`, `test_get_unpublished_dish_is_404_problem_json`, `test_list_dishes_filters_by_cuisine_and_paginates`, `test_snapshot_contains_only_published_dishes_with_embeddings`, `test_snapshot_has_one_model_and_consistent_dimensions` (all vectors length 1024 and `dimensions == 1024`), `test_snapshot_version_changes_when_a_dish_is_unpublished`, `test_snapshot_of_empty_catalog_is_empty_not_error` (`dishes == []`, `embedding_model is None`).
 - [ ] **Step 2: Run to verify failure:** `cd services/catalog && uv run --env-file ../../.env pytest tests/test_api.py -q` → FAIL.
-- [ ] **Step 3: Implement** routes and schemas as specified; reject an inconsistent embedding length with a 500-class `INTERNAL` problem via the shared handler (it must never reach clients silently).
+- [ ] **Step 3: Implement** routes and schemas as specified; inconsistent embedding lengths must surface as an `INTERNAL` problem via the shared handler, never silently reach clients.
 - [ ] **Step 4: Verify:** all Catalog tests PASS; ruff clean.
 - [ ] **Step 5: Commit:** `feat(catalog): restaurants, dishes and snapshot endpoints`.
 
@@ -132,7 +137,7 @@
 ## Task 6: Seed transforms (pure functions)
 
 **Files:**
-- Modify: `services/catalog/pyproject.toml` (dependency group `seed`: `pyarrow`, `httpx`, `dish-embeddings[fastembed]`; `[tool.uv.sources]` path for `dish-embeddings`)
+- Modify: `services/catalog/pyproject.toml` (dependency group `seed`: `pyarrow`, `httpx`, `boto3`, `dish-embeddings[bedrock]`; `[tool.uv.sources]` path for `dish-embeddings`)
 - Create: `services/catalog/app/seed/__init__.py`, `rows.py`, `mapping.py`, `ingredients.py`, `enrich.py`, `restaurants.py`, `pricing.py`; tests `services/catalog/tests/seed/test_mapping.py`, `test_ingredients.py`, `test_enrich.py`, `test_restaurants.py`, `test_pricing.py`; fixture `tests/seed/fixtures/dishes.json` (about 30 hand-labeled dishes)
 
 **Interfaces:**
@@ -143,67 +148,83 @@
 - `restaurants.py`: `build_restaurants(cuisines: list[Cuisine]) -> list[RestaurantSpec]` (`RestaurantSpec(id, name, cuisine)`; 50 total, 3 for the ten largest cuisines and 2 for the rest; unique names ≤ 40 characters; deterministic); `assign(dishes, restaurants) -> dict[int, int]` (dish id → restaurant id, balanced within a cuisine).
 - `pricing.py`: `price_ils(price: Price, dish_id: int) -> Decimal` (deterministic from `dish_id` within the Global Constraints ranges).
 
-- [ ] **Step 1: Write failing tests** against the fixture: `test_sample_is_deterministic_and_stratified` (50 per cuisine, same output twice), `test_map_spice_very_hot`, `test_map_flavor_tangy_and_spicy`, `test_map_flavor_unknown_raises`, `test_map_diet_none_is_empty`, `test_ingredients_collapse_duplicates_and_drop_unknown` (Review Focus 1, 5), `test_build_vocabulary_applies_min_dishes_threshold`, `test_rule_enricher_matches_labeled_fixture` (at least 90% agreement on `dish_type`, 100% on obvious cases such as "Caesar Salad" → `salad`, `cold_dish`), `test_rule_enricher_unmatched_dish_is_other_with_no_weight`, `test_restaurants_count_unique_and_deterministic`, `test_every_dish_is_assigned_inside_its_cuisine`, `test_price_stays_inside_range_and_is_deterministic`, `test_loader_handles_blank_ingredients_and_padding` (Review Focus 5).
+- [ ] **Step 1: Write failing tests** against the fixture: `test_sample_is_deterministic_and_stratified` (50 per cuisine, same output twice), `test_map_spice_very_hot`, `test_map_flavor_tangy_and_spicy`, `test_map_flavor_unknown_raises`, `test_map_diet_none_is_empty`, `test_ingredients_collapse_duplicates_and_drop_unknown` (Review Focus 1), `test_build_vocabulary_applies_min_dishes_threshold`, `test_rule_enricher_matches_labeled_fixture` (at least 90% agreement on `dish_type`, 100% on obvious cases such as "Caesar Salad" → `salad`, `cold_dish`), `test_rule_enricher_unmatched_dish_is_other_with_no_weight`, `test_restaurants_count_unique_and_deterministic`, `test_every_dish_is_assigned_inside_its_cuisine`, `test_price_stays_inside_range_and_is_deterministic`, `test_loader_handles_blank_ingredients_and_padding` (Review Focus 1).
 - [ ] **Step 2: Run to verify failure:** `cd services/catalog && uv sync --group seed && uv run pytest tests/seed -q` → FAIL.
 - [ ] **Step 3: Implement** the modules. The keyword tables are yours to design against the fixture; keep them in one place (`enrich.py`).
 - [ ] **Step 4: Verify:** tests PASS; ruff clean. Regenerate the ingredient vocabulary from the real dataset (downloads the 0.8 MB file into the git-ignored `data/raw/`; confirm with the user first), then re-run `libs/common` tests.
 - [ ] **Step 5: Commit:** `feat(catalog): seed transforms, rule enrichment and ingredient vocabulary`.
 
-## Task 7: Seed pipeline, CLI and load
+## Task 7: Claude enrichment on Bedrock
+
+**Files:**
+- Create: `services/catalog/app/seed/llm_enrich.py`, `services/catalog/tests/seed/test_llm_enrich.py`
+
+**Interfaces:**
+- Consumes: `Enricher`, `Enrichment`, `RuleEnricher`, `RawDish` from Task 6.
+- Produces: `class BedrockEnricher` with `__init__(self, client, model_id: str, fallback: Enricher, batch_size: int = 10, max_workers: int = 4)`, `enrich_many(self, dishes: list[RawDish]) -> dict[int, Enrichment]` (dish id → result) and `enrich(self, dish: RawDish) -> Enrichment` (single-dish convenience, same validation), plus `fallback_count: int` (dishes that used the fallback).
+- One Converse call per batch: `client.converse(modelId=model_id, messages=[...], inferenceConfig={"maxTokens": 800, "temperature": 0})`. The prompt lists each dish (id, name, description, ingredients) and the allowed values for `temperature`, `weight` (or null) and `dish_type`, and asks for a JSON array `[{"id", "temperature", "weight", "dish_type"}]` and nothing else.
+- Validation: parse with a Pydantic model whose fields are the vocabulary enums. A dish whose entry is missing, invalid or outside the vocabulary, a batch whose call raises, or JSON that does not parse, uses `fallback.enrich(dish)` and increments `fallback_count`. Nothing raises to the caller.
+- The pipeline (Task 8) builds this class only when `BEDROCK_LLM_MODEL_ID` is set.
+
+- [ ] **Step 1: Write failing tests** (stub client returning canned Converse responses): `test_valid_batch_response_is_parsed_into_enrichments`, `test_invalid_vocabulary_value_falls_back_to_rules_for_that_dish`, `test_missing_dish_in_batch_response_falls_back`, `test_malformed_json_falls_back_for_whole_batch`, `test_client_exception_falls_back_for_whole_batch_and_counts` (Review Focus 5), `test_batches_dishes_in_groups_of_batch_size`, `test_prompt_lists_only_allowed_vocabulary_values`.
+- [ ] **Step 2: Run to verify failure:** `cd services/catalog && uv run pytest tests/seed/test_llm_enrich.py -q` → FAIL.
+- [ ] **Step 3: Implement** as specified.
+- [ ] **Step 4: Verify:** tests PASS; ruff clean.
+- [ ] **Step 5: Commit:** `feat(seed): Claude enrichment on Bedrock with rule fallback`.
+
+## Task 8: Seed pipeline, CLI and load
 
 **Files:**
 - Create: `services/catalog/app/seed/pipeline.py`, `__main__.py`, `services/catalog/tests/seed/test_pipeline.py`
 
 **Interfaces:**
-- Consumes: Tasks 2, 3 and 6.
-- Produces: `build_catalog(rows: list[RawDish], enricher: Enricher, embedder: EmbeddingProvider) -> CatalogData` (pure; `CatalogData` holds restaurants, dishes with tags and embeddings); `load_catalog(session: Session, data: CatalogData) -> LoadReport`, which in one transaction deletes existing Catalog rows and inserts the new ones (IDs preserved); `summarize(data: CatalogData) -> str` prints counts per tag group and the share of dishes with `dish_type = other`.
+- Consumes: Tasks 2, 3, 6 and 7.
+- Produces: `build_catalog(rows: list[RawDish], enricher: Enricher | BedrockEnricher, embedder: EmbeddingProvider) -> CatalogData` (pure given its inputs; `CatalogData` holds restaurants, dishes with tags and embeddings); `load_catalog(session: Session, data: CatalogData) -> LoadReport`, which in one transaction deletes existing Catalog rows and inserts the new ones (IDs preserved); `summarize(data: CatalogData) -> str` prints counts per tag group, the share of dishes with `dish_type = other`, and the fallback count.
 - Embedding text per dish: `f"{name}. {description}. Cuisine: {cuisine}. Ingredients: {ingredients}."`.
-- CLI: `python -m app.seed [--source PATH] [--limit-per-cuisine 50]` downloads `data/train-00000-of-00001.parquet` from the MenuVision dataset into `data/raw/menuvision.parquet` if missing, uses `FastEmbedProvider` and `RuleEnricher`, loads the database, prints the summary. Every dish has `published = true`, `photo_url`/`photo_credit` NULL.
+- CLI: `python -m app.seed [--source PATH] [--limit-per-cuisine 50]` downloads `data/train-00000-of-00001.parquet` from the MenuVision dataset into `data/raw/menuvision.parquet` if missing, uses `BedrockEmbeddingProvider` and `BedrockEnricher` when `BEDROCK_LLM_MODEL_ID` is set (else `RuleEnricher` with a printed note), loads the database, prints the summary. Every dish has `published = true`, `photo_url`/`photo_credit` NULL.
 
-- [ ] **Step 1: Write failing tests** (fake embedder, fixture rows, temp-schema database): `test_build_catalog_tags_every_group_from_closed_vocabulary`, `test_load_is_idempotent_ids_and_counts_identical` (Review Focus 2: load twice, compare), `test_reload_keeps_dish_ids_stable`, `test_all_embeddings_share_model_id_and_dimensions`, `test_load_rolls_back_on_failure_leaving_previous_data` (inject an invalid row).
+- [ ] **Step 1: Write failing tests** (fake embedder with 1024 dimensions, rule enricher, fixture rows, temp-schema database): `test_build_catalog_tags_every_group_from_closed_vocabulary`, `test_load_is_idempotent_ids_and_counts_identical` (Review Focus 2: load twice, compare), `test_reload_keeps_dish_ids_stable`, `test_all_embeddings_share_model_id_and_dimensions`, `test_load_rolls_back_on_failure_leaving_previous_data` (inject an invalid row), `test_embedding_error_aborts_before_touching_the_database`.
 - [ ] **Step 2: Run to verify failure:** `cd services/catalog && uv run --env-file ../../.env pytest tests/seed/test_pipeline.py -q` → FAIL.
 - [ ] **Step 3: Implement** the pipeline and CLI as specified.
 - [ ] **Step 4: Verify tests:** PASS; ruff clean.
-- [ ] **Step 5: Run the real seed locally** (needs the user's confirmation: downloads the dataset and the ~70 MB model on first run, writes to the local database): `cd services/catalog && uv run --env-file ../../.env python -m app.seed`. Expected: 1,000 dishes, 50 restaurants, summary printed. Run it a second time and confirm identical counts. Check with `psql`: `select count(*) from catalog.dish` = 1000.
+- [ ] **Step 5: Run the real seed locally.** Needs the prerequisites above and the user's confirmation (downloads the dataset; about 1,000 Titan calls and about 100 Claude calls billed to your AWS account, expected to cost cents): `cd services/catalog && uv run --env-file ../../.env python -m app.seed`. Expected: 1,000 dishes, 50 restaurants, summary printed. Run it a second time and confirm identical counts. Check with `psql`: `select count(*) from catalog.dish` = 1000.
 - [ ] **Step 6: Commit:** `feat(catalog): seed pipeline and CLI`.
 
-## Task 8: CI with PostgreSQL
+## Task 9: CI with PostgreSQL
 
 **Files:**
 - Modify: `.github/workflows/ci.yml`
 
-**Interfaces:** Python matrix jobs for `services/catalog` and `services/profile` get a `postgres:16` service and `DATABASE_URL`; the role is created by the service container's env.
+**Interfaces:** Python matrix jobs for `services/catalog` and `services/profile` get a `postgres:16` service and `DATABASE_URL`. No AWS credentials are added; Bedrock is never called in CI.
 
-- [ ] **Step 1:** Add a `services.postgres` block (image `postgres:16`, `POSTGRES_USER/PASSWORD/DB` set to non-secret CI values, health check `pg_isready`) and `env: DATABASE_URL` to the `python` job. Run `uv sync --frozen --python 3.12 --group seed` where the project has the group.
+- [ ] **Step 1:** Add a `services.postgres` block (image `postgres:16`, `POSTGRES_USER/PASSWORD/DB` set to non-secret CI values, health check `pg_isready`) and `env: DATABASE_URL` to the `python` job. Run `uv sync --frozen --python 3.12 --group seed` where the project has the group, and `--extra bedrock` for `libs/embeddings`. Add `libs/embeddings` to the matrix.
 - [ ] **Step 2: Verify:** YAML parses (`python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"`); the real run happens on GitHub after pushing (not here).
 - [ ] **Step 3: Commit:** `ci: run Catalog and Profile tests against PostgreSQL`.
 
-## Task 9: Docs
+## Task 10: Docs
 
 **Files:**
-- Modify: `docs/spec.md` §5 (vocabulary tables and seed paragraph), `docs/decisions.md` (D40–D43), `docs/plan.md` (M1 items), `README.md` (layout and commands)
+- Modify: `docs/spec.md` §5 (vocabulary tables and seed paragraph), `docs/decisions.md`, `docs/plan.md` (M1 items), `README.md` (layout and commands), `.env.example` (add `AWS_REGION`, `BEDROCK_LLM_MODEL_ID` placeholders; no secrets)
 
-- [ ] **Step 1: `docs/spec.md` §5:** update the vocabulary table to the values in Task 1; state that the ingredient list is the normalized ingredients present in at least 15 dishes; note keyword-rule enrichment and empty photos for the keyless local seed.
-- [ ] **Step 2: `docs/decisions.md`:** add D40 (vocabulary extensions and cuisine list), D41 (keyword-rule enrichment default; LLM and Unsplash are optional later providers), D42 (fastembed replaces sentence-transformers for the same model; amends D39), D43 (seed lives in the Catalog service; tests use temporary schemas).
-- [ ] **Step 3: `docs/plan.md`:** tick M1 items as they land; change "with photos" to "photos deferred until an Unsplash key exists".
-- [ ] **Step 4: `README.md`:** replace `scripts/seed/` in the layout with `services/catalog/app/seed/`; add commands for `alembic upgrade head`, `uv run --env-file ../../.env pytest`, and `python -m app.seed`.
-- [ ] **Step 5: Verify:** `grep -rn "scripts/seed" README.md docs/spec.md docs/plan.md` shows no stale mention.
-- [ ] **Step 6: Commit:** `docs: M1 vocabulary, decisions and commands`.
+- [ ] **Step 1: `docs/spec.md` §5:** update the vocabulary table to the values in Task 1; state that the ingredient list is the normalized ingredients present in at least 15 dishes; state that enrichment uses Claude on Bedrock with keyword rules as fallback and that photos are empty until an Unsplash key exists.
+- [ ] **Step 2: `docs/decisions.md`:** amend D33 (Claude is called through Bedrock; no separate Anthropic key), mark D39 superseded by D34 for all environments (Titan V2, 1024 dimensions), amend D38 (Bedrock API calls from the local machine are allowed; deployment infrastructure still last); add D40 (vocabulary extensions and cuisine list), D41 (enrichment: Claude on Bedrock when configured, rule fallback), D42 (seed lives in the Catalog service), D43 (tests use temporary schemas and stubbed Bedrock).
+- [ ] **Step 3: `docs/plan.md`:** tick M1 items as they land; change M1's "with photos" to "photos deferred until an Unsplash key exists"; note that M1 now needs Bedrock access.
+- [ ] **Step 4: `README.md`:** replace `scripts/seed/` in the layout with `services/catalog/app/seed/`; fix the stack line (embeddings: Bedrock Titan); add commands for `alembic upgrade head`, `uv run --env-file ../../.env pytest`, and `python -m app.seed`, plus the Bedrock prerequisites.
+- [ ] **Step 5: Verify:** `grep -rn "scripts/seed\|bge-small" README.md docs/spec.md docs/plan.md docs/decisions.md` shows only intentional history (D39 row), no stale instructions.
+- [ ] **Step 6: Commit:** `docs: M1 vocabulary, Bedrock decisions and commands`.
 
-## Task 10 (optional, can wait for keys): Anthropic enricher and Unsplash photos
+## Task 11 (optional, needs an Unsplash key you don't have yet): Photos
 
 **Files:**
-- Create: `services/catalog/app/seed/llm_enrich.py`, `photos.py`, tests `tests/seed/test_llm_enrich.py`, `test_photos.py`
+- Create: `services/catalog/app/seed/photos.py`, `services/catalog/tests/seed/test_photos.py`
 
 **Interfaces:**
-- `AnthropicEnricher(client, model: str)` implements `Enricher`; output validated against `Temperature`, `Weight`, `DishType`; any invalid output falls back to `RuleEnricher` for that dish.
-- `PhotoProvider(Protocol)`: `photo_for(dish_type: DishType, cuisine: Cuisine) -> Photo | None`; `NullPhotoProvider` (default) and `UnsplashProvider(access_key: str, http: httpx.Client)` returning hotlink URL + photographer credit.
-- The CLI picks these only when `ANTHROPIC_API_KEY` / `UNSPLASH_ACCESS_KEY` are set.
+- `PhotoProvider(Protocol)`: `photo_for(dish_type: DishType, cuisine: Cuisine) -> Photo | None` with `Photo(url: str, credit: str)`; `NullPhotoProvider` (default, returns `None`) and `UnsplashProvider(access_key: str, http: httpx.Client)` returning the hotlink URL and photographer credit with profile link. The CLI uses it only when `UNSPLASH_ACCESS_KEY` is set.
 
-- [ ] Tests with mocked clients only: `test_invalid_llm_output_falls_back_to_rules`, `test_llm_output_outside_vocabulary_is_rejected`, `test_unsplash_result_carries_photographer_credit`, `test_missing_key_selects_null_provider`. Implement, verify, commit: `feat(seed): optional LLM enrichment and Unsplash photos`. Not verifiable against the real services until keys exist.
+- [ ] Tests with a mocked HTTP client only: `test_unsplash_result_carries_photographer_credit`, `test_missing_key_selects_null_provider`, `test_http_error_returns_no_photo_without_crashing`. Implement, verify, commit: `feat(seed): optional Unsplash photos`. Not verifiable against the real service until a key exists.
 
 ## Self-review notes
 
-- **Spec coverage:** M1 items map to Tasks 3–7 (Catalog schema, Catalog API, Profile, seed, tests); vocabulary → Task 1; embeddings → Task 2; CI → Task 8; docs → Task 9. The "with photos" part of M1's done-when is deliberately deferred (call 7).
-- **Names:** `Enricher`/`RuleEnricher`, `EmbeddingProvider`/`FakeEmbeddingProvider`/`FastEmbedProvider`, `temp_schema_engine`, `build_catalog`/`load_catalog` are used identically across tasks.
-- **Risk:** keyword-rule quality is unproven until Task 6 runs against the fixture; the 90% target and the `other` share printed by `summarize` are the signals. If rules are poor, the fix is better rules or the optional LLM step (Task 10), not a vocabulary change.
+- **Spec coverage:** M1 items map to Tasks 3–8 (Catalog schema, Catalog API, Profile, seed, tests); vocabulary → Task 1; embeddings → Task 2; Claude enrichment → Task 7; CI → Task 9; docs → Task 10. The "with photos" part of M1's done-when is deliberately deferred (call 7).
+- **Names:** `Enricher`/`RuleEnricher`/`BedrockEnricher`, `EmbeddingProvider`/`FakeEmbeddingProvider`/`BedrockEmbeddingProvider`/`EmbeddingError`, `temp_schema_engine`, `build_catalog`/`load_catalog` are used identically across tasks.
+- **Risks:** (a) keyword-rule quality is unproven until Task 6 runs against the fixture (90% target, `other` share printed by `summarize`). (b) Claude model IDs on Bedrock vary by region and account, so `BEDROCK_LLM_MODEL_ID` must come from you. (c) Titan allows one text per call, so the seed makes about 1,000 calls; the thread pool and adaptive retries handle throttling, but a very low account quota would slow it.
