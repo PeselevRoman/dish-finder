@@ -148,7 +148,8 @@ class BedrockEnricher:
                         "content": [{"text": "Dishes:\n\n" + "\n\n".join(map(_dish_block, batch))}],
                     }
                 ],
-                inferenceConfig={"maxTokens": 800, "temperature": 0},
+                # No `temperature`: newer Claude models on Bedrock reject it as deprecated.
+                inferenceConfig={"maxTokens": 800},
             )
             text = "".join(
                 part.get("text", "") for part in response["output"]["message"]["content"]

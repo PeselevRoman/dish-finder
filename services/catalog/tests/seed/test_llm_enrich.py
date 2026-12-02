@@ -47,7 +47,10 @@ def test_valid_batch_response_is_parsed_into_enrichments():
     assert out[2] == Enrichment(Temperature("cold_dish"), None, DishType("salad"))
     call = client.calls[0]
     assert call["modelId"] == "test-model"
-    assert call["inferenceConfig"] == {"maxTokens": 800, "temperature": 0}
+    # Newer Claude models on Bedrock reject `temperature` ("deprecated for this model"):
+    # it must not be sent, so only maxTokens is configured.
+    assert call["inferenceConfig"] == {"maxTokens": 800}
+    assert "temperature" not in call["inferenceConfig"]
 
 
 def test_fenced_json_with_surrounding_text_is_accepted():

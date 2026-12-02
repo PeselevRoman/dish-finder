@@ -162,7 +162,7 @@ In the AWS Bedrock console, enable model access for **Titan Text Embeddings V2**
 **Interfaces:**
 - Consumes: `Enricher`, `Enrichment`, `RuleEnricher`, `RawDish` from Task 6.
 - Produces: `class BedrockEnricher` with `__init__(self, client, model_id: str, fallback: Enricher, batch_size: int = 10, max_workers: int = 4)`, `enrich_many(self, dishes: list[RawDish]) -> dict[int, Enrichment]` (dish id → result) and `enrich(self, dish: RawDish) -> Enrichment` (single-dish convenience, same validation), plus `fallback_count: int` (dishes that used the fallback).
-- One Converse call per batch: `client.converse(modelId=model_id, messages=[...], inferenceConfig={"maxTokens": 800, "temperature": 0})`. The prompt lists each dish (id, name, description, ingredients) and the allowed values for `temperature`, `weight` (or null) and `dish_type`, and asks for a JSON array `[{"id", "temperature", "weight", "dish_type"}]` and nothing else.
+- One Converse call per batch: `client.converse(modelId=model_id, messages=[...], inferenceConfig={"maxTokens": 800})`. The prompt lists each dish (id, name, description, ingredients) and the allowed values for `temperature`, `weight` (or null) and `dish_type`, and asks for a JSON array `[{"id", "temperature", "weight", "dish_type"}]` and nothing else.
 - Validation: parse with a Pydantic model whose fields are the vocabulary enums. A dish whose entry is missing, invalid or outside the vocabulary, a batch whose call raises, or JSON that does not parse, uses `fallback.enrich(dish)` and increments `fallback_count`. Nothing raises to the caller.
 - The pipeline (Task 8) builds this class only when `BEDROCK_LLM_MODEL_ID` is set.
 
