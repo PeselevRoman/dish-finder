@@ -33,7 +33,8 @@ def _load_ingredients() -> list[str]:
     return sorted(json.loads(raw))
 
 
-Ingredient = _enum("Ingredient", " ".join(_load_ingredients()))
+Ingredient = StrEnum("Ingredient", {n: n for n in _load_ingredients()})
+_INGREDIENT_VALUES = frozenset(m.value for m in Ingredient)
 
 
 class TagGroup(StrEnum):
@@ -63,16 +64,26 @@ GROUP_ENUMS: dict[TagGroup, type[StrEnum]] = {
 _SYNONYMS = {
     "coriander": "cilantro",
     "fresh coriander": "cilantro",
-    "mushrooms": "mushroom",
     "scallion": "green onion",
     "aubergine": "eggplant",
     "courgette": "zucchini",
     "garbanzo": "chickpea",
-    "peanuts": "peanut",
+}
+
+
+_SINGULAR_EXCEPTIONS = {
+    "molasses": "molasses",
+    "chilies": "chili",
+    "chillies": "chilli",
+    "cookies": "cookie",
+    "brownies": "brownie",
+    "smoothies": "smoothie",
 }
 
 
 def _singularize(word: str) -> str:
+    if word in _SINGULAR_EXCEPTIONS:
+        return _SINGULAR_EXCEPTIONS[word]
     if len(word) <= 3:
         return word
     if word.endswith("ies"):
@@ -96,4 +107,4 @@ def normalize_name(raw: str) -> str:
 
 def normalize_ingredient(raw: str) -> str | None:
     name = normalize_name(raw)
-    return name if name in {m.value for m in Ingredient} else None
+    return name if name in _INGREDIENT_VALUES else None

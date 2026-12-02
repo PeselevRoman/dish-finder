@@ -3,6 +3,7 @@ from pydantic import BaseModel, ValidationError
 
 from dish_common.vocabulary import (
     GROUP_ENUMS,
+    Ingredient,
     Spice,
     TagGroup,
     normalize_ingredient,
@@ -38,3 +39,26 @@ def test_pydantic_rejects_value_outside_vocabulary():
     assert M(spice="very_hot").spice is Spice.very_hot
     with pytest.raises(ValidationError):
         M(spice="scorching")
+
+
+def test_every_json_ingredient_is_a_member_including_multi_word():
+    import json
+    from importlib.resources import files
+
+    names = json.loads(files("dish_common").joinpath("data/ingredients.json").read_text())
+    assert all(Ingredient(n) for n in names)
+    assert Ingredient("green onion") == "green onion"
+    assert normalize_ingredient("Scallion") == "green onion"
+
+
+def test_singularizer_edge_cases():
+    assert normalize_name("chilies") == "chili"
+    assert normalize_name("cookies") == "cookie"
+    assert normalize_name("cherries") == "cherry"
+    assert normalize_name("molasses") == "molasses"
+    assert normalize_name("onions") == "onion"
+    assert normalize_name("tomatoes") == "tomato"
+
+
+def test_synonym_coriander_to_cilantro():
+    assert normalize_ingredient("coriander") == "cilantro"
