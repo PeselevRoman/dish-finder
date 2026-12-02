@@ -1,12 +1,15 @@
+import subprocess
+import sys
 import uuid
+from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
 from dish_common.db import make_engine
-from sqlalchemy import inspect, text
+from sqlalchemy import MetaData, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -58,24 +61,67 @@ def test_dish_tag_primary_key_rejects_duplicates(temp_engine: Engine) -> None:
             session.commit()
 
 
-def test_migration_matches_models() -> None:
+def _run_cli(schema: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", "-x", f"schema={schema}", "upgrade", "head"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.fixture
+def migrated_schema() -> Iterator[str]:
     schema = f"t_{uuid.uuid4().hex[:12]}"
-    cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
-    cfg.cmd_opts = type("Opts", (), {"x": [f"schema={schema}"]})()
     engine = make_engine()
     try:
-        command.upgrade(cfg, "head")
-        inspector = inspect(engine)
-        assert set(inspector.get_table_names(schema=schema)) >= {
-            "restaurant",
-            "dish",
-            "dish_tag",
-        }
-        for table in Base.metadata.sorted_tables:
-            actual = {c["name"] for c in inspector.get_columns(table.name, schema=schema)}
-            assert actual == {c.name for c in table.columns}
+        result = _run_cli(schema)
+        assert result.returncode == 0, result.stderr[-2000:]
+        yield schema
     finally:
         with engine.begin() as conn:
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
         engine.dispose()
+
+
+def test_alembic_cli_creates_tables(migrated_schema: str) -> None:
+    engine = make_engine()
+    try:
+        names = set(inspect(engine).get_table_names(schema=migrated_schema))
+    finally:
+        engine.dispose()
+    assert {"restaurant", "dish", "dish_tag", "alembic_version"} <= names
+
+
+def test_migration_matches_models(migrated_schema: str) -> None:
+    target = MetaData()
+    for table in Base.metadata.sorted_tables:
+        table.to_metadata(target, schema=migrated_schema)
+    engine = make_engine()
+    try:
+        with engine.connect() as conn:
+            ctx = MigrationContext.configure(
+                conn,
+                opts={
+                    "compare_type": True,
+                    "compare_server_default": True,
+                    "include_schemas": True,
+                    "include_name": lambda name, type_, parent: (
+                        name == migrated_schema if type_ == "schema" else True
+                    ),
+                    "include_object": lambda obj, name, type_, reflected, compare_to: (
+                        name != "alembic_version"
+                    ),
+                },
+            )
+            diff = compare_metadata(ctx, target)
+    finally:
+        engine.dispose()
+    assert diff == []
+
+
+def test_env_rejects_bad_schema_name() -> None:
+    result = _run_cli('x"; drop schema public; --')
+    assert result.returncode != 0
+    assert "invalid schema name" in result.stderr
