@@ -1,0 +1,132 @@
+import hashlib
+from collections import defaultdict
+from typing import Annotated
+
+from dish_common import NotFoundError
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.main import get_session
+from app.models import Dish, DishTag, Restaurant
+from app.schemas import DishOut, RestaurantOut, Snapshot, SnapshotDish
+
+router = APIRouter()
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+class SnapshotInconsistentError(Exception):
+    """Published embeddings are mixed; surfaces as a 500 INTERNAL problem."""
+
+
+def _tags(session: Session, dish_ids: list[int]) -> dict[int, dict[str, list[str]]]:
+    result: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    if not dish_ids:
+        return result
+    rows = session.execute(
+        select(DishTag.dish_id, DishTag.group, DishTag.value)
+        .where(DishTag.dish_id.in_(dish_ids))
+        .order_by(DishTag.dish_id, DishTag.group, DishTag.value)
+    )
+    for dish_id, group, value in rows:
+        result[dish_id][group].append(value)
+    return result
+
+
+def _dish_out(dish: Dish, restaurant: Restaurant, tags: dict[str, list[str]]) -> DishOut:
+    return DishOut(
+        id=dish.id,
+        restaurant_id=dish.restaurant_id,
+        restaurant_name=restaurant.name,
+        name=dish.name,
+        description=dish.description,
+        price=dish.price,
+        cuisine=restaurant.cuisine,
+        tags=tags,
+        photo_url=dish.photo_url,
+        photo_credit=dish.photo_credit,
+    )
+
+
+def _published_dishes():
+    return (
+        select(Dish, Restaurant)
+        .join(Restaurant, Restaurant.id == Dish.restaurant_id)
+        .where(Dish.published.is_(True))
+    )
+
+
+@router.get("/restaurants", response_model=list[RestaurantOut])
+def list_restaurants(session: SessionDep) -> list[Restaurant]:
+    stmt = select(Restaurant).where(Restaurant.active.is_(True)).order_by(Restaurant.id)
+    return list(session.scalars(stmt))
+
+
+@router.get("/restaurants/{restaurant_id}", response_model=RestaurantOut)
+def get_restaurant(restaurant_id: int, session: SessionDep) -> Restaurant:
+    restaurant = session.get(Restaurant, restaurant_id)
+    if restaurant is None or not restaurant.active:
+        raise NotFoundError(f"Restaurant {restaurant_id} not found")
+    return restaurant
+
+
+@router.get("/dishes", response_model=list[DishOut])
+def list_dishes(
+    session: SessionDep,
+    cuisine: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[DishOut]:
+    stmt = _published_dishes()
+    if cuisine is not None:
+        stmt = stmt.where(Restaurant.cuisine == cuisine)
+    rows = session.execute(stmt.order_by(Dish.id).limit(limit).offset(offset)).all()
+    tags = _tags(session, [dish.id for dish, _ in rows])
+    return [_dish_out(dish, restaurant, tags.get(dish.id, {})) for dish, restaurant in rows]
+
+
+@router.get("/dishes/{dish_id}", response_model=DishOut)
+def get_dish(dish_id: int, session: SessionDep) -> DishOut:
+    row = session.execute(_published_dishes().where(Dish.id == dish_id)).first()
+    if row is None:
+        raise NotFoundError(f"Dish {dish_id} not found")
+    dish, restaurant = row
+    return _dish_out(dish, restaurant, _tags(session, [dish_id]).get(dish_id, {}))
+
+
+@router.get("/snapshot", response_model=Snapshot)
+def get_snapshot(session: SessionDep) -> Snapshot:
+    rows = session.execute(
+        _published_dishes().where(Dish.embedding.is_not(None)).order_by(Dish.id)
+    ).all()
+    models = {dish.embedding_model for dish, _ in rows}
+    lengths = {len(dish.embedding) for dish, _ in rows}
+    if len(models) > 1:
+        raise SnapshotInconsistentError(f"mixed embedding models: {sorted(map(str, models))}")
+    if len(lengths) > 1:
+        raise SnapshotInconsistentError(f"mixed embedding dimensions: {sorted(lengths)}")
+    model = models.pop() if models else None
+    dimensions = lengths.pop() if lengths else None
+    ids = [dish.id for dish, _ in rows]
+    digest = hashlib.sha256(
+        "\n".join([",".join(map(str, ids)), model or "", str(len(ids))]).encode()
+    ).hexdigest()
+    tags = _tags(session, ids)
+    return Snapshot(
+        version=digest,
+        embedding_model=model,
+        dimensions=dimensions,
+        dishes=[
+            SnapshotDish(
+                id=dish.id,
+                restaurant_id=dish.restaurant_id,
+                name=dish.name,
+                description=dish.description,
+                price=dish.price,
+                restaurant_name=restaurant.name,
+                tags=tags.get(dish.id, {}),
+                embedding=list(dish.embedding),
+            )
+            for dish, restaurant in rows
+        ],
+    )
