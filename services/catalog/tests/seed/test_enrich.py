@@ -58,7 +58,8 @@ def test_adversarial_fixture_dish_type_is_exact():
     for row in data:
         exp = row.pop("expected")
         got = enricher.enrich(RawDish(**row)).dish_type.value
-        if got != exp["dish_type"]:
+        want = exp["dish_type"]
+        if (got == "dessert") if want == "!dessert" else (got != want):
             wrong.append((row["dish_name"], got, exp["dish_type"]))
     assert not wrong
 
@@ -71,3 +72,15 @@ def test_vegetarian_dish_is_never_grilled_meat_or_seafood():
         ingredients="tofu",
     )
     assert RuleEnricher().enrich(dish).dish_type.value not in ("grilled_meat", "seafood")
+
+
+def test_rice_pudding_is_dessert_not_rice_dish():
+    got = RuleEnricher().enrich(make_dish(dish_name="Rice Pudding", flavor_profile="sweet"))
+    assert got.dish_type.value == "dessert"
+
+
+def test_sweet_flavor_alone_does_not_make_a_dessert():
+    got = RuleEnricher().enrich(
+        make_dish(dish_name="Gyudon", description="Beef bowl.", flavor_profile="sweet")
+    )
+    assert got.dish_type.value != "dessert"

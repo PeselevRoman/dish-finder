@@ -115,6 +115,7 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "chapati noodle"
         ),
     ),
+    (DishType("dessert"), _rx("rice pudding|arroz con leche|mango sticky rice|sticky rice mango")),
     (
         DishType("rice_dish"),
         _rx(
@@ -355,10 +356,9 @@ class RuleEnricher:
             and _PROTEIN_INGREDIENT.search(ingredients)
         ):
             dish_type = DishType("grilled_meat")
-        if dish_type is None:
-            sweet = bool(_SOFT_DESSERT.search(name)) or dish.flavor_profile.lower() == "sweet"
-            if sweet and not _SAVORY.search(name):
-                dish_type = DishType("dessert")
+        # No flavor_profile fallback: "sweet" is too common on savory dishes (measured).
+        if dish_type is None and _SOFT_DESSERT.search(name) and not _SAVORY.search(name):
+            dish_type = DishType("dessert")
         if dish_type is None:
             dish_type = _first_type(_SIDE.sub("", desc), _DESC_TYPE_RULES, skip) or DishType(
                 "other"
