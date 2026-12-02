@@ -7,7 +7,9 @@ from dish_common.vocabulary import Cuisine
 from app.seed.mapping import map_cuisine
 from app.seed.rows import RawDish
 
-# Ten largest MenuVision cuisines by row count: 3 restaurants each, the rest get 2.
+# The ten largest MenuVision cuisines by row count get 3 restaurants each, the rest 2:
+# Mexican 655, Indian 642, Chinese 625, Israeli 605, Thai 602, American 570, Persian 563,
+# Turkish 508, Italian 503, Georgian 497 (the next, Peruvian, is smaller).
 TOP_CUISINES = frozenset(
     [
         "mexican",
@@ -56,7 +58,10 @@ class RestaurantSpec:
 
 def build_restaurants(cuisines: list[Cuisine]) -> list[RestaurantSpec]:
     """Specs for the given cuisines (repeats ignored), ids 1..N in Cuisine enum order."""
-    wanted = {Cuisine(c) for c in cuisines}
+    try:
+        wanted = {Cuisine(c) for c in cuisines}
+    except ValueError as exc:
+        raise ValueError(f"unknown cuisine: {exc}") from exc
     specs: list[RestaurantSpec] = []
     for cuisine in Cuisine:
         if cuisine not in wanted:
@@ -75,8 +80,13 @@ def assign(dishes: list[RawDish], restaurants: list[RestaurantSpec]) -> dict[int
     counters: dict[Cuisine, int] = {}
     out: dict[int, int] = {}
     for dish in sorted(dishes, key=lambda d: d.dish_id):
-        cuisine = map_cuisine(dish.cuisine)
-        options = by_cuisine[cuisine]
+        try:
+            cuisine = map_cuisine(dish.cuisine)
+        except ValueError as exc:
+            raise ValueError(f"dish {dish.dish_id}: unknown cuisine {dish.cuisine!r}") from exc
+        options = by_cuisine.get(cuisine)
+        if not options:
+            raise ValueError(f"dish {dish.dish_id}: no restaurant for cuisine {cuisine.value!r}")
         i = counters.get(cuisine, 0)
         out[dish.dish_id] = options[i % len(options)].id
         counters[cuisine] = i + 1

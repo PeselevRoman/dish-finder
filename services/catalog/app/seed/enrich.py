@@ -87,9 +87,9 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
         DishType("stew"),
         _rx(
             "stew|tagine|tajine|casserole|goulash|cholent|ragout|ragu|"
-            "cassoulet|hotpot|braise|braised|pot roast|chili con carne|"
-            "stifado|jjigae|jigae|tibs|wat|wot|fesenjan|ghormeh|gheimeh|khoresh|"
-            "kharcho|chakhokhbili|ostri|tas kebab|moussaka|pastitsio|"
+            "cassoulet|braise|braised|pot roast|chili con carne|"
+            "chili$|chile$|chilli$|stifado|jjigae|jigae|tibs|wat|wot|fesenjan|ghormeh|gheimeh|khoresh|"
+            "chakhokhbili|ostri|tas kebab|moussaka|pastitsio|"
             "caldo|cocido|fabada|feijoada|bourguignon|daube|"
             "ratatouille|shakshuka|menemen|yahni|ghapama|chanakhi|"
             "coq au vin|tavas|guvec|guisado|sancocho|mole"
@@ -123,7 +123,7 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "tahdig|tah dig|tahchin|dolma|dolmades|onigiri|"
             "pulao|bap|kimbap|gimbap|donburi|chirashi|bowl|"
             "sarma|fideua|loobia|baghali|zereshk|chelow|chelo|"
-            "mujaddara|maqluba|kabsa|mansaf|congee|risi|arancini|"
+            "mujaddara|maqluba|kabsa|mansaf|risi|arancini|"
             "gallo pinto|moros|rondon"
         ),
     ),
@@ -143,20 +143,19 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
     (
         DishType("dessert"),
         _rx(
-            "cake|cheesecake|ice cream|gelato|sorbet|pudding|brownie|"
-            "cookie|pie|tart|tiramisu|baklava|flan|mousse|custard|"
+            "cheesecake|ice cream|gelato|sorbet|pudding|brownie|"
+            "cookie|tiramisu|baklava|flan|mousse|custard|egg tart|"
             "dessert|cannoli|churro|halva|halwa|kheer|gulab jamun|"
             "jalebi|kulfi|panna cotta|creme brulee|parfait|sundae|"
-            "macaron|truffle|fudge|candy|sweet|mochi|dorayaki|"
+            "macaron|fudge|candy|mochi|dorayaki|"
             "kunafa|kunafeh|knafeh|basbousa|tres leches|alfajor|"
             "turron|crema catalana|profiterole|eclair|trifle|"
-            "cobbler|crumble|strawberry|chocolate|caramel|"
-            "semifreddo|affogato|rice pudding|sfenj|loukoumades|"
+            "cobbler|crumble|semifreddo|affogato|sfenj|loukoumades|"
             "lokma|sutlac|kadayif|helva|lokum|turkish delight|"
-            "maamoul|ma'amoul|date ball|pastry|donut|doughnut|"
+            "maamoul|ma'amoul|date ball|donut|doughnut|"
             "cupcake|shortbread|baked alaska|banana split|"
             "gateau|torte|clafoutis|madeleine|financier|"
-            "granita|popsicle|shake|smoothie|frozen yogurt"
+            "granita|popsicle|smoothie|frozen yogurt"
         ),
     ),
     (
@@ -169,7 +168,7 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "gravy|bagel and lox|full english|tortilla de patatas|"
             "tortilla espanola|ful medames|ful|chilaquiles|"
             "migas|congee breakfast|ejjeh|eggah|kuku|khagina|"
-            "nargesi|kayagana|menemen|cilbir|kaygana"
+            "nargesi|kayagana|cilbir|kaygana"
         ),
     ),
     (
@@ -178,12 +177,12 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "fish|salmon|tuna|shrimp|prawn|crab|lobster|scallop|"
             "oyster|clam|mussel|squid|calamari|octopus|ceviche|"
             "sashimi|poke|cod|halibut|bass|snapper|trout|sardine|"
-            "sushi|anchovy|mackerel|tilapia|catfish|eel|unagi|uni|"
+            "sushi|anchovy|mackerel|tilapia|catfish|eel|unagi|"
             "seafood|langoustine|crawfish|crayfish|swordfish|"
             "mahi|branzino|dorade|sea bream|monkfish|haddock|"
             "pescado|camaron|mariscos|marisco|gambas|pulpo|"
             "bacalao|caviar|roe|tartare|carpaccio|fugu|ebi|"
-            "sake|hamachi|toro|sea urchin|abalone|prawns|"
+            "hamachi|sea urchin|abalone|prawns|"
             "escargot|snail|gefilte|lox|whitefish|carp|"
             "pike|perch|sole|flounder|grouper|shellfish"
         ),
@@ -191,20 +190,17 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
     (
         DishType("grilled_meat"),
         _rx(
-            "kebab|kabob|kebap|skewer|grilled|bbq|barbecue|"
-            "steak|chop|ribs|rib|brisket|roast|roasted|"
+            "kebab|kabob|kebap|steak|ribs|rib|brisket|"
             "kofta|kefta|kafta|souvlaki|satay|yakitori|"
-            "tikka|tandoori|seekh|anticucho|churrasco|"
-            "asado|carne asada|schnitzel|cutlet|lollipop|"
-            "tenderloin|sirloin|ribeye|filet mignon|"
+            "tikka|anticucho|churrasco|asado|schnitzel|cutlet|"
+            "tenderloin|sirloin|ribeye|filet mignon|wagyu|"
             "pork belly|bulgogi|galbi|kalbi|samgyeopsal|"
-            "jerk|rotisserie|spit|doner|döner|iskender|"
+            "jerk|rotisserie|doner|döner|iskender|"
             "adana|shish|shashlik|mtsvadi|ojakhuri|"
             "lamb|beef|chicken|duck|pork|turkey|sausage|"
             "meatball|meat|goat|veal|rabbit|quail|"
-            "fried chicken|wings|drumstick|thigh|breast|"
-            "pan-seared|seared|confit|prosciutto|chorizo|"
-            "tibs|tere siga|kitfo|gored gored|doro|"
+            "wings|drumstick|thigh|confit|prosciutto|chorizo|"
+            "tere siga|kitfo|gored gored|doro|"
             "pollo|carne|cordero|lomo|bistec|barbacoa|"
             "carnitas|al pastor|pastor|tinga|cochinita|"
             "pibil|bacon|ham|salami|jamon"
@@ -216,7 +212,7 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "appetizer|starter|meze|mezze|mezedes|tapas|tapa|"
             "dip|hummus|houmous|baba ganoush|baba ghanoush|"
             "falafel|fritter|croquette|spring roll|egg roll|"
-            "bruschetta|crostini|nachos|wings|platter|"
+            "bruschetta|crostini|nachos|platter|"
             "snack|bite|bites|pakora|bhaji|bajji|chaat|"
             "papdi|bhel|sev puri|pani puri|tostada|"
             "guacamole|salsa|queso|ceviche chip|chips|fries|"
@@ -225,19 +221,19 @@ _TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
             "labneh|labne|muhammara|mutabbal|tahini|"
             "pkhali|badrijani|lobiani|"
             "kibbeh|kibbe|kubbeh|sambousek|sambusa|"
-            "spanakopita|tiropita|dolma|dolmades|"
+            "spanakopita|tiropita|"
             "cheese plate|charcuterie|antipasto|antipasti|"
-            "carpaccio|arancini|zucchini blossom|tempura|"
+            "zucchini blossom|tempura|"
             "edamame|karaage|takoyaki|okonomiyaki|"
-            "gimbap|tteokbokki|jeon|pajeon|buchimgaem|"
-            "banchan|kimchi|namul|japchae|fava|ful|"
+            "tteokbokki|jeon|pajeon|buchimgaem|"
+            "banchan|kimchi|namul|fava|"
             "mashed|puree|pate|terrine|foie gras|"
             "rillette|gougere|vol-au-vent|escargots|"
             "canape|deviled eggs|poutine|jalapeno popper|"
-            "onion ring|mozzarella stick|slider|skewers|"
-            "satay|gyoza appetizer|empanadilla|"
+            "onion ring|mozzarella stick|"
+            "gyoza appetizer|empanadilla|"
             "croqueta|pincho|pintxo|montadito|"
-            "banderilla|boquerones|tortilla|"
+            "banderilla|boquerones|"
             "pimiento|padron|piquillo|gambas al ajillo"
         ),
     ),
@@ -287,17 +283,39 @@ _DESC_TYPE_RULES: list[tuple[DishType, re.Pattern[str]]] = [
     (DishType("stew"), _rx("stew|stewed|braised|casserole|tagine")),
     (DishType("curry"), _rx("curry|curried")),
     (DishType("dumplings"), _rx("dumpling|wonton|gyoza|ravioli")),
-    (DishType("pasta"), _rx("pasta|spaghetti|penne|noodle noodles")),
+    (DishType("pasta"), _rx("pasta|spaghetti|penne")),
     (DishType("noodles"), _rx("noodle")),
     (DishType("rice_dish"), _rx("rice|pilaf|risotto|biryani")),
     (DishType("sandwich"), _rx("sandwich|bun|pita|roll")),
     (DishType("wrap"), _rx("wrapped|tortilla|wrap")),
-    (DishType("bread"), _rx("bread|dough|flatbread|pastry")),
-    (DishType("dessert"), _rx("dessert|cake|sweet pastry|chocolate|ice cream|pudding|custard")),
+    (DishType("bread"), _rx("bread|dough|flatbread")),
     (DishType("breakfast"), _rx("breakfast|pancake|omelet|omelette|eggs|egg")),
     (DishType("seafood"), _rx("fish|shrimp|salmon|seafood|tuna|squid|crab|lobster|prawn")),
-    (DishType("grilled_meat"), _rx("grilled|skewer|kebab|roasted|seared|steak|chop|ribs")),
 ]
+
+_LIGHT_TYPES = {DishType("soup"), DishType("salad")}
+
+# Dessert words that are also common in savory dishes ("fish cakes", "cheese pies", "sweet
+# potato"): they only count when nothing savory appears in the name.
+_SOFT_DESSERT = _rx("cake|pie|tart|pastry|sweet|chocolate|strawberry|caramel|truffle|shake|honey")
+_SAVORY = _rx(
+    "fish|crab|shrimp|salmon|tuna|seafood|chicken|lamb|beef|pork|duck|turkey|goat|meat|"
+    "sausage|bacon|spinach|cheese|feta|halloumi|potato|veggie|vegetable|tofu|mushroom|"
+    "onion|beet|eggplant|zucchini|cauliflower|cabbage|tomato|pepper|lentil|bean|chickpea|"
+    "herb|garlic|falafel|bastilla|b'stilla|chili|curry|stew|savory|pumpkin|squash|corn|"
+    "kale|lamb|liver|egg|tangine|tagine|tajine|ratatouille|quiche|pot pie|shepherd"
+)
+_COOK_WORD = _rx(
+    "grilled|char-grilled|roast|roasted|bbq|barbecue|skewer|pan-seared|seared|chop|"
+    "braised|smoked|tandoori|kebab"
+)
+_PROTEIN_INGREDIENT = _rx(
+    "chicken|beef|lamb|pork|turkey|duck|goat|veal|sausage|steak|meat|ribs|brisket|wagyu"
+)
+_MEAT_OR_FISH = {DishType("grilled_meat"), DishType("seafood")}
+
+# Side dishes ("served with a side salad") must not decide what the dish is.
+_SIDE = re.compile(r"[,;.]?\s*(?:served|accompanied|alongside|garnished|topped)\b.*$")
 
 _SPLIT = re.compile(r"\s+(?:with|in|on|over|y|con|de|du|au|aux|alla|al|a la)\s+|,|\(")
 
@@ -306,9 +324,13 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip()
 
 
-def _first_type(text: str, rules: list[tuple[DishType, re.Pattern[str]]]) -> DishType | None:
+def _first_type(
+    text: str,
+    rules: list[tuple[DishType, re.Pattern[str]]],
+    skip: frozenset[DishType] = frozenset(),
+) -> DishType | None:
     for dish_type, rx in rules:
-        if rx.search(text):
+        if dish_type not in skip and rx.search(text):
             return dish_type
     return None
 
@@ -319,10 +341,28 @@ class RuleEnricher:
         desc = _norm(dish.description)
         ingredients = _norm(dish.ingredients)
 
+        tags = set(dish.dietary_tags.lower().split("|"))
+        plant_based = bool(tags & {"vegetarian", "vegan"})
+        skip = frozenset(_MEAT_OR_FISH) if plant_based else frozenset()
+
         head = _SPLIT.split(name, maxsplit=1)[0]
-        dish_type = _first_type(head, _TYPE_RULES) or _first_type(name, _TYPE_RULES)
+        dish_type = _first_type(head, _TYPE_RULES, skip) or _first_type(name, _TYPE_RULES, skip)
+        # A cooking method alone is not meat: it needs a protein among the ingredients.
+        if (
+            dish_type is None
+            and not plant_based
+            and _COOK_WORD.search(name)
+            and _PROTEIN_INGREDIENT.search(ingredients)
+        ):
+            dish_type = DishType("grilled_meat")
         if dish_type is None:
-            dish_type = _first_type(desc, _DESC_TYPE_RULES) or DishType("other")
+            sweet = bool(_SOFT_DESSERT.search(name)) or dish.flavor_profile.lower() == "sweet"
+            if sweet and not _SAVORY.search(name):
+                dish_type = DishType("dessert")
+        if dish_type is None:
+            dish_type = _first_type(_SIDE.sub("", desc), _DESC_TYPE_RULES, skip) or DishType(
+                "other"
+            )
 
         cold = bool(_COLD_NAME.search(name)) or bool(_COLD_DESC.search(desc))
         temperature = Temperature("cold_dish" if cold else "hot_dish")
@@ -330,8 +370,8 @@ class RuleEnricher:
         weight: Weight | None = None
         if dish_type == DishType("salad"):
             weight = Weight("light")
-        elif cold and dish_type == DishType("dessert"):
-            weight = None
+        elif dish_type == DishType("dessert"):
+            weight = None  # sweet dishes: no ingredient-based heavy/light cue
         elif _HEAVY_NAME.search(name):
             weight = Weight("heavy")
         elif _LIGHT_NAME.search(name) or dish_type in _LIGHT_TYPES:
@@ -342,6 +382,3 @@ class RuleEnricher:
 
     def enrich_many(self, dishes: list[RawDish]) -> dict[int, Enrichment]:
         return {d.dish_id: self.enrich(d) for d in dishes}
-
-
-_LIGHT_TYPES = {DishType("soup"), DishType("salad")}

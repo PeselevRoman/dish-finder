@@ -1,7 +1,6 @@
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
+import pytest
 
 from app.seed.rows import load_raw, sample
 
@@ -9,6 +8,8 @@ from .conftest import make_dish
 
 
 def test_loader_handles_blank_ingredients_and_padding(tmp_path: Path):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
     path = tmp_path / "m.parquet"
     table = pa.table(
         {

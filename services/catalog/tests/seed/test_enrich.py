@@ -43,3 +43,31 @@ def test_enrich_many_is_keyed_by_dish_id():
     assert set(out) == {5, 9}
     assert out[5].dish_type.value == "soup"
     assert out[9].temperature.value == "cold_dish"
+
+
+def test_adversarial_fixture_dish_type_is_exact():
+    import json
+
+    from app.seed.rows import RawDish
+
+    from .conftest import FIXTURE
+
+    data = json.loads(FIXTURE.with_name("adversarial.json").read_text(encoding="utf-8"))
+    enricher = RuleEnricher()
+    wrong = []
+    for row in data:
+        exp = row.pop("expected")
+        got = enricher.enrich(RawDish(**row)).dish_type.value
+        if got != exp["dish_type"]:
+            wrong.append((row["dish_name"], got, exp["dish_type"]))
+    assert not wrong
+
+
+def test_vegetarian_dish_is_never_grilled_meat_or_seafood():
+    dish = make_dish(
+        dish_name="Grilled Chicken Skewer",
+        dietary_tags="vegetarian|kosher",
+        description="Grilled skewers.",
+        ingredients="tofu",
+    )
+    assert RuleEnricher().enrich(dish).dish_type.value not in ("grilled_meat", "seafood")
