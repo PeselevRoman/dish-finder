@@ -30,3 +30,6 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-m 'not live'"
 markers = ["live: calls real AWS Bedrock (billed); deselected by default"]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*" }]

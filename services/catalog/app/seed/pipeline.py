@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 
-from dish_common.vocabulary import GROUP_ENUMS, TagGroup
+from dish_common.vocabulary import GROUP_ENUMS, Ingredient, TagGroup
 from dish_embeddings import EmbeddingProvider
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -189,6 +189,9 @@ def summarize(data: CatalogData) -> str:
     share = 100 * other / n if n else 0.0
     lines = [f"restaurants: {len(data.restaurants)}", f"dishes: {n}", "tags per group:"]
     lines += [f"  {g.value}: {per_group[g.value]}" for g in TagGroup]
+    avg = per_group["ingredient"] / n if n else 0.0
+    lines.append(f"ingredient vocabulary: {len(Ingredient)}")
+    lines.append(f"average ingredient tags per dish: {avg:.2f}")
     lines.append(f"dish_type other: {other} ({share:.1f}%)")
     lines.append(f"enrichment fallbacks: {data.fallback_count}")
     return "\n".join(lines)

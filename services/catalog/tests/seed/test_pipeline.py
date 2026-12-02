@@ -153,3 +153,13 @@ def test_summarize_reports_groups_other_share_and_fallbacks():
     assert "dishes: 12" in text
     assert "dish_type" in text and "other" in text
     assert "fallback" in text and "3" in text
+
+
+def test_summarize_reports_vocabulary_size_and_ingredient_coverage():
+    from dish_common.vocabulary import Ingredient
+
+    data = _build()
+    n_tags = sum(1 for d in data.dishes for g, _ in d.tags if g == "ingredient")
+    text = summarize(data)
+    assert f"ingredient vocabulary: {len(Ingredient)}" in text
+    assert f"average ingredient tags per dish: {n_tags / len(data.dishes):.2f}" in text
