@@ -13,7 +13,7 @@ AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/
 - NumPy in-memory vector index (no pgvector in MVP)
 - LangGraph for the agent; Langfuse for tracing
 - pytest, hypothesis, pytest-benchmark; ruff
-- Docker Compose (local and EC2), nginx, GitHub Actions
+- Docker Compose (local and EC2), Next.js web as the only public container, AWS ALB for TLS, GitHub Actions
 - AWS: EC2, RDS, SSM Parameter Store, CloudWatch Logs
 - LLM provider, embedding model and frontend framework are open decisions; see `docs/decisions.md`. Keep providers behind an interface so they can be swapped.
 
@@ -26,7 +26,7 @@ services/
   recommender/    # LangGraph agent, tools, NumPy index, sessions
 web/              # UI
 scripts/seed/     # MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, Unsplash photos
-infra/            # docker-compose.yml, nginx config, deploy scripts
+infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
 docs/
