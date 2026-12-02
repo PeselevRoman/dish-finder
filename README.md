@@ -13,18 +13,18 @@ AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/
 - NumPy in-memory vector index (no pgvector in MVP)
 - LangGraph for the agent; Langfuse for tracing
 - pytest, hypothesis, pytest-benchmark; ruff
-- LLM: Anthropic Claude (D33). Embeddings: local `bge-small-en-v1.5` (D39). Frontend: Next.js (D35). Python dependencies: uv (D36). Providers stay behind an interface so they can be swapped.
-- **Local first (D38):** services and the web app run directly on your machine. Docker Compose and AWS (EC2, RDS, ALB for TLS, SSM, CloudWatch) come only in M7. The Next.js web container is the only public entry point (D37). GitHub Actions runs CI.
+- LLM: Anthropic Claude through Bedrock (D33). Embeddings: Amazon Titan Text Embeddings V2 on Bedrock, 1024 dimensions (D34). Frontend: Next.js (D35). Python dependencies: uv (D36). Providers stay behind an interface so they can be swapped.
+- **Local first (D38):** services and the web app run directly on your machine, and Bedrock API calls from your machine are allowed. Docker Compose and the deployment infrastructure (EC2, RDS, ALB for TLS, SSM, CloudWatch, CD) come only in M7. The Next.js web container is the only public entry point (D37). GitHub Actions runs CI.
 
 ## Repo layout (target)
 
 ```
 services/
   catalog/        # restaurants, dishes, tags, embeddings, photo URLs
+                  #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings (photos deferred)
   profile/        # demo user, favorites, exclusions, soft prefs, mock orders
   recommender/    # LangGraph agent, tools, NumPy index, sessions
 web/              # UI
-scripts/seed/     # MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, Unsplash photos
 infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
@@ -102,4 +102,31 @@ Create the three schemas (catalog, profile, recommender) from `.env`:
 psql "$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
 ```
 
-Not created yet: the seed script (M1).
+### Migrations and tests
+
+```
+# create the tables (from each service dir; both read DATABASE_URL from the root .env)
+cd services/catalog && uv run --env-file ../../.env alembic upgrade head
+cd services/profile && uv run --env-file ../../.env alembic upgrade head
+
+# tests, per project (they use throwaway schemas in the local database)
+uv run --env-file ../../.env pytest
+```
+
+### Seed (Catalog)
+
+```
+cd services/catalog
+uv sync --group seed
+uv run python -m app.seed --dry-run   # no database, no Bedrock
+uv run --env-file ../../.env python -m app.seed   # real run: needs Bedrock access and a migrated database
+```
+
+With `BEDROCK_LLM_MODEL_ID` empty the seed uses keyword rules only for temperature, weight and dish type.
+
+### Bedrock prerequisites
+
+1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
+2. Create an IAM user access key with Bedrock permission.
+3. Fill `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
+4. Never paste secrets into chat and never commit them (`.env` is git-ignored).
