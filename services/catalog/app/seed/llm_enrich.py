@@ -1,6 +1,6 @@
 """Claude-on-Bedrock dish enrichment with per-dish and per-batch rule fallback.
 
-The Bedrock client is injected (no boto3 import here); the model id is a constructor
+The Bedrock client is injected (only botocore's error type is imported here); the model id is a constructor
 argument. Nothing raises to the caller: any failure falls back to `fallback.enrich`.
 """
 
@@ -10,6 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from botocore.exceptions import ClientError
 from dish_common.vocabulary import DishType, Temperature, Weight
 from pydantic import BaseModel, ValidationError
 
@@ -17,6 +18,9 @@ from app.seed.enrich import Enricher, Enrichment
 from app.seed.rows import RawDish
 
 logger = logging.getLogger(__name__)
+
+_THROTTLE_CODES = frozenset({"ThrottlingException", "TooManyRequestsException"})
+_MESSAGE_LIMIT = 300
 
 
 class _Entry(BaseModel):
@@ -83,6 +87,8 @@ class BedrockEnricher:
         self._max_workers = max(1, max_workers)
         self._lock = threading.Lock()
         self.fallback_count = 0
+        self.first_error: str | None = None  # first non-throttling AWS error, for the CLI abort
+        self._logged_codes: set[str] = set()
 
     def enrich(self, dish: RawDish) -> Enrichment:
         return self.enrich_many([dish])[dish.dish_id]
@@ -116,6 +122,21 @@ class BedrockEnricher:
             out[dish.dish_id] = got
         return out, used
 
+    def _log_failure(self, exc: Exception) -> None:
+        if isinstance(exc, ClientError):
+            code = str(exc.response.get("Error", {}).get("Code", "Unknown"))
+            message = str(exc.response.get("Error", {}).get("Message", ""))[:_MESSAGE_LIMIT]
+            detail = f"{code}: {message}"
+        else:  # never log the message: it may echo prompt text
+            code = detail = type(exc).__name__
+        with self._lock:
+            if code not in _THROTTLE_CODES and self.first_error is None:
+                self.first_error = detail
+            first_time = code not in self._logged_codes
+            self._logged_codes.add(code)
+        if first_time:
+            logger.warning("Bedrock enrichment batch failed: %s", detail)
+
     def _call(self, batch: list[RawDish]) -> dict[int, Enrichment]:
         try:
             response = self._client.converse(
@@ -133,7 +154,7 @@ class BedrockEnricher:
                 part.get("text", "") for part in response["output"]["message"]["content"]
             )
         except Exception as exc:  # noqa: BLE001 - any client failure falls back to rules
-            logger.warning("Bedrock enrichment batch failed: %s", type(exc).__name__)
+            self._log_failure(exc)
             return {}
         items = _extract_array(text)
         if items is None:

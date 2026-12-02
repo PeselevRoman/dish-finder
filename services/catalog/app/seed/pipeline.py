@@ -1,6 +1,7 @@
 """Seed pipeline: sample rows -> tagged, embedded catalog -> one-transaction load."""
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -97,11 +98,20 @@ def _validate(data: CatalogData) -> None:
 
 
 def build_catalog(
-    rows: list[RawDish], enricher: Enricher, embedder: EmbeddingProvider
+    rows: list[RawDish],
+    enricher: Enricher,
+    embedder: EmbeddingProvider,
+    after_enrichment: Callable[[], None] | None = None,
 ) -> CatalogData:
-    """Pure given its inputs. Raises ValueError on invalid data, before any database access."""
+    """Pure given its inputs. Raises ValueError on invalid data, before any database access.
+
+    `after_enrichment` runs once enrichment is done and before any embedding call; it may raise
+    to stop the run before the (billed) embedding step.
+    """
     rows = sorted(rows, key=lambda r: r.dish_id)
     enrichments = enricher.enrich_many(rows)
+    if after_enrichment is not None:
+        after_enrichment()
     missing = [r.dish_id for r in rows if r.dish_id not in enrichments]
     if missing:
         raise ValueError(f"enricher returned nothing for dishes {missing[:5]}")

@@ -14,8 +14,10 @@ from pathlib import Path
 import httpx
 from dish_common.db import make_engine, session_scope
 from dish_embeddings import EmbeddingError, EmbeddingProvider, FakeEmbeddingProvider
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from app.models import Dish, DishTag, Restaurant
 from app.seed.enrich import Enricher, RuleEnricher
 from app.seed.ingredients import DEFAULT_SOURCE
 from app.seed.pipeline import build_catalog, load_catalog, summarize
@@ -91,6 +93,28 @@ def default_enricher() -> Enricher:
     return BedrockEnricher(client, model_id, fallback=RuleEnricher())
 
 
+def _preflight(engine: Engine) -> None:
+    """Fail before any billed call when the database is down or the schema is not migrated."""
+    try:
+        with engine.connect() as conn:
+            for model in (Restaurant, Dish, DishTag):
+                conn.execute(select(model).limit(0))
+    except (OperationalError, ProgrammingError) as exc:
+        raise CliError(
+            "cannot use the catalog schema; check DATABASE_URL and run `alembic upgrade head`"
+        ) from exc
+
+
+def _check_enrichment(enricher: Enricher, n_dishes: int) -> None:
+    """Abort when a configured LLM enricher failed for every dish (model/access/region error)."""
+    first_error = getattr(enricher, "first_error", None)
+    if first_error and n_dishes and getattr(enricher, "fallback_count", 0) == n_dishes:
+        raise CliError(
+            f"Claude enrichment failed for every dish ({first_error}); "
+            "fix BEDROCK_LLM_MODEL_ID, region or access, or unset it for rule-based enrichment"
+        )
+
+
 def _run(
     argv: list[str] | None,
     embedder_factory: Callable[[], EmbeddingProvider] | None,
@@ -116,11 +140,14 @@ def _run(
             engine = (engine_factory or make_engine)()
         except RuntimeError as exc:  # DATABASE_URL unset; message names no secret
             raise CliError(str(exc)) from exc
+        _preflight(engine)
         embedder = (embedder_factory or default_embedder)()
         enricher = (enricher_factory or default_enricher)()
 
     rows = sample(load_raw(args.source), per_cuisine=args.limit_per_cuisine)
-    data = build_catalog(rows, enricher, embedder)
+    data = build_catalog(
+        rows, enricher, embedder, after_enrichment=lambda: _check_enrichment(enricher, len(rows))
+    )
     if engine is not None:
         with session_scope(engine) as session:
             report = load_catalog(session, data)

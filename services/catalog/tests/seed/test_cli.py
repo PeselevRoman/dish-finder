@@ -66,13 +66,15 @@ def test_missing_database_url_is_a_clean_error(tmp_path, monkeypatch, capsys):
     assert "DATABASE_URL" in capsys.readouterr().err
 
 
-def test_missing_aws_credentials_is_a_clean_error(tmp_path, monkeypatch, capsys):
+def test_missing_aws_credentials_is_a_clean_error(tmp_path, temp_engine, capsys):
     src = _parquet(tmp_path / "m.parquet")
 
     def no_creds():
         raise cli.CliError("AWS credentials not found")
 
-    code = cli.main(["--source", str(src)], embedder_factory=no_creds)
+    code = cli.main(
+        ["--source", str(src)], embedder_factory=no_creds, engine_factory=lambda: temp_engine
+    )
     assert code == 2
     assert "AWS" in capsys.readouterr().err
 
@@ -153,12 +155,12 @@ def test_aws_region_env_passes_region_check(monkeypatch):
     assert emb._region_name == "us-east-1"
 
 
-def test_missing_region_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
+def test_missing_region_exits_2_with_one_line(tmp_path, monkeypatch, temp_engine, capsys):
     _fake_boto(monkeypatch)
     src = _parquet(tmp_path / "m.parquet")
     code = cli.main(
         ["--source", str(src)],
-        engine_factory=lambda: object(),
+        engine_factory=lambda: temp_engine,
         enricher_factory=lambda: RuleEnricher(),
     )
     err = capsys.readouterr().err
@@ -166,3 +168,105 @@ def test_missing_region_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
     assert err.count("\n") == 1
     assert "AWS_REGION (or AWS_DEFAULT_REGION)" in err
     assert "Traceback" not in err
+
+
+class _CountingEmbedder(FakeEmbeddingProvider):
+    calls = 0
+
+    def embed_documents(self, texts):
+        type(self).calls += 1
+        return super().embed_documents(texts)
+
+
+def _assert_preflight_failure(tmp_path, capsys, engine):
+    _CountingEmbedder.calls = 0
+    enriched = []
+
+    class CountingEnricher(RuleEnricher):
+        def enrich_many(self, dishes):
+            enriched.append(len(dishes))
+            return super().enrich_many(dishes)
+
+    code = cli.main(
+        ["--source", str(_parquet(tmp_path / "m.parquet"))],
+        embedder_factory=_CountingEmbedder,
+        enricher_factory=CountingEnricher,
+        engine_factory=lambda: engine,
+    )
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "DATABASE_URL" in err and "alembic upgrade head" in err
+    assert "Traceback" not in err and len(err.strip().splitlines()) == 1
+    assert _CountingEmbedder.calls == 0 and enriched == []
+
+
+def test_unmigrated_schema_fails_before_any_enrichment_or_embedding(tmp_path, capsys):
+    from dish_common.testing import temp_schema_engine
+    from sqlalchemy import MetaData
+
+    with temp_schema_engine("catalog", MetaData()) as engine:
+        _assert_preflight_failure(tmp_path, capsys, engine)
+
+
+def test_unreachable_database_fails_before_any_enrichment_or_embedding(tmp_path, capsys):
+    from sqlalchemy import create_engine
+
+    engine = create_engine(
+        "postgresql+psycopg://nobody:pw@127.0.0.1:1/none", connect_args={"connect_timeout": 2}
+    )
+    _assert_preflight_failure(tmp_path, capsys, engine)
+
+
+class _FailingEnricher(RuleEnricher):
+    """Looks like BedrockEnricher: every dish fell back and a first error was remembered."""
+
+    first_error = "ValidationException: on-demand throughput isn't supported"
+
+    def enrich_many(self, dishes):
+        self.fallback_count = len(dishes)
+        return super().enrich_many(dishes)
+
+
+def test_all_dishes_fell_back_aborts_before_embedding_and_database(tmp_path, temp_engine, capsys):
+    _CountingEmbedder.calls = 0
+    code = cli.main(
+        ["--source", str(_parquet(tmp_path / "m.parquet"))],
+        embedder_factory=_CountingEmbedder,
+        enricher_factory=_FailingEnricher,
+        engine_factory=lambda: temp_engine,
+    )
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "ValidationException" in err and "on-demand throughput" in err
+    assert _CountingEmbedder.calls == 0
+    with Session(temp_engine) as s:
+        assert s.scalar(select(func.count()).select_from(Dish)) == 0
+
+
+def test_partial_fallback_does_not_abort(tmp_path, temp_engine):
+    class Partial(_FailingEnricher):
+        def enrich_many(self, dishes):
+            out = RuleEnricher.enrich_many(self, dishes)
+            self.fallback_count = len(dishes) - 1
+            return out
+
+    code = cli.main(
+        ["--source", str(_parquet(tmp_path / "m.parquet"))],
+        embedder_factory=FakeEmbeddingProvider,
+        enricher_factory=Partial,
+        engine_factory=lambda: temp_engine,
+    )
+    assert code == 0
+
+
+def test_all_fallback_without_a_remembered_error_does_not_abort(tmp_path, temp_engine):
+    class Throttled(_FailingEnricher):
+        first_error = None  # throttling alone is not remembered
+
+    code = cli.main(
+        ["--source", str(_parquet(tmp_path / "m.parquet"))],
+        embedder_factory=FakeEmbeddingProvider,
+        enricher_factory=Throttled,
+        engine_factory=lambda: temp_engine,
+    )
+    assert code == 0

@@ -150,3 +150,47 @@ def test_prompt_states_the_dessert_no_weight_rule():
     client = StubClient([_resp("[]")])
     _enricher(client).enrich_many([make_dish(7)])
     assert "weight must be null for dessert" in client.calls[0]["system"][0]["text"]
+
+
+def _client_error(code, message="boom"):
+    from botocore.exceptions import ClientError
+
+    return ClientError({"Error": {"Code": code, "Message": message}}, "Converse")
+
+
+def test_client_error_logs_code_and_message_once_per_code(caplog):
+    dishes = [make_dish(i) for i in range(1, 6)]
+    err = _client_error("ValidationException", "on-demand throughput isn't supported " + "x" * 400)
+    enricher = _enricher(StubClient([err]), batch_size=1, max_workers=1)
+    with caplog.at_level(logging.WARNING):
+        enricher.enrich_many(dishes)
+    assert len(caplog.records) == 1
+    assert "ValidationException" in caplog.text
+    assert "on-demand throughput isn't supported" in caplog.text
+    assert "x" * 300 not in caplog.text  # message truncated to 300 chars
+    assert enricher.first_error.startswith("ValidationException: on-demand")
+    assert len(enricher.first_error) <= len("ValidationException: ") + 300
+
+
+def test_each_distinct_code_is_logged_once(caplog):
+    client = StubClient([_client_error("AccessDeniedException"), _client_error("OtherException")])
+    enricher = _enricher(client, batch_size=1, max_workers=1)
+    with caplog.at_level(logging.WARNING):
+        enricher.enrich_many([make_dish(i) for i in range(1, 6)])
+    assert caplog.text.count("AccessDeniedException") == 1
+    assert enricher.first_error.startswith("AccessDeniedException")
+
+
+def test_throttling_is_logged_but_not_remembered_as_first_error(caplog):
+    enricher = _enricher(StubClient([_client_error("ThrottlingException", "slow down")]))
+    with caplog.at_level(logging.WARNING):
+        enricher.enrich_many([make_dish(1)])
+    assert "ThrottlingException" in caplog.text
+    assert enricher.first_error is None
+    assert enricher.fallback_count == 1
+
+
+def test_first_error_is_none_without_failures():
+    enricher = _enricher(StubClient([_resp(json.dumps([_entry(1)]))]))
+    enricher.enrich_many([make_dish(1)])
+    assert enricher.first_error is None
