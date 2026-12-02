@@ -3,6 +3,7 @@ from typing import Annotated
 from dish_common import ConflictError, NotFoundError
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,9 +24,7 @@ USER_ID = 1
 
 
 def _ensure_user(session: Session) -> None:
-    if session.get(DemoUser, USER_ID) is None:
-        session.add(DemoUser(id=USER_ID))
-        session.flush()
+    session.execute(pg_insert(DemoUser).values(id=USER_ID).on_conflict_do_nothing())
 
 
 def _profile(session: Session) -> ProfileOut:
@@ -55,7 +54,11 @@ def put_favorites(body: FavoritesIn, session: SessionDep) -> ProfileOut:
     )
     for dish_id in dict.fromkeys(body.dish_ids):
         session.add(Preferable(user_id=USER_ID, type="dish", value=str(dish_id), weight=1.0))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise ConflictError("Favorites were modified concurrently; retry") from None
     return _profile(session)
 
 

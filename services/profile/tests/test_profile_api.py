@@ -3,12 +3,12 @@ from collections.abc import Iterator
 import pytest
 from dish_common.vocabulary import Ingredient
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.main import app, get_session
-from app.models import DemoUser
+from app.models import DemoUser, Order
 
 INGREDIENT = Ingredient("cilantro").value
 
@@ -130,3 +130,104 @@ def test_reset_recreates_demo_user_if_missing(client: TestClient, engine: Engine
     assert client.get("/profile").status_code == 200
     with Session(engine) as s:
         assert s.get(DemoUser, 1) is not None
+
+
+EMPTY = {"favorites": [], "hard_prefs": [], "preferables": []}
+
+
+def _assert_422(response) -> None:
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION"
+
+
+def test_preferable_type_dish_is_rejected_and_profile_still_loads(client: TestClient) -> None:
+    _assert_422(client.post("/profile/preferables", json={"type": "dish", "value": "abc"}))
+    _assert_422(client.post("/profile/preferables", json={"type": "restaurant", "value": "abc"}))
+    _assert_422(client.post("/profile/preferables", json={"type": "restaurant", "value": "-1"}))
+    for bad_type in ("banned_dish", "banned_restaurant"):
+        _assert_422(
+            client.post(
+                "/profile/hard-prefs", json={"type": bad_type, "value": "abc", "source": "settings"}
+            )
+        )
+    ok = client.post("/profile/preferables", json={"type": "restaurant", "value": "12"})
+    assert ok.status_code == 201
+    response = client.get("/profile")
+    assert response.status_code == 200
+    assert response.json()["favorites"] == []
+    assert response.json()["hard_prefs"] == []
+
+
+@pytest.mark.parametrize("weight", [-1, 0, 100.5])
+def test_preferable_weight_out_of_range_is_validation_error(
+    client: TestClient, weight: float
+) -> None:
+    _assert_422(
+        client.post(
+            "/profile/preferables", json={"type": "tag", "value": "diet:vegan", "weight": weight}
+        )
+    )
+
+
+@pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])
+def test_preferable_weight_nan_and_infinity_are_validation_errors(
+    client: TestClient, literal: str
+) -> None:
+    body = f'{{"type": "tag", "value": "diet:vegan", "weight": {literal}}}'
+    _assert_422(
+        client.post(
+            "/profile/preferables", content=body, headers={"content-type": "application/json"}
+        )
+    )
+    assert client.get("/profile").json() == EMPTY
+
+
+def test_overlong_values_are_validation_errors(client: TestClient) -> None:
+    _assert_422(
+        client.post(
+            "/profile/hard-prefs",
+            json={"type": "banned_dish", "value": "1" * 201, "source": "settings"},
+        )
+    )
+    _assert_422(
+        client.post("/profile/preferables", json={"type": "restaurant", "value": "1" * 201})
+    )
+
+
+def test_whitespace_is_stripped_so_padded_value_is_duplicate(client: TestClient) -> None:
+    first = client.post(
+        "/profile/hard-prefs", json={"type": "banned_dish", "value": "42", "source": "settings"}
+    )
+    assert first.status_code == 201
+    second = client.post(
+        "/profile/hard-prefs", json={"type": "banned_dish", "value": " 42 ", "source": "settings"}
+    )
+    assert second.status_code == 409
+    assert first.json()["value"] == "42"
+
+
+def test_duplicate_preferable_is_conflict(client: TestClient) -> None:
+    body = {"type": "tag", "value": "diet:vegan"}
+    assert client.post("/profile/preferables", json=body).status_code == 201
+    response = client.post("/profile/preferables", json=body)
+    assert response.status_code == 409
+    assert response.json()["code"] == "CONFLICT"
+
+
+def test_reset_also_deletes_orders(client: TestClient, engine: Engine) -> None:
+    with Session(engine) as s:
+        s.add(Order(user_id=1, dish_id=5))
+        s.commit()
+    assert client.post("/profile/reset").status_code == 204
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(Order)) == 0
+
+
+def test_first_write_creates_demo_user_when_missing(client: TestClient, engine: Engine) -> None:
+    with Session(engine) as s:
+        s.execute(delete(DemoUser))
+        s.commit()
+    assert client.put("/profile/favorites", json={"dish_ids": [1]}).status_code == 200
+    assert client.put("/profile/favorites", json={"dish_ids": [2]}).status_code == 200
+    with Session(engine) as s:
+        assert s.scalar(select(func.count()).select_from(DemoUser)) == 1
