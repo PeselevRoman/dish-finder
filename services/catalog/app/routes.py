@@ -1,4 +1,5 @@
 import hashlib
+import json
 from collections import defaultdict
 from typing import Annotated
 
@@ -53,7 +54,7 @@ def _published_dishes():
     return (
         select(Dish, Restaurant)
         .join(Restaurant, Restaurant.id == Dish.restaurant_id)
-        .where(Dish.published.is_(True))
+        .where(Dish.published.is_(True), Restaurant.active.is_(True))
     )
 
 
@@ -95,6 +96,14 @@ def get_dish(dish_id: int, session: SessionDep) -> DishOut:
     return _dish_out(dish, restaurant, _tags(session, [dish_id]).get(dish_id, {}))
 
 
+def _snapshot_version(model: str | None, dishes: list[SnapshotDish]) -> str:
+    """Content hash: sha256 of canonical JSON {"embedding_model", "dishes"} (sorted keys,
+    compact separators; dishes exactly as the snapshot returns them, in dish-id order)."""
+    payload = {"embedding_model": model, "dishes": [d.model_dump(mode="json") for d in dishes]}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 @router.get("/snapshot", response_model=Snapshot)
 def get_snapshot(session: SessionDep) -> Snapshot:
     rows = session.execute(
@@ -111,25 +120,23 @@ def get_snapshot(session: SessionDep) -> Snapshot:
     model = models.pop() if models else None
     dimensions = lengths.pop() if lengths else None
     ids = [dish.id for dish, _ in rows]
-    digest = hashlib.sha256(
-        "\n".join([",".join(map(str, ids)), model or "", str(len(ids))]).encode()
-    ).hexdigest()
     tags = _tags(session, ids)
+    dishes = [
+        SnapshotDish(
+            id=dish.id,
+            restaurant_id=dish.restaurant_id,
+            name=dish.name,
+            description=dish.description,
+            price=dish.price,
+            restaurant_name=restaurant.name,
+            tags=tags.get(dish.id, {}),
+            embedding=list(dish.embedding),
+        )
+        for dish, restaurant in rows
+    ]
     return Snapshot(
-        version=digest,
+        version=_snapshot_version(model, dishes),
         embedding_model=model,
         dimensions=dimensions,
-        dishes=[
-            SnapshotDish(
-                id=dish.id,
-                restaurant_id=dish.restaurant_id,
-                name=dish.name,
-                description=dish.description,
-                price=dish.price,
-                restaurant_name=restaurant.name,
-                tags=tags.get(dish.id, {}),
-                embedding=list(dish.embedding),
-            )
-            for dish, restaurant in rows
-        ],
+        dishes=dishes,
     )

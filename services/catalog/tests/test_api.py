@@ -1,4 +1,5 @@
 import hashlib
+import json
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -158,6 +159,16 @@ def test_snapshot_version_changes_when_a_dish_is_unpublished(
     assert client.get("/snapshot").json()["version"] != before
 
 
+def expected_version(body: dict) -> str:
+    """Documented formula, recomputed independently from the response payload."""
+    canonical = json.dumps(
+        {"embedding_model": body["embedding_model"], "dishes": body["dishes"]},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 def test_snapshot_of_empty_catalog_is_empty_not_error(client: TestClient, engine: Engine) -> None:
     with Session(engine) as s:
         s.execute(update(Dish).values(published=False))
@@ -168,14 +179,14 @@ def test_snapshot_of_empty_catalog_is_empty_not_error(client: TestClient, engine
     assert body["dishes"] == []
     assert body["embedding_model"] is None
     assert body["dimensions"] is None
-    # layout: "<ids joined by ','>\n<model>\n<count>" -> "\n\n0" when empty
-    assert body["version"] == hashlib.sha256(b"\n\n0").hexdigest()
+    empty = hashlib.sha256(b'{"dishes":[],"embedding_model":null}').hexdigest()
+    assert body["version"] == empty == expected_version(body)
 
 
 def test_snapshot_version_matches_documented_hash(client: TestClient) -> None:
-    # Hashed string layout: "<sorted ids joined by ','>\n<embedding model>\n<row count>"
-    expected = hashlib.sha256(f"1,2,3,4,5\n{MODEL}\n5".encode()).hexdigest()
-    assert client.get("/snapshot").json()["version"] == expected
+    body = client.get("/snapshot").json()
+    assert len(body["dishes"]) == 5
+    assert body["version"] == expected_version(body)
 
 
 def test_snapshot_version_changes_when_only_model_changes(
@@ -186,8 +197,68 @@ def test_snapshot_version_changes_when_only_model_changes(
         s.execute(update(Dish).values(embedding_model="model-2"))
         s.commit()
     after = client.get("/snapshot").json()
-    assert after["version"] == hashlib.sha256(b"1,2,3,4,5\nmodel-2\n5").hexdigest()
+    assert after["version"] == expected_version(after)
     assert after["version"] != before
+
+
+def _version_after(client: TestClient, engine: Engine, change) -> tuple[str, str]:
+    before = client.get("/snapshot").json()["version"]
+    with Session(engine) as s:
+        change(s)
+        s.commit()
+    after = client.get("/snapshot").json()
+    assert after["version"] == expected_version(after)
+    return before, after["version"]
+
+
+def test_snapshot_version_changes_when_only_one_tag_changes(
+    client: TestClient, engine: Engine
+) -> None:
+    before, after = _version_after(
+        client,
+        engine,
+        lambda s: s.execute(
+            update(DishTag)
+            .where(DishTag.dish_id == 1, DishTag.group == "spice")
+            .values(value="hot")
+        ),
+    )
+    assert before != after
+
+
+def test_snapshot_version_changes_when_only_one_price_changes(
+    client: TestClient, engine: Engine
+) -> None:
+    before, after = _version_after(
+        client,
+        engine,
+        lambda s: s.execute(update(Dish).where(Dish.id == 2).values(price=Decimal("9.60"))),
+    )
+    assert before != after
+
+
+def test_snapshot_version_changes_when_only_one_embedding_value_changes(
+    client: TestClient, engine: Engine
+) -> None:
+    changed = vec(3)
+    changed[500] += 0.5
+    before, after = _version_after(
+        client,
+        engine,
+        lambda s: s.execute(update(Dish).where(Dish.id == 3).values(embedding=changed)),
+    )
+    assert before != after
+
+
+def test_inactive_restaurant_dishes_are_hidden_everywhere(
+    client: TestClient, engine: Engine
+) -> None:
+    with Session(engine) as s:
+        s.add(make_dish(7, 3))
+        s.commit()
+    assert 7 not in [d["id"] for d in client.get("/dishes").json()]
+    assert client.get("/dishes/7").status_code == 404
+    assert 7 not in [d["id"] for d in client.get("/snapshot").json()["dishes"]]
 
 
 def test_unknown_or_miscased_cuisine_is_422_validation(client: TestClient) -> None:
