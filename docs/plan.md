@@ -94,6 +94,8 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
 - [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
+- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
+- [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
 - [ ] E2E smoke against the deployed app
 
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.

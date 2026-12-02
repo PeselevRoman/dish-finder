@@ -111,6 +111,7 @@ cd services/profile && uv run --env-file ../../.env alembic upgrade head
 
 # tests, per project: libs/common, libs/embeddings, services/catalog, services/profile
 # (they use throwaway schemas in the local database; ../../.env works from these directories)
+# services/catalog tests need the seed group first: `uv sync --group seed` (test_cli.py imports pyarrow)
 uv run --env-file ../../.env pytest
 ```
 
