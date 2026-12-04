@@ -161,15 +161,15 @@ def test_apply_dry_run_makes_no_request_and_no_write(seeded, pins, monkeypatch, 
 def test_apply_cli_updates_and_reports_counts(seeded, pins, capsys):
     code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: _Provider())
     assert code == 0
-    assert "pizza: 2 dishes" in capsys.readouterr().out
+    assert "pizza: pinned photo applied (2 dishes)" in capsys.readouterr().out
     assert _snapshot(seeded)[1]["photo_url"] == PHOTO.url
 
 
 def test_apply_cli_with_a_refused_provider_changes_nothing(seeded, pins, capsys):
     before = _snapshot(seeded)
     code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: _Provider({}))
-    assert code == 0
-    assert "no photo" in capsys.readouterr().out
+    assert code == 2
+    assert "pizza: pinned photo could not be fetched; nothing changed" in capsys.readouterr().out
     assert _snapshot(seeded) == before
 
 
@@ -196,3 +196,129 @@ def test_apply_cli_missing_database_url_is_a_clean_error(pins, monkeypatch, caps
     assert main([]) == 2
     err = capsys.readouterr().err
     assert err.startswith("error:") and len(err.strip().splitlines()) == 1
+
+
+def _real_provider(handler, fallback=False):
+    calls = []
+
+    def wrapped(request):
+        calls.append(request.url.path)
+        return handler(request)
+
+    http = httpx.Client(transport=httpx.MockTransport(wrapped))
+    return photos_module.UnsplashProvider(KEY, http, fallback_to_search=fallback), calls
+
+
+def _search_hit():
+    return {
+        "results": [
+            {
+                "urls": {"regular": "https://images.unsplash.com/search-hit"},
+                "user": {"name": "S", "links": {"html": "https://unsplash.com/@s"}},
+                "links": {"download_location": "https://api.unsplash.com/photos/s/download"},
+            }
+        ]
+    }
+
+
+def test_apply_pinned_404_does_not_search_writes_nothing_and_exits_2(seeded, pins, capsys):
+    def handler(request):
+        if request.url.path == "/search/photos":
+            return httpx.Response(200, json=_search_hit())
+        return httpx.Response(404)
+
+    provider, calls = _real_provider(handler)
+    before = _snapshot(seeded)
+    code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: provider)
+    assert code == 2
+    assert "pizza: pinned photo could not be fetched; nothing changed" in capsys.readouterr().out
+    assert calls == ["/photos/AbCdEf12345"]  # the search endpoint is never requested
+    assert _snapshot(seeded) == before
+
+
+def test_apply_pinned_ok_is_applied_and_exits_0(seeded, pins, capsys):
+    body = {
+        "urls": {"regular": "https://images.unsplash.com/pinned"},
+        "user": {"name": "B", "links": {"html": "https://unsplash.com/@b"}},
+        "links": {"download_location": "https://api.unsplash.com/photos/x/download"},
+    }
+    provider, calls = _real_provider(lambda r: httpx.Response(200, json=body))
+    code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: provider)
+    assert code == 0
+    assert "pizza: pinned photo applied (2 dishes)" in capsys.readouterr().out
+    assert "/search/photos" not in calls
+    assert _snapshot(seeded)[1]["photo_url"] == "https://images.unsplash.com/pinned"
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_apply_refused_exits_2_with_fixed_line(seeded, pins, capsys, status):
+    provider, calls = _real_provider(lambda r: httpx.Response(status))
+    before = _snapshot(seeded)
+    code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: provider)
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "pizza: rate limited / key rejected; nothing changed" in out
+    assert KEY not in out and len(calls) == 1
+    assert _snapshot(seeded) == before
+
+
+def test_apply_partial_success_commits_the_good_type_and_exits_2(seeded, monkeypatch, capsys):
+    monkeypatch.setattr(
+        photos_module,
+        "PINNED_PHOTOS",
+        {DishType.pizza: "AbCdEf12345", DishType.soup: "ZzZzZz12345"},
+    )
+    body = {
+        "urls": {"regular": "https://images.unsplash.com/pinned"},
+        "user": {"name": "B", "links": {"html": "https://unsplash.com/@b"}},
+        "links": {"download_location": "https://api.unsplash.com/photos/x/download"},
+    }
+
+    def handler(request):
+        if request.url.path == "/photos/AbCdEf12345":
+            return httpx.Response(200, json=body)
+        return httpx.Response(404 if "ZzZz" in request.url.path else 200, json={})
+
+    provider, _ = _real_provider(handler)
+    before = _snapshot(seeded)
+    code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: provider)
+    out = capsys.readouterr().out
+    after = _snapshot(seeded)
+    assert code == 2
+    assert "pizza: pinned photo applied (2 dishes)" in out
+    assert "soup: pinned photo could not be fetched; nothing changed" in out
+    assert after[1]["photo_url"] == "https://images.unsplash.com/pinned"
+    assert after[3] == before[3] and after[4] == before[4]
+
+
+def test_apply_dry_run_exits_0(seeded, pins):
+    assert main(["--dry-run"], engine_factory=lambda: seeded) == 0
+
+
+def test_apply_database_error_is_one_line_and_rolls_back(seeded, pins, monkeypatch, capsys):
+    from sqlalchemy.exc import OperationalError
+
+    def boom(session, provider, only_types=None):
+        session.execute(update_photo())
+        raise OperationalError("UPDATE secret SQL", {"p": "secret"}, Exception("hidden"))
+
+    def update_photo():
+        from sqlalchemy import update
+
+        return update(Dish).values(photo_url="written")
+
+    monkeypatch.setattr(apply_photos, "apply_pinned_photos", boom)
+    before = _snapshot(seeded)
+    code = main([], engine_factory=lambda: seeded, photo_provider_factory=lambda: _Provider())
+    err = capsys.readouterr().err
+    assert code == 2
+    assert len(err.strip().splitlines()) == 1 and err.startswith("error:")
+    assert "secret" not in err and "UPDATE" not in err
+    assert _snapshot(seeded) == before
+
+
+def test_apply_disposes_the_engine(seeded, pins, monkeypatch):
+    disposed = []
+    monkeypatch.setattr(type(seeded), "dispose", lambda self, *a, **k: disposed.append(True))
+    main(["--dry-run"], engine_factory=lambda: seeded)
+    assert disposed == [True]

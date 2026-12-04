@@ -114,7 +114,10 @@ def _parse_photo(first: object) -> tuple[Photo, str]:
 
 
 class UnsplashProvider:
-    def __init__(self, access_key: str, http: httpx.Client) -> None:
+    def __init__(
+        self, access_key: str, http: httpx.Client, *, fallback_to_search: bool = True
+    ) -> None:
+        self._fallback_to_search = fallback_to_search
         self._headers = {"Authorization": f"Client-ID {access_key}", "Accept-Version": "v1"}
         self._http = http
         self._cache: dict[DishType, Photo | None] = {}
@@ -180,7 +183,7 @@ class UnsplashProvider:
             else:
                 self._ping(download, dish_type)
                 return photo
-            if self._stopped:
+            if self._stopped or not self._fallback_to_search:
                 return None
         params = {"query": SEARCH_TERMS[dish_type], "per_page": "1", "orientation": "squarish"}
         try:

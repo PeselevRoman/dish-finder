@@ -577,3 +577,15 @@ def test_pinned_request_uses_only_api_unsplash_host_and_key_not_logged(monkeypat
     provider3, _ = _provider(lambda r: _raise_network(r))
     provider3.photo_for(DishType.pizza)
     assert KEY not in caplog.text and "evil.example.com" not in caplog.text
+
+
+def test_fallback_to_search_can_be_disabled(monkeypatch):
+    _pin(monkeypatch)
+    http = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(404) if r.url.path.startswith("/photos/") else _ok(r)
+        )
+    )
+    provider = UnsplashProvider(KEY, http, fallback_to_search=False)
+    assert provider.photo_for(DishType.pizza) is None
+    assert provider.rate_limited is False
