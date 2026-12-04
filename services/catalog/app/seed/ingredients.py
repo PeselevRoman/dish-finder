@@ -18,6 +18,11 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_SOURCE = REPO_ROOT / "data" / "raw" / "menuvision.parquet"
 TARGET = REPO_ROOT / "libs" / "common" / "src" / "dish_common" / "data" / "ingredients.json"
 
+# Names too generic to be useful as ingredient tags; never part of the vocabulary.
+VAGUE_INGREDIENTS = frozenset(
+    {"herb", "spice", "vegetable", "sauce", "oil", "water", "salt", "broth"}
+)
+
 
 def _names(raw: str) -> set[str]:
     return {n for n in (normalize_name(p) for p in raw.split(",")) if n}
@@ -27,7 +32,7 @@ def build_vocabulary(rows: list[RawDish], min_dishes: int = 15) -> list[str]:
     counts: Counter[str] = Counter()
     for row in rows:
         counts.update(_names(row.ingredients))
-    return sorted(n for n, c in counts.items() if c >= min_dishes)
+    return sorted(n for n, c in counts.items() if c >= min_dishes and n not in VAGUE_INGREDIENTS)
 
 
 def dish_ingredients(raw: str) -> set[Ingredient]:

@@ -74,7 +74,9 @@ _SYNONYMS = {
 _SINGULAR_EXCEPTIONS = {
     "molasses": "molasses",
     "chilies": "chili",
-    "chillies": "chilli",
+    "chilli": "chili",
+    "chillies": "chili",
+    "leaves": "leaf",
     "cookies": "cookie",
     "brownies": "brownie",
     "smoothies": "smoothie",

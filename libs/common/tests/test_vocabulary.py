@@ -62,3 +62,25 @@ def test_singularizer_edge_cases():
 
 def test_synonym_coriander_to_cilantro():
     assert normalize_ingredient("coriander") == "cilantro"
+
+
+def test_leaves_become_leaf():
+    assert normalize_name("Grape Leaves") == "grape leaf"
+    assert normalize_name("lime leaves") == "lime leaf"
+    assert normalize_name("bay leaves") == "bay leaf"
+    assert normalize_name("curry leaves") == "curry leaf"
+
+
+def test_other_plurals_unchanged():
+    assert normalize_name("olives") == "olive"
+    assert normalize_name("cloves") == "clove"
+    assert normalize_name("chives") == "chive"
+    assert normalize_name("tomatoes") == "tomato"
+    assert normalize_name("onions") == "onion"
+
+
+def test_chilli_merges_into_chili():
+    assert normalize_name("chilli") == "chili"
+    assert normalize_name("chillies") == "chili"
+    assert normalize_name("red chilli") == "red chili"
+    assert normalize_name("chili") == "chili"
