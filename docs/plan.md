@@ -24,7 +24,7 @@ Branch: `feat/m1-catalog-profile`
 
 Status: built, reviewed, and run for real on the local database (2026-12-02): `alembic upgrade head` applied to `catalog` and `profile`; the seed loaded 50 restaurants, 1,000 dishes and 15,989 tags with Claude enrichment (0 fallbacks, 10.8% `other`) and 1,000 Titan V2 vectors (1024 dimensions). Not yet checked against the running Catalog API (`/snapshot`).
 
-Finish wave (D45-D48): the ingredient vocabulary is cleaned (313 names), the MenuVision download is pinned to a revision and SHA-256, and photo support is built (one photo per dish type, migration 0002, migration safety guards). The data above predates the cleanup and has no photos; a reseed is still to run.
+Finish wave (D45-D48), run for real on the local database (2026-12-04): migration `0002` applied to `catalog`, then the reseed with the cleaned vocabulary (313 names; 295 in use, no vague names), the pinned dataset and Unsplash photos. Result: 50 restaurants, 1,000 dishes, 15,803 tags, 1,000 Titan V2 vectors (1024 dimensions), 10.0% `other`, desserts carry no weight, 4.53 ingredient tags per dish. Photos: 18 of 19 dish types, 995 dishes (18 distinct photos, each with credit text and a profile link). Two graceful degradations: one Claude batch (10 dishes) returned an unparseable answer and fell back to the keyword rules, and the `pizza` search returned no usable photo, so the 5 pizza dishes have none. The first run's numbers above are history.
 
 - [x] Catalog schema + Alembic: `restaurant`, `dish` (embedding, embedding_model, photo_url, photo_credit, photo_credit_url, published), `dish_tag`
 - [x] Tag vocabulary as Pydantic enums (spec §5), shared by the seed script and the Recommender
@@ -32,7 +32,8 @@ Finish wave (D45-D48): the ingredient vocabulary is cleaned (313 names), the Men
 - [x] Catalog API: list/get dishes, published snapshot endpoint (dishes + tags + embeddings)
 - [x] Profile schema + API: `demo_user`, `hard_pref`, `preferable`, `order`; reset endpoint
 - [x] Seed (`python -m app.seed` in the Catalog service): MenuVision → ~1,000 dishes / 50 restaurants → ILS prices → vocabulary mapping → Claude on Bedrock (keyword-rule fallback) fills temperature/weight/dish_type → embeddings
-- [ ] Unsplash photo, one per dish type (D47): the code is built and tested (provider, `photo_credit_url` column in migration 0002); stays open until the real reseed has run with a key. Without a key `photo_url`, `photo_credit` and `photo_credit_url` stay NULL and M5 shows a placeholder
+- [x] Unsplash photo, one per dish type (D47): built, tested and run for real (18 of 19 types, 995 of 1,000 dishes; the `pizza` search found nothing usable, so those 5 dishes keep NULL photo fields). Without a key, or for a dish without a photo, `photo_url`, `photo_credit` and `photo_credit_url` stay NULL and M5 shows a placeholder
+- [ ] Follow-ups (small): a better `pizza` search term; log the Claude `stopReason` / raise `maxTokens` if batches keep falling back; the open minors listed in the review ledger
 - [x] API tests for both services (test DB), on throwaway schemas, with the seed's Bedrock calls stubbed (D43)
 
 **Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos optional until the reseed with an Unsplash key), and Profile CRUD works.
