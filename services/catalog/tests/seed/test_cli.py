@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import httpx
@@ -79,8 +80,9 @@ def test_missing_aws_credentials_is_a_clean_error(tmp_path, temp_engine, capsys)
     assert "AWS" in capsys.readouterr().err
 
 
-def test_download_uses_http_client_when_source_missing(tmp_path):
+def test_download_uses_http_client_when_source_missing(tmp_path, monkeypatch):
     payload = _parquet(tmp_path / "src.parquet").read_bytes()
+    monkeypatch.setattr(cli, "DATASET_SHA256", hashlib.sha256(payload).hexdigest())
     seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -270,3 +272,115 @@ def test_all_fallback_without_a_remembered_error_does_not_abort(tmp_path, temp_e
         engine_factory=lambda: temp_engine,
     )
     assert code == 0
+
+
+PAYLOAD = b"tiny fixture bytes" * 100
+
+
+def _pin(monkeypatch, payload: bytes = PAYLOAD) -> str:
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(cli, "DATASET_SHA256", digest)
+    return digest
+
+
+def _client(handler) -> httpx.Client:
+    return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+
+
+def test_download_url_uses_pinned_revision_not_main(tmp_path, monkeypatch):
+    _pin(monkeypatch)
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, content=PAYLOAD)
+
+    cli.download_dataset(tmp_path / "m.parquet", client=_client(handler))
+    assert cli.DATASET_REVISION == "19092ed5256cd0267691e6ce964c4c899271cedb"
+    expected = (
+        "https://huggingface.co/datasets/erezmelzer/MenuVision/resolve/"
+        f"{cli.DATASET_REVISION}/data/train-00000-of-00001.parquet"
+    )
+    assert seen == [expected]
+    assert "/main/" not in seen[0]
+
+
+def test_download_with_matching_checksum_is_renamed_into_place(tmp_path, monkeypatch):
+    _pin(monkeypatch)
+    dest = tmp_path / "m.parquet"
+    cli.download_dataset(dest, client=_client(lambda r: httpx.Response(200, content=PAYLOAD)))
+    assert dest.read_bytes() == PAYLOAD
+    assert not dest.with_name("m.parquet.part").exists()
+
+
+def test_checksum_mismatch_leaves_no_file_and_exits_2(tmp_path, monkeypatch, capsys):
+    _pin(monkeypatch)
+    dest = tmp_path / "m.parquet"
+    client = _client(lambda r: httpx.Response(200, content=b"something else"))
+    code = cli.main(["--source", str(dest)], http_client=client)
+    err = capsys.readouterr().err
+    assert code == 2
+    assert len(err.strip().splitlines()) == 1
+    assert cli.DATASET_SHA256[:12] in err
+    assert hashlib.sha256(b"something else").hexdigest()[:12] in err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_interrupted_download_removes_part_file(tmp_path, monkeypatch):
+    _pin(monkeypatch)
+    dest = tmp_path / "m.parquet"
+
+    class Boom(httpx.SyncByteStream):
+        def __iter__(self):
+            yield PAYLOAD[:10]
+            raise KeyboardInterrupt
+
+    client = _client(lambda r: httpx.Response(200, stream=Boom()))
+    with pytest.raises(KeyboardInterrupt):
+        cli.download_dataset(dest, client=client)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_network_error_mid_stream_removes_part_file(tmp_path, monkeypatch, capsys):
+    _pin(monkeypatch)
+    dest = tmp_path / "m.parquet"
+
+    class Broken(httpx.SyncByteStream):
+        def __iter__(self):
+            yield PAYLOAD[:10]
+            raise httpx.ReadError("connection reset")
+
+    code = cli.main(
+        ["--source", str(dest)], http_client=_client(lambda r: httpx.Response(200, stream=Broken()))
+    )
+    assert code == 2
+    assert "download" in capsys.readouterr().err.lower()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_existing_default_file_with_wrong_checksum_is_rejected(tmp_path, monkeypatch, capsys):
+    _pin(monkeypatch)
+    default = tmp_path / "menuvision.parquet"
+    default.write_bytes(b"corrupted")
+    monkeypatch.setattr(cli, "DEFAULT_SOURCE", default)
+    code = cli.main(["--dry-run"])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert len(err.strip().splitlines()) == 1
+    assert cli.DATASET_SHA256[:12] in err
+    assert hashlib.sha256(b"corrupted").hexdigest()[:12] in err
+    assert "--source" in err and "delete" in err
+    assert default.read_bytes() == b"corrupted"  # never deleted automatically
+
+
+def test_existing_default_file_with_right_checksum_is_accepted(tmp_path, monkeypatch):
+    default = _parquet(tmp_path / "menuvision.parquet")
+    _pin(monkeypatch, default.read_bytes())
+    monkeypatch.setattr(cli, "DEFAULT_SOURCE", default)
+    assert cli.main(["--dry-run"]) == 0
+
+
+def test_source_flag_skips_verification(tmp_path, monkeypatch):
+    _pin(monkeypatch)  # does not match the file below
+    src = _parquet(tmp_path / "custom.parquet")
+    assert cli.main(["--dry-run", "--source", str(src)]) == 0

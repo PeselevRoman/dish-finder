@@ -6,6 +6,7 @@ uses the rule enricher and fake embeddings, touches no database and calls no AWS
 """
 
 import argparse
+import hashlib
 import os
 import sys
 from collections.abc import Callable
@@ -23,14 +24,35 @@ from app.seed.ingredients import DEFAULT_SOURCE
 from app.seed.pipeline import build_catalog, load_catalog, summarize
 from app.seed.rows import load_raw, sample
 
+DATASET_REVISION = "19092ed5256cd0267691e6ce964c4c899271cedb"
+DATASET_SHA256 = "7bb41b82956a5f8cd5b69eb0e1d16fd62df2c8251d09f85dd27b38262fc35654"
 DATASET_URL = (
-    "https://huggingface.co/datasets/erezmelzer/MenuVision/resolve/main/"
-    "data/train-00000-of-00001.parquet"
+    "https://huggingface.co/datasets/erezmelzer/MenuVision/resolve/"
+    f"{DATASET_REVISION}/data/train-00000-of-00001.parquet"
 )
 
 
 class CliError(Exception):
     """A user-facing failure: printed as one line, exit code 2."""
+
+
+def _mismatch(actual: str) -> CliError:
+    return CliError(
+        f"dataset checksum mismatch (expected {DATASET_SHA256[:12]}, got {actual[:12]})"
+    )
+
+
+def verify_dataset(path: Path) -> None:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(1024 * 1024):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    if actual != DATASET_SHA256:
+        raise CliError(
+            f"{path} does not match the pinned dataset (expected {DATASET_SHA256[:12]}, "
+            f"got {actual[:12]}); delete the file to re-download, or pass --source PATH"
+        )
 
 
 def download_dataset(dest: Path, client: httpx.Client | None = None) -> None:
@@ -42,18 +64,24 @@ def download_dataset(dest: Path, client: httpx.Client | None = None) -> None:
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         print(f"downloading dataset to {dest}")
+        digest = hashlib.sha256()
         with client.stream("GET", DATASET_URL) as response:
             response.raise_for_status()
             with tmp.open("wb") as fh:
                 for chunk in response.iter_bytes():
+                    digest.update(chunk)
                     fh.write(chunk)
+        if digest.hexdigest() != DATASET_SHA256:
+            raise _mismatch(digest.hexdigest())
         tmp.replace(dest)
     except httpx.HTTPError as exc:
-        tmp.unlink(missing_ok=True)
         raise CliError(
             f"dataset download failed ({type(exc).__name__}); pass --source PATH to a local file"
         ) from exc
+    except OSError as exc:
+        raise CliError(f"dataset download failed ({type(exc).__name__}: {exc.strerror})") from exc
     finally:
+        tmp.unlink(missing_ok=True)  # no-op after a successful rename
         if own:
             client.close()
 
@@ -130,7 +158,11 @@ def _run(
     parser.add_argument("--dry-run", action="store_true", help="no database, no AWS")
     args = parser.parse_args(argv)
 
-    download_dataset(args.source, http_client)
+    if args.source.exists():
+        if args.source == DEFAULT_SOURCE:  # an explicit --source file is trusted
+            verify_dataset(args.source)
+    else:
+        download_dataset(args.source, http_client)
     if args.dry_run:
         engine = None
         embedder: EmbeddingProvider = FakeEmbeddingProvider()
