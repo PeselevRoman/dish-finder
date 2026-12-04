@@ -5,6 +5,7 @@ The access key only ever travels in the ``Authorization`` header of requests to
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -37,6 +38,21 @@ SEARCH_TERMS: dict[DishType, str] = {
     DishType.breakfast: "breakfast plate",
     DishType.other: "food dish",
 }
+
+
+# Dish types pinned to a hand-picked Unsplash photo (the ID is the last part of the photo URL).
+# A pinned photo is used instead of the automatic search; if it cannot be fetched the search runs.
+PINNED_PHOTOS: dict[DishType, str] = {DishType.pizza: "RqciGS0ypi0"}
+
+PHOTO_URL = "https://api.unsplash.com/photos"
+_PHOTO_ID = re.compile(r"[A-Za-z0-9_-]{6,20}")
+
+
+def validate_photo_id(photo_id: str) -> str:
+    """The ID goes into a URL path, so only a plain token is accepted."""
+    if not isinstance(photo_id, str) or not _PHOTO_ID.fullmatch(photo_id):
+        raise ValueError("invalid Unsplash photo id")
+    return photo_id
 
 
 @dataclass(frozen=True)
@@ -82,8 +98,12 @@ def _credit_url(profile: str) -> str:
 
 
 def _parse(payload: object) -> tuple[Photo, str]:
+    """First search result as a photo and its download_location; raises on any odd field."""
+    return _parse_photo(payload["results"][0])  # type: ignore[index]
+
+
+def _parse_photo(first: object) -> tuple[Photo, str]:
     """Return the photo and its download_location; raises on any missing or odd field."""
-    first = payload["results"][0]  # type: ignore[index]
     url = first["urls"]["regular"]
     name = first["user"]["name"]
     profile = first["user"]["links"]["html"]
@@ -132,31 +152,56 @@ class UnsplashProvider:
             self._cache[dish_type] = photo
         return photo
 
+    _FAILURES = (
+        httpx.HTTPError,
+        httpx.InvalidURL,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+    )
+
     def _fetch(self, dish_type: DishType) -> Photo | None:
+        pinned_id = PINNED_PHOTOS.get(dish_type)
+        if pinned_id is not None:
+            try:
+                photo, download = _parse_photo(
+                    self._get(f"{PHOTO_URL}/{validate_photo_id(pinned_id)}").json()
+                )
+            except _Stop:
+                log.warning("unsplash refused the request; no more photo requests this run")
+                return None
+            except self._FAILURES as exc:
+                log.warning(
+                    "pinned photo for %s failed (%s); searching instead",
+                    dish_type.value,
+                    type(exc).__name__,
+                )
+            else:
+                self._ping(download, dish_type)
+                return photo
+            if self._stopped:
+                return None
         params = {"query": SEARCH_TERMS[dish_type], "per_page": "1", "orientation": "squarish"}
         try:
             photo, download = _parse(self._get(SEARCH_URL, params).json())
         except _Stop:
             log.warning("unsplash refused the request; no more photo requests this run")
             return None
-        except (
-            httpx.HTTPError,
-            httpx.InvalidURL,
-            ValueError,
-            KeyError,
-            IndexError,
-            TypeError,
-        ) as exc:
+        except self._FAILURES as exc:
             # only the exception class is logged: messages may echo request details
             log.warning("no photo for %s (%s)", dish_type.value, type(exc).__name__)
             return None
+        self._ping(download, dish_type)
+        return photo
+
+    def _ping(self, download: str, dish_type: DishType) -> None:
         if not _is_api_url(download):
             log.warning("skipping download ping for %s: unexpected URL", dish_type.value)
-            return photo
+            return
         try:
             self._get(download)  # registers the use, required by the Unsplash guidelines
         except _Stop:
             log.warning("unsplash refused the request; no more photo requests this run")
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
             log.warning("download ping failed for %s (%s)", dish_type.value, type(exc).__name__)
-        return photo
