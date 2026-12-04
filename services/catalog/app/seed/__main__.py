@@ -21,6 +21,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from app.models import Dish, DishTag, Restaurant
 from app.seed.enrich import Enricher, RuleEnricher
 from app.seed.ingredients import DEFAULT_SOURCE
+from app.seed.photos import NullPhotoProvider, PhotoProvider, UnsplashProvider
 from app.seed.pipeline import build_catalog, load_catalog, summarize
 from app.seed.rows import load_raw, sample
 
@@ -121,6 +122,13 @@ def default_enricher() -> Enricher:
     return BedrockEnricher(client, model_id, fallback=RuleEnricher())
 
 
+def default_photo_provider(dry_run: bool) -> PhotoProvider:
+    key = os.environ.get("UNSPLASH_ACCESS_KEY")
+    if not key or dry_run:
+        return NullPhotoProvider()
+    return UnsplashProvider(key, httpx.Client(timeout=10))
+
+
 def _preflight(engine: Engine) -> None:
     """Fail before any billed call when the database is down or the schema is not migrated."""
     try:
@@ -149,6 +157,7 @@ def _run(
     enricher_factory: Callable[[], Enricher] | None,
     engine_factory: Callable[[], Engine] | None,
     http_client: httpx.Client | None,
+    photo_provider_factory: Callable[[], PhotoProvider] | None = None,
 ) -> None:
     parser = argparse.ArgumentParser(
         prog="python -m app.seed", description=__doc__.split("\n\n")[0]
@@ -177,8 +186,17 @@ def _run(
         enricher = (enricher_factory or default_enricher)()
 
     rows = sample(load_raw(args.source), per_cuisine=args.limit_per_cuisine)
+    photos = (
+        photo_provider_factory()
+        if photo_provider_factory and not args.dry_run
+        else default_photo_provider(args.dry_run)
+    )
     data = build_catalog(
-        rows, enricher, embedder, after_enrichment=lambda: _check_enrichment(enricher, len(rows))
+        rows,
+        enricher,
+        embedder,
+        photos,
+        after_enrichment=lambda: _check_enrichment(enricher, len(rows)),
     )
     if engine is not None:
         with session_scope(engine) as session:
@@ -200,9 +218,17 @@ def main(
     enricher_factory: Callable[[], Enricher] | None = None,
     engine_factory: Callable[[], Engine] | None = None,
     http_client: httpx.Client | None = None,
+    photo_provider_factory: Callable[[], PhotoProvider] | None = None,
 ) -> int:
     try:
-        _run(argv, embedder_factory, enricher_factory, engine_factory, http_client)
+        _run(
+            argv,
+            embedder_factory,
+            enricher_factory,
+            engine_factory,
+            http_client,
+            photo_provider_factory,
+        )
     except CliError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

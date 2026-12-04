@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from dish_common.vocabulary import GROUP_ENUMS, Ingredient, TagGroup
+from dish_common.vocabulary import GROUP_ENUMS, DishType, Ingredient, TagGroup
 from dish_embeddings import EmbeddingProvider
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from app.models import Dish, DishTag, Restaurant
 from app.seed.enrich import Enricher
 from app.seed.ingredients import dish_ingredients
 from app.seed.mapping import map_cuisine, map_diet, map_flavor, map_price, map_spice
+from app.seed.photos import NullPhotoProvider, Photo, PhotoProvider
 from app.seed.pricing import price_ils
 from app.seed.restaurants import assign, build_restaurants
 from app.seed.rows import RawDish
@@ -39,6 +40,7 @@ class DishRecord:
     published: bool = True
     photo_url: str | None = None
     photo_credit: str | None = None
+    photo_credit_url: str | None = None
 
 
 @dataclass
@@ -48,6 +50,7 @@ class CatalogData:
     fallback_count: int = 0
     embedding_model: str = ""
     embedding_dimensions: int = 0
+    photos_rate_limited: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,17 +100,30 @@ def _validate(data: CatalogData) -> None:
                 raise ValueError(f"dish {dish.id}: tag {group}={value!r} is not in the vocabulary")
 
 
+def _photo_fields(photo: Photo | None) -> dict[str, str | None]:
+    if photo is None:
+        return {}
+    return {
+        "photo_url": photo.url,
+        "photo_credit": photo.credit,
+        "photo_credit_url": photo.credit_url,
+    }
+
+
 def build_catalog(
     rows: list[RawDish],
     enricher: Enricher,
     embedder: EmbeddingProvider,
+    photos: PhotoProvider | None = None,
     after_enrichment: Callable[[], None] | None = None,
 ) -> CatalogData:
     """Pure given its inputs. Raises ValueError on invalid data, before any database access.
 
     `after_enrichment` runs once enrichment is done and before any embedding call; it may raise
-    to stop the run before the (billed) embedding step.
+    to stop the run before the (billed) embedding step. `photos` (default: none) is asked once
+    per dish type that occurs; a dish gets all three photo fields or none.
     """
+    photos = photos or NullPhotoProvider()
     rows = sorted(rows, key=lambda r: r.dish_id)
     enrichments = enricher.enrich_many(rows)
     if after_enrichment is not None:
@@ -120,6 +136,11 @@ def build_catalog(
     vectors = embedder.embed_documents([embedding_text(r) for r in rows])
     if len(vectors) != len(rows):
         raise ValueError(f"embedder returned {len(vectors)} vectors for {len(rows)} dishes")
+    tag_lists = {row.dish_id: _tags(row, enrichments[row.dish_id]) for row in rows}
+    photo_by_type = {}
+    for dish_type in DishType:
+        if any(("dish_type", dish_type.value) in tags for tags in tag_lists.values()):
+            photo_by_type[dish_type.value] = photos.photo_for(dish_type)
     dishes = [
         DishRecord(
             id=row.dish_id,
@@ -129,7 +150,8 @@ def build_catalog(
             price=price_ils(map_price(row.price_range), row.dish_id),
             embedding=[float(x) for x in vec],
             embedding_model=embedder.model_id,
-            tags=_tags(row, enrichments[row.dish_id]),
+            tags=tag_lists[row.dish_id],
+            **_photo_fields(photo_by_type.get(dict(tag_lists[row.dish_id])["dish_type"])),
         )
         for row, vec in zip(rows, vectors, strict=True)
     ]
@@ -139,6 +161,7 @@ def build_catalog(
         fallback_count=getattr(enricher, "fallback_count", 0),
         embedding_model=embedder.model_id,
         embedding_dimensions=embedder.dimensions,
+        photos_rate_limited=photos.rate_limited,
     )
     _validate(data)
     return data
@@ -168,6 +191,7 @@ def load_catalog(session: Session, data: CatalogData) -> LoadReport:
             embedding_model=d.embedding_model,
             photo_url=d.photo_url,
             photo_credit=d.photo_credit,
+            photo_credit_url=d.photo_credit_url,
             published=d.published,
         )
         for d in data.dishes
@@ -204,4 +228,12 @@ def summarize(data: CatalogData) -> str:
     lines.append(f"average ingredient tags per dish: {avg:.2f}")
     lines.append(f"dish_type other: {other} ({share:.1f}%)")
     lines.append(f"enrichment fallbacks: {data.fallback_count}")
+    photo_types = {dict(d.tags)["dish_type"] for d in data.dishes if d.photo_url}
+    photo_line = (
+        f"photos: {len(photo_types)} of {len(DishType)} dish types, "
+        f"{sum(1 for d in data.dishes if d.photo_url)} dishes"
+    )
+    if data.photos_rate_limited:
+        photo_line += " (unsplash rate limited)"
+    lines.append(photo_line)
     return "\n".join(lines)
