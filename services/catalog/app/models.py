@@ -31,6 +31,7 @@ class Dish(Base):
     embedding_model: Mapped[str | None] = mapped_column(Text)
     photo_url: Mapped[str | None] = mapped_column(Text)
     photo_credit: Mapped[str | None] = mapped_column(Text)
+    photo_credit_url: Mapped[str | None] = mapped_column(Text)
     published: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 

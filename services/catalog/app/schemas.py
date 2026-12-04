@@ -18,6 +18,7 @@ class DishOut(BaseModel):
     tags: dict[str, list[str]]
     photo_url: str | None
     photo_credit: str | None
+    photo_credit_url: str | None
 
 
 class SnapshotDish(BaseModel):

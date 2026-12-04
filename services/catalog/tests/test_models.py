@@ -125,3 +125,62 @@ def test_env_rejects_bad_schema_name() -> None:
     result = _run_cli('x"; drop schema public; --')
     assert result.returncode != 0
     assert "invalid schema name" in result.stderr
+
+
+def _run_alembic(schema: str, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", "-x", f"schema={schema}", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_migration_0002_adds_nullable_column_and_keeps_rows() -> None:
+    schema = f"t_{uuid.uuid4().hex[:12]}"
+    engine = make_engine()
+    try:
+        result = _run_alembic(schema, "upgrade", "0001")
+        assert result.returncode == 0, result.stderr[-2000:]
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    f"INSERT INTO \"{schema}\".restaurant (id, name, cuisine) VALUES (1, 'R', 'c')"
+                )
+            )
+            conn.execute(
+                text(
+                    f'INSERT INTO "{schema}".dish (id, restaurant_id, name, price, photo_url, '
+                    "photo_credit) VALUES (1, 1, 'D', 1.00, 'u', 'c'), (2, 1, 'E', 2.00, NULL, NULL)"
+                )
+            )
+        result = _run_alembic(schema, "upgrade", "head")
+        assert result.returncode == 0, result.stderr[-2000:]
+        columns = {c["name"]: c for c in inspect(engine).get_columns("dish", schema=schema)}
+        assert columns["photo_credit_url"]["nullable"] is True
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    f'SELECT id, photo_url, photo_credit, photo_credit_url FROM "{schema}".dish ORDER BY id'
+                )
+            ).all()
+        assert [tuple(r) for r in rows] == [(1, "u", "c", None), (2, None, None, None)]
+        result = _run_alembic(schema, "downgrade", "0001")
+        assert result.returncode == 0, result.stderr[-2000:]
+        names = {c["name"] for c in inspect(engine).get_columns("dish", schema=schema)}
+        assert "photo_credit_url" not in names and {"photo_url", "photo_credit"} <= names
+        with engine.connect() as conn:
+            assert conn.scalar(text(f'SELECT count(*) FROM "{schema}".dish')) == 2
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+        engine.dispose()
+
+
+def test_compare_metadata_empty_after_0002(migrated_schema: str) -> None:
+    columns = {
+        c["name"] for c in inspect(make_engine()).get_columns("dish", schema=migrated_schema)
+    }
+    assert "photo_credit_url" in columns
+    test_migration_matches_models(migrated_schema)

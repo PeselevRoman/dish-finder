@@ -47,6 +47,7 @@ def _dish_out(dish: Dish, restaurant: Restaurant, tags: dict[str, list[str]]) ->
         tags=tags,
         photo_url=dish.photo_url,
         photo_credit=dish.photo_credit,
+        photo_credit_url=dish.photo_credit_url,
     )
 
 

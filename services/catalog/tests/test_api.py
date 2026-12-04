@@ -94,6 +94,31 @@ def test_list_dishes_excludes_unpublished(client: TestClient) -> None:
     assert "embedding" not in first
 
 
+def test_dishes_endpoint_exposes_photo_credit_url_snapshot_does_not(
+    client: TestClient, engine: Engine
+) -> None:
+    before = client.get("/snapshot").json()
+    with Session(engine) as s:
+        s.execute(
+            update(Dish)
+            .where(Dish.id == 1)
+            .values(photo_url="https://img/1", photo_credit="Photo by A on Unsplash")
+        )
+        s.execute(update(Dish).where(Dish.id == 1).values(photo_credit_url="https://u/a?utm=1"))
+        s.commit()
+    listed = client.get("/dishes").json()
+    assert listed[0]["photo_credit_url"] == "https://u/a?utm=1"
+    assert listed[1]["photo_credit_url"] is None
+    one = client.get("/dishes/1").json()
+    assert one["photo_url"] == "https://img/1"
+    assert one["photo_credit"] == "Photo by A on Unsplash"
+    assert one["photo_credit_url"] == "https://u/a?utm=1"
+    after = client.get("/snapshot").json()
+    assert after == before  # payload and content hash unchanged by photo fields
+    assert after["version"] == before["version"] == expected_version(after)
+    assert all(not k.startswith("photo") for dish in after["dishes"] for k in dish)
+
+
 def test_get_dish_returns_item(client: TestClient) -> None:
     assert client.get("/dishes/4").json()["restaurant_name"] == "Tokyo"
 
