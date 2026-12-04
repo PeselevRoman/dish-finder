@@ -99,9 +99,7 @@ def install_error_handlers(app: FastAPI) -> None:
             code = ErrorCode.INTERNAL
         else:
             code = ErrorCode.VALIDATION
-        return _problem(
-            request, exc.status_code, code, _phrase(exc.status_code), str(exc.detail)
-        )
+        return _problem(request, exc.status_code, code, _phrase(exc.status_code), str(exc.detail))
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
