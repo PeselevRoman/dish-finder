@@ -92,6 +92,8 @@ Branch: `feat/m6-eval`
 ## M7: Deploy to AWS ⬜
 Branch: `feat/m7-deploy`
 Only after M0–M6 work locally. Everything AWS lives here (D38).
+- [ ] CI step 3 (deferred from the CI work): the `images` job in `ci.yml` (compose config and build of all images) has never run because the Dockerfiles were never built; check it on the first PR run, fix the Dockerfiles, or move it here
+- [ ] CD: run and verify `cd.yml` and `infra/deploy/deploy.sh` for real (merge to `main` deploys), after the AWS resources below exist
 - [x] `cd.yml` and `infra/deploy/deploy.sh` written (not run). Builds on the host instead of pulling images; ECR is out of scope
 - [ ] AWS: EC2 + security groups, RDS PostgreSQL in a private subnet, SSM parameters, CloudWatch log driver
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)

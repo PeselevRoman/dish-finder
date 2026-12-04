@@ -14,8 +14,15 @@ from dish_common.vocabulary import (
 def test_group_enums_cover_every_group():
     assert set(GROUP_ENUMS) == set(TagGroup)
     assert {g.value for g in TagGroup} == {
-        "cuisine", "diet", "spice", "temperature", "weight",
-        "flavor", "price", "dish_type", "ingredient",
+        "cuisine",
+        "diet",
+        "spice",
+        "temperature",
+        "weight",
+        "flavor",
+        "price",
+        "dish_type",
+        "ingredient",
     }
 
 
