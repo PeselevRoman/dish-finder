@@ -191,13 +191,18 @@ def _run(
         if photo_provider_factory and not args.dry_run
         else default_photo_provider(args.dry_run)
     )
-    data = build_catalog(
-        rows,
-        enricher,
-        embedder,
-        photos,
-        after_enrichment=lambda: _check_enrichment(enricher, len(rows)),
-    )
+    try:
+        data = build_catalog(
+            rows,
+            enricher,
+            embedder,
+            photos,
+            after_enrichment=lambda: _check_enrichment(enricher, len(rows)),
+        )
+    finally:
+        close = getattr(photos, "close", None)
+        if close is not None:
+            close()  # the default provider owns its httpx.Client
     if engine is not None:
         with session_scope(engine) as session:
             report = load_catalog(session, data)

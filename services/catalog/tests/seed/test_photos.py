@@ -180,7 +180,9 @@ def test_key_never_in_exception_or_log(caplog):
     provider3, _ = _provider(lambda r: httpx.Response(200, text="garbage"))
     provider3.photo_for(DishType.pizza)
     assert KEY not in caplog.text
-    assert KEY not in repr(provider) and KEY not in str(vars(provider).get("http", ""))
+    for p in (provider, provider2, provider3):
+        assert KEY not in repr(p) and KEY not in str(p)
+        assert KEY not in str(vars(p).get("_http", "")) and KEY not in repr(vars(p).get("_cache"))
 
 
 def test_search_terms_cover_every_dish_type():
@@ -214,6 +216,7 @@ def test_dry_run_with_key_set_makes_no_unsplash_call_and_prints_zero_photos(
 
 class _FixedProvider:
     rate_limited = False
+    unauthorized = False
 
     def __init__(self, covered):
         self.covered = covered
@@ -228,20 +231,27 @@ def _rows(n=12):
     return [make_dish(i, dish_name=f"Dish {i}", ingredients="onion") for i in range(1, n + 1)]
 
 
+def _mixed_rows():
+    names = ["Margherita Pizza", "Tomato Soup", "Beef Burger", "Chocolate Cake"]
+    return [make_dish(i, dish_name=names[i % 4], ingredients="onion") for i in range(1, 13)]
+
+
 def test_photo_fields_all_or_none_on_every_dish():
-    probe = build_catalog(_rows(), RuleEnricher(), FakeEmbeddingProvider())
+    probe = build_catalog(_mixed_rows(), RuleEnricher(), FakeEmbeddingProvider())
     types = sorted({dict(d.tags)["dish_type"] for d in probe.dishes})
-    assert len(types) >= 1
+    assert len(types) >= 2
     covered = set(types[::2])
+    assert covered and covered != set(types)
     data = build_catalog(
-        _rows(), RuleEnricher(), FakeEmbeddingProvider(), photos=_FixedProvider(covered)
+        _mixed_rows(), RuleEnricher(), FakeEmbeddingProvider(), photos=_FixedProvider(covered)
     )
     for dish in data.dishes:
         fields = (dish.photo_url, dish.photo_credit, dish.photo_credit_url)
         assert all(f is not None for f in fields) or all(f is None for f in fields)
         assert (dish.photo_url is not None) == (dict(dish.tags)["dish_type"] in covered)
-    assert any(d.photo_url for d in data.dishes)
-    line = f"photos: {len(covered)} of 19 dish types, {sum(1 for d in data.dishes if d.photo_url)} dishes"
+    with_photo = sum(1 for d in data.dishes if d.photo_url)
+    assert 0 < with_photo < len(data.dishes)
+    line = f"photos: {len(covered)} of 19 dish types, {with_photo} dishes"
     assert line in summarize(data)
 
 
@@ -279,3 +289,108 @@ def test_main_uses_injected_photo_provider_and_stores_credit_url(tmp_path, temp_
         dishes = list(s.scalars(select(Dish)))
     assert dishes and all(d.photo_credit_url == "https://u/a" for d in dishes)
     assert "photos: 1 of 19 dish types, 8 dishes" in capsys.readouterr().out
+
+
+def test_summary_mentions_rejected_key():
+    provider = _FixedProvider(set())
+    provider.unauthorized = True
+    data = build_catalog(_rows(), RuleEnricher(), FakeEmbeddingProvider(), photos=provider)
+    assert "unsplash key rejected" in summarize(data)
+
+
+def test_401_latches_like_rate_limit():
+    provider, calls = _provider(lambda r: httpx.Response(401))
+    assert provider.photo_for(DishType.pizza) is None
+    assert provider.unauthorized is True and provider.rate_limited is False
+    assert provider.photo_for(DishType.soup) is None
+    assert len(calls) == 1
+
+
+def _with_download(url):
+    def handler(request):
+        if request.url.path == "/search/photos":
+            body = _result()
+            body["results"][0]["links"]["download_location"] = url
+            return httpx.Response(200, json=body)
+        return httpx.Response(200, json={})
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example.com/photos/1/download",
+        "http://api.unsplash.com/photos/1/download",
+        "https://api.unsplash.com.evil.example.com/photos/1/download",
+        "https://api.unsplash.com:8443/photos/1/download",
+        "ftp://api.unsplash.com/x",
+        "/photos/1/download",
+        "https://exa mple.com/\x00",
+    ],
+)
+def test_download_location_off_host_is_not_pinged_but_photo_is_kept(url, caplog):
+    caplog.set_level(logging.DEBUG)
+    provider, calls = _provider(_with_download(url))
+    photo = provider.photo_for(DishType.pizza)
+    assert photo is not None and photo.url == "https://images.unsplash.com/photo-1"
+    assert [c.url.path for c in calls] == ["/search/photos"]
+    assert KEY not in caplog.text and "evil.example.com" not in caplog.text
+
+
+def test_every_request_goes_to_api_unsplash_com_over_https():
+    provider, calls = _provider(_ok)
+    for dish_type in (DishType.pizza, DishType.soup, DishType.burger):
+        provider.photo_for(dish_type)
+    assert len(calls) == 6
+    assert {(c.url.scheme, c.url.host) for c in calls} == {("https", "api.unsplash.com")}
+
+
+def test_invalid_url_from_httpx_returns_none_without_leaking(caplog):
+    caplog.set_level(logging.DEBUG)
+
+    def handler(request):
+        raise httpx.InvalidURL(f"bad url with {request.headers['Authorization']}")
+
+    provider, _ = _provider(handler)
+    assert provider.photo_for(DishType.pizza) is None
+    assert KEY not in caplog.text
+
+
+def test_invalid_url_on_the_ping_keeps_the_photo(caplog):
+    caplog.set_level(logging.DEBUG)
+
+    def handler(request):
+        if request.url.path == "/search/photos":
+            return httpx.Response(200, json=_result())
+        raise httpx.InvalidURL(f"bad {request.headers['Authorization']}")
+
+    provider, _ = _provider(handler)
+    assert provider.photo_for(DishType.pizza) is not None
+    assert KEY not in caplog.text
+
+
+def test_default_provider_client_is_closed_after_the_run(tmp_path, monkeypatch):
+    closed = []
+
+    class Spy(UnsplashProvider):
+        def close(self):
+            closed.append(True)
+            super().close()
+
+    monkeypatch.setenv("UNSPLASH_ACCESS_KEY", KEY)
+    monkeypatch.setattr(cli, "UnsplashProvider", Spy)
+    monkeypatch.setattr(
+        cli,
+        "default_photo_provider",
+        lambda dry_run: Spy(
+            KEY,
+            httpx.Client(
+                transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"results": []}))
+            ),
+        ),
+    )
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    src = _parquet(tmp_path / "m.parquet")
+    assert cli.main(["--dry-run", "--source", str(src)]) == 0
+    assert closed == [True]

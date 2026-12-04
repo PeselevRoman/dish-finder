@@ -176,11 +176,3 @@ def test_migration_0002_adds_nullable_column_and_keeps_rows() -> None:
         with engine.begin() as conn:
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
         engine.dispose()
-
-
-def test_compare_metadata_empty_after_0002(migrated_schema: str) -> None:
-    columns = {
-        c["name"] for c in inspect(make_engine()).get_columns("dish", schema=migrated_schema)
-    }
-    assert "photo_credit_url" in columns
-    test_migration_matches_models(migrated_schema)

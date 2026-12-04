@@ -51,6 +51,7 @@ class CatalogData:
     embedding_model: str = ""
     embedding_dimensions: int = 0
     photos_rate_limited: bool = False
+    photos_unauthorized: bool = False
 
 
 @dataclass(frozen=True)
@@ -123,7 +124,8 @@ def build_catalog(
     to stop the run before the (billed) embedding step. `photos` (default: none) is asked once
     per dish type that occurs; a dish gets all three photo fields or none.
     """
-    photos = photos or NullPhotoProvider()
+    if photos is None:
+        photos = NullPhotoProvider()
     rows = sorted(rows, key=lambda r: r.dish_id)
     enrichments = enricher.enrich_many(rows)
     if after_enrichment is not None:
@@ -162,6 +164,7 @@ def build_catalog(
         embedding_model=embedder.model_id,
         embedding_dimensions=embedder.dimensions,
         photos_rate_limited=photos.rate_limited,
+        photos_unauthorized=photos.unauthorized,
     )
     _validate(data)
     return data
@@ -235,5 +238,7 @@ def summarize(data: CatalogData) -> str:
     )
     if data.photos_rate_limited:
         photo_line += " (unsplash rate limited)"
+    if data.photos_unauthorized:
+        photo_line += " (unsplash key rejected)"
     lines.append(photo_line)
     return "\n".join(lines)

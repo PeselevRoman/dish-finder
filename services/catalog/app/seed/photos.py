@@ -48,19 +48,33 @@ class Photo:
 
 class PhotoProvider(Protocol):
     rate_limited: bool
+    unauthorized: bool
 
     def photo_for(self, dish_type: DishType) -> Photo | None: ...
 
 
 class NullPhotoProvider:
     rate_limited = False
+    unauthorized = False
 
     def photo_for(self, dish_type: DishType) -> Photo | None:
         return None
 
 
-class _RateLimited(Exception):
-    pass
+class _Stop(Exception):
+    """Unsplash refused us (401/403/429): stop asking for the rest of the run."""
+
+
+API_HOST = "api.unsplash.com"
+
+
+def _is_api_url(url: str) -> bool:
+    """The key may only be sent to https://api.unsplash.com (never to a URL from a response)."""
+    try:
+        parsed = httpx.URL(url)
+    except httpx.InvalidURL:
+        return False
+    return parsed.scheme == "https" and parsed.host == API_HOST and parsed.port is None
 
 
 def _credit_url(profile: str) -> str:
@@ -85,25 +99,36 @@ class UnsplashProvider:
         self._http = http
         self._cache: dict[DishType, Photo | None] = {}
         self.rate_limited = False
+        self.unauthorized = False
+
+    @property
+    def _stopped(self) -> bool:
+        return self.rate_limited or self.unauthorized
 
     def __repr__(self) -> str:
         return "UnsplashProvider()"
+
+    def close(self) -> None:
+        self._http.close()
 
     def _get(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
         response = self._http.get(url, params=params, headers=self._headers)
         if response.status_code in (403, 429):
             self.rate_limited = True
-            raise _RateLimited
+            raise _Stop
+        if response.status_code == 401:
+            self.unauthorized = True
+            raise _Stop
         response.raise_for_status()
         return response
 
     def photo_for(self, dish_type: DishType) -> Photo | None:
         if dish_type in self._cache:
             return self._cache[dish_type]
-        if self.rate_limited:
+        if self._stopped:
             return None
         photo = self._fetch(dish_type)
-        if not self.rate_limited:
+        if not self._stopped:
             self._cache[dish_type] = photo
         return photo
 
@@ -111,17 +136,27 @@ class UnsplashProvider:
         params = {"query": SEARCH_TERMS[dish_type], "per_page": "1", "orientation": "squarish"}
         try:
             photo, download = _parse(self._get(SEARCH_URL, params).json())
-        except _RateLimited:
-            log.warning("unsplash rate limited; no more photo requests this run")
+        except _Stop:
+            log.warning("unsplash refused the request; no more photo requests this run")
             return None
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        except (
+            httpx.HTTPError,
+            httpx.InvalidURL,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+        ) as exc:
             # only the exception class is logged: messages may echo request details
             log.warning("no photo for %s (%s)", dish_type.value, type(exc).__name__)
             return None
+        if not _is_api_url(download):
+            log.warning("skipping download ping for %s: unexpected URL", dish_type.value)
+            return photo
         try:
             self._get(download)  # registers the use, required by the Unsplash guidelines
-        except _RateLimited:
-            log.warning("unsplash rate limited; no more photo requests this run")
-        except httpx.HTTPError as exc:
+        except _Stop:
+            log.warning("unsplash refused the request; no more photo requests this run")
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             log.warning("download ping failed for %s (%s)", dish_type.value, type(exc).__name__)
         return photo
