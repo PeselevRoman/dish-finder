@@ -1,33 +1,37 @@
 # Build plan
 
-One milestone = one feature branch = one PR into `main`. Merge only when CI is green. Dates assume spec approval by 03-12; Part 2 is due **12-12**.
+One milestone = one feature branch = one PR into `main`. Merge only when CI is green. Part 2 is due **12-12**.
+
+**Local first (D38):** M0–M6 run entirely on one machine: services and the web app started directly, local PostgreSQL, a local embedding model, no Docker and no AWS. Deployment is its own milestone (M7) after the core flow works locally. The old per-milestone dates assumed deploy-first; they need re-planning, so none are shown here.
 
 **Status:** ⬜ not started · 🟨 in progress · ✅ merged
 
-## M0: Skeleton and deploy pipeline (04-12) ⬜
+## M0: Local skeleton 🟨
 Branch: `feat/m0-skeleton`
-- [ ] Settle the open decisions in `docs/decisions.md` (LLM provider, embedding model, frontend, dependency tool)
-- [ ] Repo layout from `CLAUDE.md`; each service is a FastAPI app with `GET /health`
-- [ ] `infra/docker-compose.yml`: nginx, 3 services, local Postgres; only nginx publishes a port
-- [ ] Shared conventions: RFC 9457 error handler, settings from env vars, structured logging
-- [ ] `ci.yml`: ruff + pytest for each service on every PR
-- [ ] `cd.yml`: on merge to `main`, deploy to EC2 (SSH or SSM), pull images, `compose up`
-- [ ] AWS: EC2 + security groups, RDS in a private subnet, SSM parameters, CloudWatch log driver
+- [x] Settle the open decisions in `docs/decisions.md` (D33–D36)
+- [x] Repo layout from `CLAUDE.md`; each service is a FastAPI app with `GET /health`
+- [x] Shared conventions: RFC 9457 error handler, settings from env vars, structured logging (`libs/common`)
+- [x] Web proxy: `/api/<service>/…` allow-listed route handler and `/healthz` (D37)
+- [x] `ci.yml`: ruff + pytest per Python project, web typecheck and build (not yet run on GitHub)
+- [x] `infra/docker-compose.yml` written for M7 (not used locally, never run: no Docker here)
+- [x] Local run instructions in the README: how to start each service and the web app with the right env vars
+- [x] Local PostgreSQL: create the database and the three schemas from `infra/postgres/init.sql`
 
-**Done when:** merging a PR to `main` automatically deploys, and `https://<host>/api/*/health` returns OK for all 3 services.
+**Done when:** the three services and the web app run together on your machine, and `/api/{catalog,profile,recommender}/health` returns OK through the web proxy.
 
-## M1: Catalog, Profile and seed data (05-12) ⬜
+## M1: Catalog, Profile and seed data ⬜
 Branch: `feat/m1-catalog-profile`
 - [ ] Catalog schema + Alembic: `restaurant`, `dish` (embedding, embedding_model, photo_url, photo_credit, published), `dish_tag`
 - [ ] Tag vocabulary as Pydantic enums (spec §5), shared by the seed script and the Recommender
+- [ ] `EmbeddingProvider` interface with a local default: `BAAI/bge-small-en-v1.5` via sentence-transformers, 384 dimensions, model ID stored with each vector (D39)
 - [ ] Catalog API: list/get dishes, published snapshot endpoint (dishes + tags + embeddings)
 - [ ] Profile schema + API: `demo_user`, `hard_pref`, `preferable`, `order`; reset endpoint
 - [ ] Seed script: MenuVision → ~1,000 dishes / ~50 restaurants → ILS prices → vocabulary mapping → LLM fills temperature/weight/dish_type → embeddings → Unsplash photo per dish_type/cuisine
 - [ ] API tests for both services (test DB), with the seed's LLM, embedding and Unsplash calls mocked
 
-**Done when:** the seed runs end to end, the Catalog snapshot returns ~1,000 tagged, embedded dishes with photos, and Profile CRUD works.
+**Done when:** the seed runs end to end locally, the Catalog snapshot returns ~1,000 tagged, embedded dishes with photos, and Profile CRUD works.
 
-## M2: Recommender core: search, validate, fallback (06-12) ⬜
+## M2: Recommender core: search, validate, fallback ⬜
 Branch: `feat/m2-recommender-core`
 - [ ] **First:** property test (`hypothesis`). For random catalogs and exclusions, with a mocked LLM returning banned / unknown / duplicate / non-shortlist IDs, no result ever violates the constraints
 - [ ] NumPy index loaded from the Catalog snapshot, with periodic refresh
@@ -40,7 +44,7 @@ Branch: `feat/m2-recommender-core`
 
 **Done when:** `POST /sessions` and `POST /sessions/{id}/suggestions` return valid dishes with no LLM at all (fallback path), and the property test passes.
 
-## M3: LangGraph agent, questions and free text (07-12) ⬜
+## M3: LangGraph agent, questions and free text ⬜
 Branch: `feat/m3-agent`
 - [ ] Graph: `get_context` → (free text? `parse_intent`) → `search_dishes` → agent (recommend or ask) → validate / `best_question` → respond
 - [ ] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims
@@ -49,9 +53,9 @@ Branch: `feat/m3-agent`
 - [ ] 2.5 s timeout; every call traced in Langfuse with the prompt version
 - [ ] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
 
-**Done when:** the helper works end to end through the API with the real LLM, and CI passes with the LLM mocked.
+**Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
 
-## M4: Feedback, Never show and orders (08-12) ⬜
+## M4: Feedback, Never show and orders ⬜
 Branch: `feat/m4-feedback-orders`
 - [ ] Thumbs: Rocchio update (`want_vec ± α/β·dish_vec`, normalize) + tag weights; session only
 - [ ] Never show: optional after 👎; persists a restaurant/dish ban or hated ingredient in Profile; applies on the next request
@@ -60,27 +64,39 @@ Branch: `feat/m4-feedback-orders`
 
 **Done when:** the full loop (suggest → feedback → new suggestions → order → preferences changed) passes an integration test.
 
-## M5: UI (09-12) ⬜
+## M5: UI ⬜
 Branch: `feat/m5-ui`
 - [ ] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [ ] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
 - [ ] Photo credit: "Illustrative photo · {photographer} / Unsplash" with profile link
 - [ ] Clear `UNAVAILABLE` and "no candidates" states
 
-**Done when:** the demo flow works by clicking through the deployed site.
+**Done when:** the demo flow works by clicking through the app on `localhost`.
 
-## M6: Evaluation and hardening (10-12) ⬜
+## M6: Evaluation and hardening ⬜
 Branch: `feat/m6-eval`
 - [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [ ] Tune prompt and scoring weights from the results; record them in the PR
-- [ ] E2E smoke against EC2 after deploy
+- [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
 - [ ] Check the cost per session in Langfuse (< $0.01 target)
 
-**Done when:** eval results are in the repo (`docs/eval.md`) and the E2E smoke passes on the deployed app.
+**Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
 
-## M7: Buffer and stretch (11-12) ⬜
-Only if M0–M6 are merged and deployed. Stretch candidates, in order: CloudWatch alarms → OpenAPI contract tests → SQS menu upload.
+## M7: Deploy to AWS ⬜
+Branch: `feat/m7-deploy`
+Only after M0–M6 work locally. Everything AWS lives here (D38).
+- [x] `cd.yml` and `infra/deploy/deploy.sh` written (not run). Builds on the host instead of pulling images; ECR is out of scope
+- [ ] AWS: EC2 + security groups, RDS PostgreSQL in a private subnet, SSM parameters, CloudWatch log driver
+- [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
+- [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
+- [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
+- [ ] E2E smoke against the deployed app
 
-## M8: Freeze (12-12) ⬜
+**Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.
+
+## M8: Buffer and stretch ⬜
+Only if M0–M7 are merged and deployed. Stretch candidates, in order: CloudWatch alarms → OpenAPI contract tests → SQS menu upload.
+
+## M9: Freeze ⬜
 - [ ] Update `docs/spec.md` to match what was built
 - [ ] README: what it is, how to run it, the deployed URL, a demo script for the 20-minute review

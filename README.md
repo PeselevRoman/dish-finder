@@ -9,13 +9,12 @@ AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/
 ## Stack
 
 - Python 3.12, FastAPI, Pydantic v2, httpx
-- PostgreSQL 16 (one schema per service), SQLAlchemy 2 + Alembic
+- PostgreSQL (one schema per service), SQLAlchemy 2 + Alembic
 - NumPy in-memory vector index (no pgvector in MVP)
 - LangGraph for the agent; Langfuse for tracing
 - pytest, hypothesis, pytest-benchmark; ruff
-- Docker Compose (local and EC2), nginx, GitHub Actions
-- AWS: EC2, RDS, SSM Parameter Store, CloudWatch Logs
-- LLM provider, embedding model and frontend framework are open decisions; see `docs/decisions.md`. Keep providers behind an interface so they can be swapped.
+- LLM: Anthropic Claude (D33). Embeddings: local `bge-small-en-v1.5` (D39). Frontend: Next.js (D35). Python dependencies: uv (D36). Providers stay behind an interface so they can be swapped.
+- **Local first (D38):** services and the web app run directly on your machine. Docker Compose and AWS (EC2, RDS, ALB for TLS, SSM, CloudWatch) come only in M7. The Next.js web container is the only public entry point (D37). GitHub Actions runs CI.
 
 ## Repo layout (target)
 
@@ -26,7 +25,7 @@ services/
   recommender/    # LangGraph agent, tools, NumPy index, sessions
 web/              # UI
 scripts/seed/     # MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, Unsplash photos
-infra/            # docker-compose.yml, nginx config, deploy scripts
+infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
 docs/
@@ -52,22 +51,55 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 
 - **Never commit to `main`.** One feature branch and one PR per milestone in `docs/plan.md`. Keep PRs small enough to review; the course grades PR history.
 - Before opening a PR, run `ruff check`, `ruff format --check` and `pytest` for every service you touched.
-- **Write the hard-filter property test before** the recommender pipeline (milestone M3).
+- **Write the hard-filter property test before** the recommender pipeline (milestone M2).
 - If an implementation choice changes the design, update `docs/spec.md` and add an entry to `docs/decisions.md` in the same PR.
 - Ask before adding a new service, a new AWS resource or a heavy dependency.
 - Prefer simple, explicit code over frameworks. Must-have scope comes before any stretch item (spec §11).
 
 ## Commands
 
-Fill these in as they are created (M0):
+Run locally with no Docker. Services use ports 8001-8003 and the web app uses 3000.
 
 ```
-# local stack
-docker compose -f infra/docker-compose.yml up --build
-# tests for one service
-cd services/<name> && pytest
-# lint
-ruff check . && ruff format --check .
-# seed
-python scripts/seed/seed.py
+# one-time setup (needs uv and Node 22)
+(cd libs/common && uv sync)
+(cd services/catalog && uv sync)
+(cd services/profile && uv sync)
+(cd services/recommender && uv sync)
+(cd web && npm ci && cp .env.example .env.local)
+
+# run, one terminal each
+cd services/catalog     && uv run uvicorn app.main:app --port 8001
+cd services/profile     && uv run uvicorn app.main:app --port 8002
+cd services/recommender && uv run uvicorn app.main:app --port 8003
+cd web && npm run dev
+
+# check: each should return {"status":"ok",...} through the web proxy
+curl http://localhost:3000/api/catalog/health
+curl http://localhost:3000/api/profile/health
+curl http://localhost:3000/api/recommender/health
+curl http://localhost:3000/healthz
+
+# tests and lint, per Python project (libs/common and services/<name>)
+uv run pytest && uv run ruff check .
+# web
+cd web && npm test && npm run typecheck
 ```
+
+### Local database
+
+One-time, needs sudo (replace nothing: `dishfinder` is the role name, and the second command prompts for its password):
+
+```
+sudo -u postgres psql -c "CREATE ROLE dishfinder LOGIN" -c "CREATE DATABASE dishfinder OWNER dishfinder"
+sudo -u postgres psql -c "\password dishfinder"
+cp .env.example .env    # then put that password in DATABASE_URL
+```
+
+Create the three schemas (catalog, profile, recommender) from `.env`:
+
+```
+psql "$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
+```
+
+Not created yet: the seed script (M1).

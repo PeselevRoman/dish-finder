@@ -234,11 +234,12 @@ Profile commits a mock order and its preference updates in one transaction. Rela
 
 ```mermaid
 flowchart LR
-    U[Browser] -->|HTTPS 443| NG
+    U[Browser] -->|HTTPS 443| ALB[AWS ALB + ACM cert]
+    ALB -->|HTTP 3000| NG
     GH[GitHub Actions] -->|CD on merge to main| NG
     subgraph VPC
       subgraph Public subnet: EC2
-        NG[nginx + UI] --> API[Catalog, Profile, Recommender<br/>Docker network only]
+        NG[web: Next.js UI + /api proxy] --> API[Catalog, Profile, Recommender<br/>Docker network only]
       end
       subgraph Private subnet
         RDS[(RDS PostgreSQL<br/>schema per service)]
@@ -249,7 +250,8 @@ flowchart LR
     API --> EXT[LLM API, Langfuse, Unsplash]
 ```
 
-- **EC2** runs nginx, the UI and the three FastAPI services in Docker Compose. Only nginx accepts public traffic; service containers publish no ports.
+- **Public entry:** an internet-facing AWS ALB terminates HTTPS (ACM certificate) and forwards to the web container on EC2 port 3000. nginx is not used (D37).
+- **EC2** runs the web container (Next.js UI, and a route handler that forwards `/api/<service>/...` to the services) and the three FastAPI services in Docker Compose. Only the web container publishes a port; the services and PostgreSQL publish none.
 - **RDS PostgreSQL** sits in a private subnet and accepts connections only from the application security group. One instance with a separate schema per service.
 - **IAM:** the EC2 role has least-privilege CloudWatch and SSM access; LLM, Langfuse and Unsplash keys are loaded from SSM at runtime.
 - **CI/CD:** GitHub Actions runs CI on every PR and deploys to EC2 on merge to `main`. All work goes through feature branches and PRs from day one.

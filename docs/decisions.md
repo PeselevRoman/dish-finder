@@ -52,7 +52,7 @@ Decisions made while writing the spec, with the reasons and the alternatives rej
 |---|---|---|---|
 | D25 | Three services: Catalog, Profile, Recommender | The Recommender alone holds the LLM key, index and slow calls, so it can fail or scale independently; a modular monolith would also work, and the spec says so | One monolith; more services |
 | D26 | **NumPy in-memory index** in the Recommender, refreshed from Catalog | Instant at 1,000 dishes, < 100 ms at 10k; no extra infrastructure | pgvector (deferred; swappable without API changes) |
-| D27 | All services on **one EC2** in Docker Compose behind nginx; only nginx is public | One deploy target keeps CD simple; containers are private via the Docker network and security group | Lambda; services in a private subnet (would need a second instance + NAT) |
+| D27 | All services on **one EC2** in Docker Compose; only the public entry is reachable (superseded by D37: no nginx, the web container is the only published port) | One deploy target keeps CD simple; containers are private via the Docker network and security group | Lambda; services in a private subnet (would need a second instance + NAT) |
 | D28 | RDS PostgreSQL in a private subnet, **one schema per service** | Data ownership without running three databases | A shared schema |
 | D29 | **SQS menu-enrichment pipeline is stretch** | Not needed for the demo once the menu is seeded; RDS, CloudWatch and SSM cover "beyond the course" | SQS in must (earlier plan) |
 | D30 | Fail closed (`UNAVAILABLE`) when Profile or Catalog is down | Never serve results that might ignore exclusions | Degrading by skipping exclusions |
@@ -64,11 +64,14 @@ Decisions made while writing the spec, with the reasons and the alternatives rej
 | D31 | Property test: no result ever violates exclusions, even if the mocked LLM returns banned, unknown or duplicate IDs | The one guarantee AI-written code could silently break | Example-based tests only |
 | D32 | AI eval: ~20 scenarios with acceptance criteria; metrics are compliance, **hit@2**, diversity and ungrounded-reason rate; **agent vs score-only** | Measures whether the AI is actually useful, not just whether it follows rules | Compliance-only evaluation |
 
-## Open decisions (settle in M0)
+## Tooling and providers (settled in M0)
 
-| Topic | Options | Notes |
-|---|---|---|
-| LLM provider | OpenAI / Anthropic / whatever the course uses | Must support structured JSON output; keep it behind an interface |
-| Embedding model | e.g. OpenAI `text-embedding-3-small` | Must be pinned and versioned (D23) |
-| Frontend | Plain HTML + JS served by nginx, or a small React/Vite app | Kept simple: one page with a few screens |
-| Python dependency tool | uv / pip-tools / poetry | One tool for all services |
+| # | Decision | Why | Rejected |
+|---|---|---|---|
+| D33 | **LLM: Anthropic Claude**, Haiku 5.5 for the per-action agent calls (`claude-haiku-5-5`), behind a provider interface | Cheap and fast enough for the < $0.01 per session target; structured output via tool use; the interface keeps it swappable | OpenAI (kept as a swap option, not built) |
+| D34 | (For the deployed build, M7; local default is D39) **Embeddings: AWS Bedrock default embedding model**, Amazon Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`), fixed 1024 dimensions, model ID stored with each vector | Same AWS account and IAM role as the rest of the deploy; no second provider key. Titan V2 is Bedrock's default embedding model | OpenAI `text-embedding-3-small` (second key); local sentence-transformers (adds model weight to the EC2 image and CPU load) |
+| D35 | **Frontend: Next.js** (TypeScript), built as a standalone server, with its `/api/*` route handler proxying to the services (D37) | The user chose it; standalone output keeps the container small | Plain HTML + JS (simpler but no component structure); Vite SPA |
+| D36 | **Python dependencies: uv**, one `pyproject.toml` and `uv.lock` per service, Python 3.12 | Fast, lockfiles, same commands in CI and Docker | pip-tools; poetry |
+| D37 | **No nginx.** The Next.js web container is the only public container: a route handler forwards `/api/<service>/...` to the services with an allow-list and a 3 s timeout; an AWS ALB terminates TLS | nginx was one more proxy to run; the web container already serves the UI | nginx in front of the stack; Caddy on the host; Next.js rewrites (destinations are fixed at build time) |
+| D38 | **Local first:** M0–M6 run on one machine (services and web started directly, local PostgreSQL, local embeddings, no Docker, no AWS). Deployment moves to its own milestone M7 at the end | The project is large; the core flow should be proven locally before adding deployment layers. Docker isn't available on the dev machine | Deploy-first (the earlier plan); keeping CD and AWS setup in M0 |
+| D39 | **Local embeddings:** `EmbeddingProvider` interface with `BAAI/bge-small-en-v1.5` (sentence-transformers, 384 dimensions) as the default; the model ID is stored with each vector. Bedrock Titan V2 returns as a second provider in M7 | Runs on CPU with no key and no cost, and gives real vectors, so recommendations behave realistically. English only, confirmed by the user: MenuVision is English and free text is English, so the English variant fits (it would not embed Hebrew well) | Bedrock locally (needs AWS credentials and billing); fake hashed vectors (can't show whether recommendations work) |

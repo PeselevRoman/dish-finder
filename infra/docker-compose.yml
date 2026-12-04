@@ -1,0 +1,71 @@
+# Local and EC2 stack. Only the web container publishes a port (3000); in production an ALB
+# terminates TLS in front of it (D37). Every other service is reachable on the internal
+# "backend" network only.
+name: dish-finder
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dishfinder
+      POSTGRES_USER: dishfinder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dishfinder -d dishfinder"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+  catalog:
+    build:
+      context: ..
+      dockerfile: services/catalog/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    expose: ["8000"]
+    networks: [backend]
+    restart: unless-stopped
+
+  profile:
+    build:
+      context: ..
+      dockerfile: services/profile/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    expose: ["8000"]
+    networks: [backend]
+    restart: unless-stopped
+
+  recommender:
+    build:
+      context: ..
+      dockerfile: services/recommender/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    expose: ["8000"]
+    networks: [backend]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../web
+    ports:
+      - "3000:3000"
+    environment:
+      CATALOG_URL: http://catalog:8000
+      PROFILE_URL: http://profile:8000
+      RECOMMENDER_URL: http://recommender:8000
+    networks: [backend]
+    depends_on: [catalog, profile, recommender]
+    restart: unless-stopped
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata: {}
