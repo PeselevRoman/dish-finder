@@ -164,18 +164,18 @@ flowchart LR
 | flavor | savory, sweet, sour, umami, smoky, herby, rich |
 | price | budget, mid, premium |
 | dish_type | pizza, pasta, salad, soup, burger, sandwich, wrap, noodles, rice_dish, curry, stew, grilled_meat, seafood, dumplings, bread, appetizer, dessert, breakfast, other |
-| ingredient | normalized names (lowercase, singular, synonyms merged) that appear in at least 15 of the dataset's 10,037 dishes: 322 names (cilantro, mushroom, pork, peanut, …) |
+| ingredient | normalized names (lowercase, singular, synonyms merged: `leaves` → `leaf`, `chilli` → `chili`) that appear in at least 15 of the dataset's 10,037 dishes, minus vague names (herb, spice, vegetable, sauce, oil, water, salt, broth): 313 names (cilantro, mushroom, pork, peanut, …) |
 
 The dataset's `tangy` flavor maps to `sour` and `spicy` maps to `savory` (heat is carried by the spice group). `middle_eastern` is not a cuisine value: the dataset uses israeli, lebanese, turkish and persian instead.
 
 A missing ingredient tag does not mean a dish is free of that ingredient.
 
 **Seed data**
-- **Menu:** [MenuVision](https://huggingface.co/datasets/erezmelzer/MenuVision) (MIT, ~10k synthetic dishes with cuisine, ingredients, dietary tags, spice, flavor, price range). The seed (`python -m app.seed` in the Catalog service) takes 50 dishes per cuisine (~1,000 in all), groups them into 50 invented restaurants (the 10 largest cuisines get 3 restaurants each, the other 10 get 2), converts the price range to ILS prices, and maps the columns to the vocabulary. Dish ids are the dataset's `dish_id`.
+- **Menu:** [MenuVision](https://huggingface.co/datasets/erezmelzer/MenuVision), pinned to revision `19092ed5256cd0267691e6ce964c4c899271cedb` and checked by SHA-256 (MIT, ~10k synthetic dishes with cuisine, ingredients, dietary tags, spice, flavor, price range). The seed (`python -m app.seed` in the Catalog service) takes 50 dishes per cuisine (~1,000 in all), groups them into 50 invented restaurants (the 10 largest cuisines get 3 restaurants each, the other 10 get 2), converts the price range to ILS prices, and maps the columns to the vocabulary. Dish ids are the dataset's `dish_id`.
 - **Enrichment:** the dataset lacks temperature, weight and dish_type. When `BEDROCK_LLM_MODEL_ID` is set, Claude on Bedrock fills them (10 dishes per call, output validated against the vocabulary). Keyword rules are the per-dish fallback when a call or its output fails, and the default when no model is configured, so the seed also runs without Bedrock for the LLM step. Dessert dishes get no weight.
 - **Dietary tags are unreliable.** About 265 dishes carry dietary tags that contradict their names (for example a "Scallop Ceviche" tagged vegan). The helper must never be presented as allergy-safe (D5, D44).
 - **Embeddings:** computed with Amazon Titan Text Embeddings V2 on Bedrock (`amazon.titan-embed-text-v2:0`, 1024 dimensions, normalized; the model ID is stored with each vector), the same model the Recommender uses, not the dataset's precomputed vectors, so dishes and free text share one vector space.
-- **Photos:** illustrative only, and deferred until an Unsplash key exists. Until then `photo_url` and `photo_credit` stay NULL and the UI (M5) shows a placeholder. Once a key exists, the seed will query the Unsplash API once per dish_type/cuisine and store the hotlink URL and photographer credit. The UI will then show "Illustrative photo · {photographer} / Unsplash" with a link to the photographer's profile, as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) require. Real menu data would carry each dish's own photo.
+- **Photos:** illustrative only. When `UNSPLASH_ACCESS_KEY` is set, the seed makes one Unsplash search per dish type (19 searches and 19 download pings, about 38 requests, under the demo limit of 50 per hour) and stores the hotlink URL, the credit text ("Photo by {name} on Unsplash") and the photographer's profile link with `utm_source=dish_finder&utm_medium=referral` (`photo_credit_url`). All dishes of one type share one photo. Without the key, and under `--dry-run`, the photo fields stay NULL and the UI (M5) shows a placeholder. Real menu data would carry each dish's own photo.
 
 ## 6. Functional requirements
 
@@ -204,7 +204,7 @@ A missing ingredient tag does not mean a dish is free of that ingredient.
 | NFR5 | **Cost:** LLM cost tracked per helper session; target average < $0.01, subject to the chosen model; token and call limits configured |
 | NFR6 | **Scale:** local retrieval and scoring p95 < 100 ms with 10,000 dishes (no model or network calls); the LLM sees at most 10 candidates |
 | NFR7 | **Errors and secrets:** `application/problem+json` (RFC 9457) with stable codes `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`; secrets in SSM Parameter Store, never in the repo |
-| NFR8 | **Attribution:** every displayed stock photo shows the photographer and Unsplash credit |
+| NFR8 | **Attribution:** every displayed stock photo shows the credit text "Photo by {name} on Unsplash" and a link to the photographer's profile with UTM parameters (`photo_credit_url`), as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) require |
 
 ## 8. Data model
 
@@ -223,7 +223,7 @@ erDiagram
 | Entity | Key fields | Owner |
 |---|---|---|
 | `restaurant` | id, name, cuisine, active | Catalog |
-| `dish` | id, restaurant_id, name, description, price, embedding, embedding_model, photo_url, photo_credit, published | Catalog |
+| `dish` | id, restaurant_id, name, description, price, embedding, embedding_model, photo_url, photo_credit, photo_credit_url, published | Catalog |
 | `dish_tag` | dish_id, group, value | Catalog |
 | `demo_user` | id, created_at | Profile |
 | `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source (`onboarding` / `settings` / `feedback`) | Profile |

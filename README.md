@@ -21,7 +21,7 @@ AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/
 ```
 services/
   catalog/        # restaurants, dishes, tags, embeddings, photo URLs
-                  #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings (photos deferred)
+                  #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, one Unsplash photo per dish type (optional)
   profile/        # demo user, favorites, exclusions, soft prefs, mock orders
   recommender/    # LangGraph agent, tools, NumPy index, sessions
 web/              # UI
@@ -127,9 +127,18 @@ uv run --env-file ../../.env python -m app.seed   # real run: needs Bedrock acce
 
 With `BEDROCK_LLM_MODEL_ID` empty the seed uses keyword rules only for temperature, weight and dish type.
 
+The dataset is pinned (D46). The first run downloads the pinned MenuVision file to `data/raw/menuvision.parquet` and checks its SHA-256; an existing file there is verified too. On a mismatch the seed stops and tells you to delete the file (to download it again) or to pass `--source PATH` (a file you pass is trusted).
+
+The seed prints a `photos:` line in its summary (dish types and dishes with a photo). Photos need `UNSPLASH_ACCESS_KEY` (see below); without it, and with `--dry-run`, they stay empty.
+
 ### Bedrock prerequisites
 
 1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
 2. Create an IAM user access key with Bedrock permission.
 3. Fill `AWS_REGION` (`AWS_DEFAULT_REGION` also works), uncomment and fill `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and fill `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
-4. Never paste secrets into chat and never commit them (`.env` is git-ignored).
+4. Optional, for photos: create an app at the Unsplash developer site, copy its Access Key, uncomment `UNSPLASH_ACCESS_KEY` and fill it in `.env` (no quotes, no spaces). A demo app is limited to 50 requests per hour; the seed needs about 38. Without the key the seed still works and photos stay empty.
+5. Never paste secrets into chat and never commit them (`.env` is git-ignored).
+
+### Writing migrations safely
+
+Alembic ALTER-style operations (`add_column`, `alter_column`, `create_index`, raw `op.execute`, ...) ignore the test schema mapping and would hit the real `catalog` schema. Every operation except `create_table` must pass `schema=current_schema()` from `services/catalog/migrations/_schema.py`. `env.py` adds a guard that refuses statements naming the real schema when the target is a throwaway one, and the test conftests compare a read-only fingerprint of the real schemas before and after the session, so the tests need a reachable database even when they are unit tests (D48).
