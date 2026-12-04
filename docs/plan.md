@@ -33,7 +33,7 @@ Finish wave (D45-D48), run for real on the local database (2026-12-04): migratio
 - [x] Profile schema + API: `demo_user`, `hard_pref`, `preferable`, `order`; reset endpoint
 - [x] Seed (`python -m app.seed` in the Catalog service): MenuVision → ~1,000 dishes / 50 restaurants → ILS prices → vocabulary mapping → Claude on Bedrock (keyword-rule fallback) fills temperature/weight/dish_type → embeddings
 - [x] Unsplash photo, one per dish type (D47): built, tested and run for real (18 of 19 types, 995 of 1,000 dishes; the `pizza` search found nothing usable, so those 5 dishes keep NULL photo fields). Without a key, or for a dish without a photo, `photo_url`, `photo_credit` and `photo_credit_url` stay NULL and M5 shows a placeholder
-- [ ] Follow-ups (small): a better `pizza` search term; log the Claude `stopReason` / raise `maxTokens` if batches keep falling back; the open minors listed in the review ledger
+- [ ] Follow-ups (small): the `pizza` pin is built and configured (D49, photo ID `RqciGS0ypi0`), but applying it to the existing database (`python -m app.seed.apply_photos`) is a separate real step that has not been run yet, so the 5 pizza dishes still have no photo; log the Claude `stopReason` / raise `maxTokens` if batches keep falling back; the open minors listed in the review ledger
 - [x] API tests for both services (test DB), on throwaway schemas, with the seed's Bedrock calls stubbed (D43)
 
 **Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos optional until the reseed with an Unsplash key), and Profile CRUD works.

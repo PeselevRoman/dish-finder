@@ -131,6 +131,21 @@ The dataset is pinned (D46). The first run downloads the pinned MenuVision file 
 
 The seed prints a `photos:` line in its summary (dish types and dishes with a photo). Photos need `UNSPLASH_ACCESS_KEY` (see below); without it, and with `--dry-run`, they stay empty.
 
+### Pinning a photo
+
+When the automatic search gives no photo or a poor one for a dish type, pin a photo you chose (D49):
+
+1. Find the photo's page on Unsplash. The photo ID is the last 11 characters of the page address, after the final hyphen (for `.../a-slice-of-pizza-with-melted-cheese-being-lifted-RqciGS0ypi0` the ID is `RqciGS0ypi0`).
+2. Add `DishType.<type>: "<id>"` to `PINNED_PHOTOS` in `services/catalog/app/seed/photos.py`. The ID must be 6 to 20 letters, digits, `_` or `-`. A later reseed uses the pinned photo; if it cannot be fetched, the seed falls back to the normal search.
+3. To update the existing database without a reseed, run from `services/catalog`, first with `--dry-run` (no key needed, no Unsplash request, no write; it prints how many dishes would change), then without it:
+
+```
+uv run --group seed --env-file ../../.env python -m app.seed.apply_photos --dry-run
+uv run --group seed --env-file ../../.env python -m app.seed.apply_photos
+```
+
+The real run needs `UNSPLASH_ACCESS_KEY` and `DATABASE_URL`. It changes only `photo_url`, `photo_credit` and `photo_credit_url` of the dishes of pinned types, in one transaction, and never falls back to the search. It exits 2 if any pinned type was not applied. It costs 2 Unsplash requests per pinned type (photo details and the download ping); the demo limit is 50 per hour.
+
 ### Bedrock prerequisites
 
 1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
