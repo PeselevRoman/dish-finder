@@ -45,7 +45,7 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 8. **Errors:** `application/problem+json` (RFC 9457) with codes `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`.
 9. **Secrets** come from environment variables (SSM in production). Never commit them, and never log them.
 10. **Tests never call real external services.** Mock the LLM, embeddings, Langfuse and Unsplash in CI.
-11. **Stock photos** use the Unsplash hotlink URL plus a photographer credit, shown in the UI as "Illustrative photo".
+11. **Stock photos** use the Unsplash hotlink URL, the credit text "Photo by {name} on Unsplash" and a link to the photographer's profile with UTM parameters (`photo_credit_url`), shown in the UI as "Illustrative photo"; a dish without a photo shows a placeholder.
 
 ## Workflow
 
@@ -136,7 +136,7 @@ The seed prints a `photos:` line in its summary (dish types and dishes with a ph
 1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
 2. Create an IAM user access key with Bedrock permission.
 3. Fill `AWS_REGION` (`AWS_DEFAULT_REGION` also works), uncomment and fill `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and fill `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
-4. Optional, for photos: create an app at the Unsplash developer site, copy its Access Key, uncomment `UNSPLASH_ACCESS_KEY` and fill it in `.env` (no quotes, no spaces). A demo app is limited to 50 requests per hour; the seed needs about 38. Without the key the seed still works and photos stay empty.
+4. Optional, for photos: create an app at unsplash.com/developers (Your apps -> New Application), copy its Access Key, uncomment `UNSPLASH_ACCESS_KEY` and fill it in `.env` (no quotes, no spaces). A demo app is limited to 50 requests per hour; the seed needs about 38. Without the key the seed still works and photos stay empty.
 5. Never paste secrets into chat and never commit them (`.env` is git-ignored).
 
 ### Writing migrations safely

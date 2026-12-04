@@ -35,7 +35,7 @@ Finish wave (D45-D48): the ingredient vocabulary is cleaned (313 names), the Men
 - [ ] Unsplash photo, one per dish type (D47): the code is built and tested (provider, `photo_credit_url` column in migration 0002); stays open until the real reseed has run with a key. Without a key `photo_url`, `photo_credit` and `photo_credit_url` stay NULL and M5 shows a placeholder
 - [x] API tests for both services (test DB), on throwaway schemas, with the seed's Bedrock calls stubbed (D43)
 
-**Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos deferred), and Profile CRUD works.
+**Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos optional until the reseed with an Unsplash key), and Profile CRUD works.
 
 ## M2: Recommender core: search, validate, fallback ⬜
 Branch: `feat/m2-recommender-core`
@@ -74,7 +74,7 @@ Branch: `feat/m4-feedback-orders`
 Branch: `feat/m5-ui`
 - [ ] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [ ] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
-- [ ] Photo credit: "Illustrative photo · {photographer} / Unsplash" with profile link
+- [ ] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
 - [ ] Clear `UNAVAILABLE` and "no candidates" states
 
 **Done when:** the demo flow works by clicking through the app on `localhost`.

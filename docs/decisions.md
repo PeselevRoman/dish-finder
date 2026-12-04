@@ -44,7 +44,7 @@ Decisions made while writing the spec, with the reasons and the alternatives rej
 | D21 | Seed from **MenuVision** (MIT, ~10k synthetic dishes with cuisine, ingredients, diet, spice, flavor, price range) | Rich tags out of the box; clean license for a public repo | Scraping Wolt (terms of use, unofficial scrapers); Souslab sample (no names or cuisines, ~2 items per restaurant, CC-BY-NC) |
 | D22 | ~1,000 dishes in ~50 invented restaurants; benchmark on the full 10k | Enough variety for good questions and "less like this"; scale proven by a benchmark | 150 dishes (too few once filtered) |
 | D23 | Compute **our own embeddings**, not the dataset's | Dishes and free text must share one vector space | MenuVision's precomputed vectors |
-| D24 | **Illustrative Unsplash photos**, one per dish type/cuisine, stored at seed time as hotlink URL + credit | Real data would have per-dish photos; the UI needs pictures; Unsplash requires hotlinking and attribution | No photos; AI-generated images |
+| D24 | **Illustrative Unsplash photos**, one per dish type/cuisine (refined by D47: one photo per dish type), stored at seed time as hotlink URL + credit | Real data would have per-dish photos; the UI needs pictures; Unsplash requires hotlinking and attribution | No photos; AI-generated images |
 
 ## Architecture and infrastructure
 
