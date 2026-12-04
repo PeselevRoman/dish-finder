@@ -92,7 +92,7 @@ Branch: `feat/m6-eval`
 ## M7: Deploy to AWS ⬜
 Branch: `feat/m7-deploy`
 Only after M0–M6 work locally. Everything AWS lives here (D38).
-- [ ] CI step 3 (deferred from the CI work): the `images` job in `ci.yml` (compose config and build of all images) has never run because the Dockerfiles were never built; check it on the first PR run, fix the Dockerfiles, or move it here
+- [x] CI step 3: the `images` job in `ci.yml` (compose config and build of all images) passed on its first GitHub run (2026-12-05), together with all the Python and web jobs. The images are built but never started, so running the stack is still part of this milestone
 - [ ] CD: run and verify `cd.yml` and `infra/deploy/deploy.sh` for real (merge to `main` deploys), after the AWS resources below exist
 - [x] `cd.yml` and `infra/deploy/deploy.sh` written (not run). Builds on the host instead of pulling images; ECR is out of scope
 - [ ] AWS: EC2 + security groups, RDS PostgreSQL in a private subnet, SSM parameters, CloudWatch log driver
