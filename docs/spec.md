@@ -88,7 +88,7 @@ flowchart LR
 - The Recommender loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index at startup and refreshes it periodically. Catalog and Profile remain the sources of truth.
 - Mock orders go through the Recommender, which checks the dish was shown and is still eligible, fetches canonical dish data from Catalog, then asks Profile to save the order and update preferences in one transaction.
 
-**Embeddings:** one fixed, versioned embedding model for dishes and user text. The seed script stores the model identifier with each vector. A session's want vector starts from the demo user's favorite-dish embeddings and is updated by feedback and free text.
+**Embeddings:** one fixed, versioned embedding model for dishes and user text. The model is Amazon Titan Text Embeddings V2 on Bedrock (1024 dimensions, normalized). The seed stores the model identifier with each vector. A session's want vector starts from the demo user's favorite-dish embeddings and is updated by feedback and free text.
 
 ## 5. Recommendation agent (LangGraph)
 
@@ -156,22 +156,26 @@ flowchart LR
 
 | Group | Allowed values |
 |---|---|
-| cuisine | italian, chinese, japanese, indian, mexican, middle_eastern, american, thai, … |
-| diet | vegetarian, vegan, gluten_free, kosher |
-| spice | none, mild, medium, hot |
+| cuisine | the dataset's 20: mexican, indian, chinese, israeli, thai, american, persian, turkish, italian, georgian, peruvian, ethiopian, japanese, greek, lebanese, spanish, korean, french, vietnamese, moroccan |
+| diet | vegetarian, vegan, gluten_free, kosher, halal, dairy_free, nut_free |
+| spice | none, mild, medium, hot, very_hot |
 | temperature | hot_dish, cold_dish |
 | weight | light, heavy |
-| flavor | savory, sweet, sour, umami |
+| flavor | savory, sweet, sour, umami, smoky, herby, rich |
 | price | budget, mid, premium |
-| dish_type | pizza, salad, soup, burger, noodles, sandwich, … |
-| ingredient | normalized list (cilantro, mushrooms, pork, peanuts, …) |
+| dish_type | pizza, pasta, salad, soup, burger, sandwich, wrap, noodles, rice_dish, curry, stew, grilled_meat, seafood, dumplings, bread, appetizer, dessert, breakfast, other |
+| ingredient | normalized names (lowercase, singular, synonyms merged: `leaves` → `leaf`, `chilli` → `chili`) that appear in at least 15 of the dataset's 10,037 dishes, minus vague names (herb, spice, vegetable, sauce, oil, water, salt, broth): 313 names (cilantro, mushroom, pork, peanut, …) |
+
+The dataset's `tangy` flavor maps to `sour` and `spicy` maps to `savory` (heat is carried by the spice group). `middle_eastern` is not a cuisine value: the dataset uses israeli, lebanese, turkish and persian instead.
 
 A missing ingredient tag does not mean a dish is free of that ingredient.
 
 **Seed data**
-- **Menu:** [MenuVision](https://huggingface.co/datasets/erezmelzer/MenuVision) (MIT, ~10k synthetic dishes with cuisine, ingredients, dietary tags, spice, flavor, price range). The seed script samples ~1,000 dishes, groups them into ~50 invented restaurants, converts the price range to ILS prices, and maps the columns to the vocabulary. An LLM fills the groups the dataset lacks (temperature, weight, dish_type).
-- **Embeddings:** computed with the Recommender's model, not the dataset's precomputed vectors, so dishes and free text share one vector space.
-- **Photos:** illustrative only. The seed script queries the Unsplash API once per dish_type/cuisine and stores the returned hotlink URL and photographer credit. The UI shows "Illustrative photo · {photographer} / Unsplash" with a link to the photographer's profile, as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) require. Real menu data would carry each dish's own photo.
+- **Menu:** [MenuVision](https://huggingface.co/datasets/erezmelzer/MenuVision), pinned to revision `19092ed5256cd0267691e6ce964c4c899271cedb` and checked by SHA-256 (MIT, ~10k synthetic dishes with cuisine, ingredients, dietary tags, spice, flavor, price range). The seed (`python -m app.seed` in the Catalog service) takes 50 dishes per cuisine (~1,000 in all), groups them into 50 invented restaurants (the 10 largest cuisines get 3 restaurants each, the other 10 get 2), converts the price range to ILS prices, and maps the columns to the vocabulary. Dish ids are the dataset's `dish_id`.
+- **Enrichment:** the dataset lacks temperature, weight and dish_type. When `BEDROCK_LLM_MODEL_ID` is set, Claude on Bedrock fills them (10 dishes per call, output validated against the vocabulary). Keyword rules are the per-dish fallback when a call or its output fails, and the default when no model is configured, so the seed also runs without Bedrock for the LLM step. Dessert dishes get no weight.
+- **Dietary tags are unreliable.** About 265 dishes carry dietary tags that contradict their names (for example a "Scallop Ceviche" tagged vegan). The helper must never be presented as allergy-safe (D5, D44).
+- **Embeddings:** computed with Amazon Titan Text Embeddings V2 on Bedrock (`amazon.titan-embed-text-v2:0`, 1024 dimensions, normalized; the model ID is stored with each vector), the same model the Recommender uses, not the dataset's precomputed vectors, so dishes and free text share one vector space.
+- **Photos:** illustrative only. When `UNSPLASH_ACCESS_KEY` is set, the seed makes one Unsplash search per dish type (19 searches and 19 download pings, about 38 requests, under the demo limit of 50 per hour) and stores the hotlink URL, the credit text ("Photo by {name} on Unsplash") and the photographer's profile link with `utm_source=dish_finder&utm_medium=referral` (`photo_credit_url`). All dishes of one type share one photo. Without the key, and under `--dry-run`, the photo fields stay NULL and the UI (M5) shows a placeholder. Real menu data would carry each dish's own photo.
 
 ## 6. Functional requirements
 
@@ -200,7 +204,7 @@ A missing ingredient tag does not mean a dish is free of that ingredient.
 | NFR5 | **Cost:** LLM cost tracked per helper session; target average < $0.01, subject to the chosen model; token and call limits configured |
 | NFR6 | **Scale:** local retrieval and scoring p95 < 100 ms with 10,000 dishes (no model or network calls); the LLM sees at most 10 candidates |
 | NFR7 | **Errors and secrets:** `application/problem+json` (RFC 9457) with stable codes `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`; secrets in SSM Parameter Store, never in the repo |
-| NFR8 | **Attribution:** every displayed stock photo shows the photographer and Unsplash credit |
+| NFR8 | **Attribution:** every displayed stock photo shows the credit text "Photo by {name} on Unsplash" and a link to the photographer's profile with UTM parameters (`photo_credit_url`), as the [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines) require |
 
 ## 8. Data model
 
@@ -219,7 +223,7 @@ erDiagram
 | Entity | Key fields | Owner |
 |---|---|---|
 | `restaurant` | id, name, cuisine, active | Catalog |
-| `dish` | id, restaurant_id, name, description, price, embedding, embedding_model, photo_url, photo_credit, published | Catalog |
+| `dish` | id, restaurant_id, name, description, price, embedding, embedding_model, photo_url, photo_credit, photo_credit_url, published | Catalog |
 | `dish_tag` | dish_id, group, value | Catalog |
 | `demo_user` | id, created_at | Profile |
 | `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source (`onboarding` / `settings` / `feedback`) | Profile |
@@ -227,6 +231,8 @@ erDiagram
 | `order` | id, user_id, dish_id, created_at, mock=true | Profile |
 | `session` | id, user_id, want_vec, required/excluded/preferred tags, shown_dish_ids, status | Recommender |
 | `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`), payload, created_at | Recommender |
+
+**M1 HTTP endpoints.** Catalog: `GET /restaurants`, `GET /restaurants/{id}`, `GET /dishes`, `GET /dishes/{id}`, `GET /snapshot` (published dishes with tags and embeddings). Profile: `GET /profile`, `PUT /profile/favorites`, `POST /profile/hard-prefs`, `DELETE /profile/hard-prefs/{id}`, `POST /profile/preferables` (types `tag` and `restaurant` only), `POST /profile/reset`.
 
 Profile commits a mock order and its preference updates in one transaction. Relations across services (e.g. `order.dish_id` → Catalog's `dish`) are references by ID only, with no database foreign key, because each service owns its own schema.
 

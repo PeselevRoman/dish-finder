@@ -13,18 +13,18 @@ AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/
 - NumPy in-memory vector index (no pgvector in MVP)
 - LangGraph for the agent; Langfuse for tracing
 - pytest, hypothesis, pytest-benchmark; ruff
-- LLM: Anthropic Claude (D33). Embeddings: local `bge-small-en-v1.5` (D39). Frontend: Next.js (D35). Python dependencies: uv (D36). Providers stay behind an interface so they can be swapped.
-- **Local first (D38):** services and the web app run directly on your machine. Docker Compose and AWS (EC2, RDS, ALB for TLS, SSM, CloudWatch) come only in M7. The Next.js web container is the only public entry point (D37). GitHub Actions runs CI.
+- LLM: Anthropic Claude through Bedrock (D33). Embeddings: Amazon Titan Text Embeddings V2 on Bedrock, 1024 dimensions (D34). Frontend: Next.js (D35). Python dependencies: uv (D36). Providers stay behind an interface so they can be swapped.
+- **Local first (D38):** services and the web app run directly on your machine, and Bedrock API calls from your machine are allowed. Docker Compose and the deployment infrastructure (EC2, RDS, ALB for TLS, SSM, CloudWatch, CD) come only in M7. The Next.js web container is the only public entry point (D37). GitHub Actions runs CI.
 
 ## Repo layout (target)
 
 ```
 services/
   catalog/        # restaurants, dishes, tags, embeddings, photo URLs
+                  #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, one Unsplash photo per dish type (optional)
   profile/        # demo user, favorites, exclusions, soft prefs, mock orders
   recommender/    # LangGraph agent, tools, NumPy index, sessions
 web/              # UI
-scripts/seed/     # MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, Unsplash photos
 infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
@@ -45,7 +45,7 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 8. **Errors:** `application/problem+json` (RFC 9457) with codes `VALIDATION`, `NOT_FOUND`, `CONFLICT`, `UNAVAILABLE`.
 9. **Secrets** come from environment variables (SSM in production). Never commit them, and never log them.
 10. **Tests never call real external services.** Mock the LLM, embeddings, Langfuse and Unsplash in CI.
-11. **Stock photos** use the Unsplash hotlink URL plus a photographer credit, shown in the UI as "Illustrative photo".
+11. **Stock photos** use the Unsplash hotlink URL, the credit text "Photo by {name} on Unsplash" and a link to the photographer's profile with UTM parameters (`photo_credit_url`), shown in the UI as "Illustrative photo"; a dish without a photo shows a placeholder.
 
 ## Workflow
 
@@ -69,8 +69,9 @@ Run locally with no Docker. Services use ports 8001-8003 and the web app uses 30
 (cd web && npm ci && cp .env.example .env.local)
 
 # run, one terminal each
-cd services/catalog     && uv run uvicorn app.main:app --port 8001
-cd services/profile     && uv run uvicorn app.main:app --port 8002
+# (catalog and profile read DATABASE_URL from the root .env; the recommender does not use the database yet)
+cd services/catalog     && uv run --env-file ../../.env uvicorn app.main:app --port 8001
+cd services/profile     && uv run --env-file ../../.env uvicorn app.main:app --port 8002
 cd services/recommender && uv run uvicorn app.main:app --port 8003
 cd web && npm run dev
 
@@ -102,4 +103,57 @@ Create the three schemas (catalog, profile, recommender) from `.env`:
 psql "$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
 ```
 
-Not created yet: the seed script (M1).
+### Migrations and tests
+
+```
+# create the tables (from each service dir; both read DATABASE_URL from the root .env)
+cd services/catalog && uv run --env-file ../../.env alembic upgrade head
+cd services/profile && uv run --env-file ../../.env alembic upgrade head
+
+# tests, per project: libs/common, libs/embeddings, services/catalog, services/profile
+# (they use throwaway schemas in the local database; ../../.env works from these directories)
+# services/catalog tests need the seed group first: `uv sync --group seed` (test_cli.py imports pyarrow)
+uv run --env-file ../../.env pytest
+```
+
+### Seed (Catalog)
+
+```
+cd services/catalog
+uv sync --group seed
+uv run python -m app.seed --dry-run   # no database, no Bedrock (first run downloads the dataset; use --source PATH for a local file)
+uv run --env-file ../../.env python -m app.seed   # real run: needs Bedrock access and a migrated database
+```
+
+With `BEDROCK_LLM_MODEL_ID` empty the seed uses keyword rules only for temperature, weight and dish type.
+
+The dataset is pinned (D46). The first run downloads the pinned MenuVision file to `data/raw/menuvision.parquet` and checks its SHA-256; an existing file there is verified too. On a mismatch the seed stops and tells you to delete the file (to download it again) or to pass `--source PATH` (a file you pass is trusted).
+
+The seed prints a `photos:` line in its summary (dish types and dishes with a photo). Photos need `UNSPLASH_ACCESS_KEY` (see below); without it, and with `--dry-run`, they stay empty.
+
+### Pinning a photo
+
+When the automatic search gives no photo or a poor one for a dish type, pin a photo you chose (D49):
+
+1. Find the photo's page on Unsplash. The photo ID is the last 11 characters of the page address, after the final hyphen (for `.../a-slice-of-pizza-with-melted-cheese-being-lifted-RqciGS0ypi0` the ID is `RqciGS0ypi0`).
+2. Add `DishType.<type>: "<id>"` to `PINNED_PHOTOS` in `services/catalog/app/seed/photos.py`. The ID must be 6 to 20 letters, digits, `_` or `-`. A later reseed uses the pinned photo; if it cannot be fetched, the seed falls back to the normal search.
+3. To update the existing database without a reseed, run from `services/catalog`, first with `--dry-run` (no key needed, no Unsplash request, no write; it prints how many dishes would change), then without it:
+
+```
+uv run --group seed --env-file ../../.env python -m app.seed.apply_photos --dry-run
+uv run --group seed --env-file ../../.env python -m app.seed.apply_photos
+```
+
+The real run needs `UNSPLASH_ACCESS_KEY` and `DATABASE_URL`. It changes only `photo_url`, `photo_credit` and `photo_credit_url` of the dishes of pinned types, in one transaction, and never falls back to the search. It exits 2 if any pinned type was not applied. It costs 2 Unsplash requests per pinned type (photo details and the download ping); the demo limit is 50 per hour.
+
+### Bedrock prerequisites
+
+1. In the Bedrock console, enable model access for Titan Text Embeddings V2 and your Claude model, in one region.
+2. Create an IAM user access key with Bedrock permission.
+3. Fill `AWS_REGION` (`AWS_DEFAULT_REGION` also works), uncomment and fill `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and fill `BEDROCK_LLM_MODEL_ID` in `.env`: no spaces, no quotes.
+4. Optional, for photos: create an app at unsplash.com/developers (Your apps -> New Application), copy its Access Key, uncomment `UNSPLASH_ACCESS_KEY` and fill it in `.env` (no quotes, no spaces). A demo app is limited to 50 requests per hour; the seed needs about 38. Without the key the seed still works and photos stay empty.
+5. Never paste secrets into chat and never commit them (`.env` is git-ignored).
+
+### Writing migrations safely
+
+Alembic ALTER-style operations (`add_column`, `alter_column`, `create_index`, raw `op.execute`, ...) ignore the test schema mapping and would hit the real `catalog` schema. Every operation except `create_table` must pass `schema=current_schema()` from `services/catalog/migrations/_schema.py`. `env.py` adds a guard that refuses statements naming the real schema when the target is a throwaway one, and the test conftests compare a read-only fingerprint of the real schemas before and after the session, so the tests need a reachable database even when they are unit tests (D48).

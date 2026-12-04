@@ -1,0 +1,802 @@
+[
+ {
+  "dish_id": 2471,
+  "dish_name": "Gochujang Biscuits and Gravy",
+  "cuisine": "Korean",
+  "description": "Flaky gochujang biscuits served in a rich and savory sausage gravy.",
+  "ingredients": "biscuits, sausage, gochujang, garlic, flour",
+  "dietary_tags": "dairy-free|nut-free",
+  "spice_level": "hot",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "breakfast",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 8779,
+  "dish_name": "Matzee(addix Matzo Balls",
+  "cuisine": "Israeli",
+  "description": "Tender matzo balls in a rich chicken broth.",
+  "ingredients": "chicken, matzo meal, eggs, carrots, celery",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "rich",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "soup",
+   "temperature": "hot_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 1542,
+  "dish_name": "Spicy Vegetarian Stew",
+  "cuisine": "Ethiopian",
+  "description": "Stewed vegetables and potatoes in a spiced tomato sauce.",
+  "ingredients": "potatoes, carrots, onions, tomatoes, cumin",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "hot",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "stew",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 5991,
+  "dish_name": "Cuban Chicken Roast Quesadillas",
+  "cuisine": "Mexican",
+  "description": "Cuban-style roasted chicken wrapped in a crispy flour tortilla with pickled onions and cilantro.",
+  "ingredients": "chicken, onion, cilantro, lime juice, garlic",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "tangy",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "wrap",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 9548,
+  "dish_name": "Ethiopian Mixed Vegetable Salad",
+  "cuisine": "Ethiopian",
+  "description": "A vibrant salad of greens and vegetables with a light berbere dressing.",
+  "ingredients": "arugula, cucumber, carrots, tomatoes, berbere",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "salad",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 8313,
+  "dish_name": "Biryani",
+  "cuisine": "Indian",
+  "description": "Mixed rice dish made with basmati rice and mildly spiced meat.",
+  "ingredients": "basmati rice, meat, onions, garlic, ginger, cumin",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "rice_dish",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 3517,
+  "dish_name": "Grilled Eggplant Parmesan",
+  "cuisine": "Italian",
+  "description": "Tender eggplant slices topped with marinara and melted mozzarella cheese.",
+  "ingredients": "eggplant, marinara, mozzarella, parmesan, basil, balsamic",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "other",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 1408,
+  "dish_name": "Zucchini Fritters",
+  "cuisine": "Greek",
+  "description": "Crispy fried zucchini patties served with a side of creamy tzatziki sauce.",
+  "ingredients": "zucchini, olive oil, garlic, lemon, parsley",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "appetizer",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 3943,
+  "dish_name": "Jeyuk Bokkeum Doenjang Jjigae",
+  "cuisine": "Korean",
+  "description": "Spicy pork and fermented soybean stew made with grandmother's special jeyuk bokkeum sauce.",
+  "ingredients": "pork, doenjang, garlic, ginger, soy sauce, onions",
+  "dietary_tags": "dairy-free|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "stew",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 6955,
+  "dish_name": "Torshi Kabob",
+  "cuisine": "Persian",
+  "description": "Marinated lamb skewers with pickled vegetables, served with steamed rice.",
+  "ingredients": "lamb, pickled vegetables, onion, garlic, parsley",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "rich",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 3657,
+  "dish_name": "Sushi-Grade Tuna Poke",
+  "cuisine": "Japanese",
+  "description": "Fresh sushi-grade tuna marinated in a zesty soy sauce and sesame oil, served with crispy sesame seeds.",
+  "ingredients": "tuna, soy sauce, sesame oil, sesame seeds, cilantro, scallions",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 9455,
+  "dish_name": "Chicken Tagine with Harissa",
+  "cuisine": "Moroccan",
+  "description": "Tender chicken marinated in harissa and slow-cooked with olives and preserved lemon.",
+  "ingredients": "chicken, harissa, olives, preserved lemon, cumin",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "hot",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "stew",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 9593,
+  "dish_name": "Spicy Duck Lettuce Wraps",
+  "cuisine": "Vietnamese",
+  "description": "Sliced duck wrapped in crisp lettuce with a fiery hoisin sauce.",
+  "ingredients": "duck, lettuce, hoisin sauce, chili oil",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "very hot",
+  "flavor_profile": "umami",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "wrap",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 6499,
+  "dish_name": "Grilled Mchlo with Lemon and Herbs",
+  "cuisine": "Persian",
+  "description": "Tender grilled lamb chops marinated in a mixture of lemon juice, herbs, and spices, served with a side of sautéed vegetables.",
+  "ingredients": "lamb, lemon, herbs, spices, garlic, olive oil",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "hot",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 812,
+  "dish_name": "Sindhi Chicken Biryani",
+  "cuisine": "Indian",
+  "description": "Mixed spices and herbs cooked with chicken and basmati rice, served with raita.",
+  "ingredients": "chicken, cumin, coriander, cardamom, cayenne",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "hot",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "rice_dish",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 4744,
+  "dish_name": "Pan-Seared Lamb Ribs with Chimichurri",
+  "cuisine": "Turkish",
+  "description": "Lamb ribs tossed in a mix of parsley, oregano, garlic, and lemon juice.",
+  "ingredients": "lamb, parsley, oregano, garlic, lemon juice",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 2363,
+  "dish_name": "Loobia Polo",
+  "cuisine": "Persian",
+  "description": "Green beans and lamb cooked in a flavorful rice.",
+  "ingredients": "green beans, lamb, rice, herbs, spices",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "rice_dish",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 8858,
+  "dish_name": "Teriyaki Scallion Waffles",
+  "cuisine": "Japanese",
+  "description": "Crispy waffles topped with a sweet teriyaki sauce, crunchy scallions, and soft scrambled eggs.",
+  "ingredients": "waffles, teriyaki sauce, scallions, eggs",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "breakfast",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 1929,
+  "dish_name": "Tamil-Style Idiyappam",
+  "cuisine": "Indian",
+  "description": "Steamed rice noodles with coconut milk and spices, a soothing breakfast treat.",
+  "ingredients": "idiyappam, coconut, milk, spices, coriander, cumin",
+  "dietary_tags": "halal|kosher|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "noodles",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 5054,
+  "dish_name": "Anticuchos de Trigal",
+  "cuisine": "Peruvian",
+  "description": "Wheat-free skewers of marinated beef heart, served with chilies and coriander.",
+  "ingredients": "beef heart, garlic, red onion, aji amarillo peppers, cilantro",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "smoky",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 3078,
+  "dish_name": "Miso-Glazed Halibut with Sumac Rice",
+  "cuisine": "Persian",
+  "description": "Pan-seared halibut glazed with a sweet and savory miso glaze, served with a side of aromatic sumac rice.",
+  "ingredients": "halibut, miso, sumac, rice, soy sauce",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "hot",
+  "flavor_profile": "umami",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 8974,
+  "dish_name": "Smoked Tofu Stir-Fry with Spinach",
+  "cuisine": "Chinese",
+  "description": "Crispy smoked tofu stir-fried with wilted spinach and a light soy sauce.",
+  "ingredients": "tofu, spinach, soy sauce, garlic, sesame oil",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "tangy",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "other",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 1028,
+  "dish_name": "Korean-Style Chicken Kebabs",
+  "cuisine": "Korean",
+  "description": "Marinated chicken breast grilled to perfection and served with a side of spicy gochujang sauce.",
+  "ingredients": "chicken, gochujang, soy sauce, garlic, sesame oil",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 9246,
+  "dish_name": "Beef Hot Pot",
+  "cuisine": "Chinese",
+  "description": "A simmering broth filled with thinly sliced beef and vegetables, served with noodles and dipping sauce.",
+  "ingredients": "beef, vegetables, noodles, broth",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "soup",
+   "temperature": "hot_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 8133,
+  "dish_name": "Mumbai Dabeli",
+  "cuisine": "Indian",
+  "description": "Sandwich filled with spiced potatoes, onions, and dates, served with a side of chutney.",
+  "ingredients": "potatoes, dates, onions, cilantro, cumin",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "sandwich",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 5146,
+  "dish_name": "Crepas de Manzana y Nuez",
+  "cuisine": "Spanish",
+  "description": "Thin crepes filled with a sweet apple and walnut mixture.",
+  "ingredients": "apple, walnuts, cinnamon, sugar, eggs",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "dessert",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 4070,
+  "dish_name": "Roasted Vegetable Pad Thai",
+  "cuisine": "Thai",
+  "description": "Stir-fried noodles with roasted vegetables and peanuts, served with a sweet and sour sauce.",
+  "ingredients": "noodles, carrots, bell peppers, peanuts, Thai basil, lime juice",
+  "dietary_tags": "dairy-free|halal|kosher|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "noodles",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 2945,
+  "dish_name": "Spaghetti alle Vongole",
+  "cuisine": "Italian",
+  "description": "Spaghetti tossed with clams, garlic, and herbs in a light white wine sauce.",
+  "ingredients": "spaghetti, clams, garlic, parsley, white wine",
+  "dietary_tags": "dairy-free|gluten-free|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "pasta",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 3999,
+  "dish_name": "Hearty Beef Cholent",
+  "cuisine": "Israeli",
+  "description": "A slow-cooked beef stew in a rich tomato broth served on Shabbat mornings.",
+  "ingredients": "beef, potatoes, carrots, onions, beef broth",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "stew",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 1341,
+  "dish_name": "Grilled Wagyu Skewer",
+  "cuisine": "Japanese",
+  "description": "Tender Wagyu beef skewers grilled to perfection with sesame seeds.",
+  "ingredients": "beef, wagyu, sesame seeds, sesame oil, shiitake",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "umami",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "grilled_meat",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 9411,
+  "dish_name": "Stuffed Bell Peppers with Rice and Herbs",
+  "cuisine": "Lebanese",
+  "description": "Bell peppers filled with aromatic rice and herbs, topped with a sprinkle of feta.",
+  "ingredients": "bell peppers, rice, parsley, mint, feta cheese",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "herby",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "other",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 8604,
+  "dish_name": "Pan-Seared Salmon",
+  "cuisine": "Israeli",
+  "description": "Salmon fillet seared to perfection with a squeeze of lemon and a sprinkle of parsley, served with a side of steamed asparagus.",
+  "ingredients": "salmon, lemon, parsley, asparagus, olive oil, garlic",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 5627,
+  "dish_name": "Lamb Pilaf",
+  "cuisine": "Turkish",
+  "description": "Caramelized lamb on a bed of pilaf rice.",
+  "ingredients": "lamb, rice, cumin, paprika, onions, garlic",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "smoky",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "rice_dish",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 4717,
+  "dish_name": "Pescado a la Parrilla",
+  "cuisine": "Peruvian",
+  "description": "Grilled fish served with a side of aji amarillo sauce and boiled potatoes.",
+  "ingredients": "fish, aji amarillo, garlic, black pepper",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 6850,
+  "dish_name": "Asian-Style Cheese Burger",
+  "cuisine": "Vietnamese",
+  "description": "Cheese burger made with grilled pork, brioche bun, pickles, and sweet chili sauce.",
+  "ingredients": "grilled pork,brioche bun,pickles,sweet chili sauce",
+  "dietary_tags": "gluten-free|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "burger",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 2702,
+  "dish_name": "Patatas Bravas",
+  "cuisine": "Spanish",
+  "description": "Crispy fried potatoes in a spicy tomato sauce.",
+  "ingredients": "potatoes, chili peppers, tomatoes, garlic, olive oil",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "hot",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "appetizer",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 1271,
+  "dish_name": "Nonna's Meatball Subs",
+  "cuisine": "Italian",
+  "description": "Grilled meatball subs served with melted provolone cheese and marinara sauce.",
+  "ingredients": "beef, pork, breadcrumbs, parmesan, mozzarella, marinara",
+  "dietary_tags": "nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "sandwich",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 4415,
+  "dish_name": "Korean Fried Chicken Caesar Salad",
+  "cuisine": "Korean",
+  "description": "Crispy Korean fried chicken with kimchi and mozzarella in a Caesar salad.",
+  "ingredients": "chicken, kimchi, mozzarella, lettuce, gochujang",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free",
+  "spice_level": "very hot",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "salad",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 30,
+  "dish_name": "Gorgonzola Pizza",
+  "cuisine": "Italian",
+  "description": "Crispy Neapolitan-style pizza topped with creamy Gorgonzola cheese and a sprinkle of parsley.",
+  "ingredients": "pizza dough, Gorgonzola cheese, parsley, olive oil, garlic",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "pizza",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 646,
+  "dish_name": "Scallop Ceviche",
+  "cuisine": "French",
+  "description": "Raw scallops marinated in citrus juices with mixed greens and toasted almonds.",
+  "ingredients": "scallops, citrus, avocado, mixed greens, almonds",
+  "dietary_tags": "dairy-free|gluten-free|halal|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "herby",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 5970,
+  "dish_name": "Gazpacho",
+  "cuisine": "Spanish",
+  "description": "Cold soup from the Andalusian region of Spain.",
+  "ingredients": "tomatoes, peppers, cucumbers, bread, olive oil, vinegar",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "soup",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 2029,
+  "dish_name": "Baklava",
+  "cuisine": "Turkish",
+  "description": "Phyllo pastry filled with nuts and spices and topped with a sweet syrup.",
+  "ingredients": "phyllo, nuts, sugar, water, cinnamon",
+  "dietary_tags": "dairy-free|halal|kosher|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dessert",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 193,
+  "dish_name": "Szechuan Beef Dumplings",
+  "cuisine": "American",
+  "description": "Pan-seared dumplings filled with Szechuan beef, served with a side of soy sauce and chili oil.",
+  "ingredients": "beef, Szechuan chili peppers, garlic, ginger, soy sauce, dumpling wrappers",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "very hot",
+  "flavor_profile": "spicy",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dumplings",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 218,
+  "dish_name": "Japanese Teriyaki Beef Ramen",
+  "cuisine": "American",
+  "description": "Beef ramen noodle soup topped with teriyaki sauce, sesame seeds, and pickled ginger.",
+  "ingredients": "beef, ramen noodles, soy sauce, sugar, ginger, pickled ginger",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "noodles",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 3504,
+  "dish_name": "Green Tea Ice Cream",
+  "cuisine": "Japanese",
+  "description": "Japanese-style ice cream infused with matcha powder and served with mochi sticks.",
+  "ingredients": "matcha powder, ice cream, mochi, soy sauce, sesame oil",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "very hot",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "dessert",
+   "temperature": "cold_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 2937,
+  "dish_name": "Vegetable Lasagna",
+  "cuisine": "Italian",
+  "description": "Layers of pasta, cheese, and sautéed vegetables baked to perfection.",
+  "ingredients": "lasagna noodles, ricotta cheese, spinach, mushrooms, parmesan",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "rich",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "pasta",
+   "temperature": "hot_dish",
+   "weight": "heavy"
+  }
+ },
+ {
+  "dish_id": 1286,
+  "dish_name": "Grandma Rosa's Tiramisu",
+  "cuisine": "Italian",
+  "description": "Coffee-soaked ladyfingers layered with mascarpone cheese and cocoa powder.",
+  "ingredients": "ladyfingers, mascarpone, coffee, cocoa, sugar, egg whites",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dessert",
+   "temperature": "cold_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 2498,
+  "dish_name": "Fugu Sashimi",
+  "cuisine": "Japanese",
+  "description": "Thin slices of fugu sashimi served with soy sauce and wasabi.",
+  "ingredients": "fugu, soy sauce, wasabi, sesame oil",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "umami",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "seafood",
+   "temperature": "cold_dish",
+   "weight": "light"
+  }
+ },
+ {
+  "dish_id": 1068,
+  "dish_name": "Hummus Platter",
+  "cuisine": "Israeli",
+  "description": "Creamy, flavorful hummus served with a side of fresh vegetables, pita bread, and a sprinkle of sumac.",
+  "ingredients": "hummus, parsley, garlic, lemon juice, sumac",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "appetizer",
+   "temperature": "cold_dish",
+   "weight": null
+  }
+ },
+ {
+  "dish_id": 113,
+  "dish_name": "Greek Falafel Wrap",
+  "cuisine": "Greek",
+  "description": "Crispy falafel wrapped in a warm pita with tomato, onion, cucumber, and tzatziki sauce.",
+  "ingredients": "chickpeas, tomatoes, onions, cucumber, yogurt, parsley",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "very hot",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "wrap",
+   "temperature": "hot_dish",
+   "weight": null
+  }
+ }
+]

@@ -2,7 +2,7 @@
 
 One milestone = one feature branch = one PR into `main`. Merge only when CI is green. Part 2 is due **12-12**.
 
-**Local first (D38):** M0–M6 run entirely on one machine: services and the web app started directly, local PostgreSQL, a local embedding model, no Docker and no AWS. Deployment is its own milestone (M7) after the core flow works locally. The old per-milestone dates assumed deploy-first; they need re-planning, so none are shown here.
+**Local first (D38):** M0–M6 run entirely on one machine: services and the web app started directly, local PostgreSQL, no Docker and no deployment infrastructure. Bedrock API calls from your machine are allowed (D38, amended). Deployment is its own milestone (M7) after the core flow works locally. The old per-milestone dates assumed deploy-first; they need re-planning, so none are shown here.
 
 **Status:** ⬜ not started · 🟨 in progress · ✅ merged
 
@@ -19,17 +19,24 @@ Branch: `feat/m0-skeleton`
 
 **Done when:** the three services and the web app run together on your machine, and `/api/{catalog,profile,recommender}/health` returns OK through the web proxy.
 
-## M1: Catalog, Profile and seed data ⬜
+## M1: Catalog, Profile and seed data 🟨
 Branch: `feat/m1-catalog-profile`
-- [ ] Catalog schema + Alembic: `restaurant`, `dish` (embedding, embedding_model, photo_url, photo_credit, published), `dish_tag`
-- [ ] Tag vocabulary as Pydantic enums (spec §5), shared by the seed script and the Recommender
-- [ ] `EmbeddingProvider` interface with a local default: `BAAI/bge-small-en-v1.5` via sentence-transformers, 384 dimensions, model ID stored with each vector (D39)
-- [ ] Catalog API: list/get dishes, published snapshot endpoint (dishes + tags + embeddings)
-- [ ] Profile schema + API: `demo_user`, `hard_pref`, `preferable`, `order`; reset endpoint
-- [ ] Seed script: MenuVision → ~1,000 dishes / ~50 restaurants → ILS prices → vocabulary mapping → LLM fills temperature/weight/dish_type → embeddings → Unsplash photo per dish_type/cuisine
-- [ ] API tests for both services (test DB), with the seed's LLM, embedding and Unsplash calls mocked
 
-**Done when:** the seed runs end to end locally, the Catalog snapshot returns ~1,000 tagged, embedded dishes with photos, and Profile CRUD works.
+Status: built, reviewed, and run for real on the local database (2026-12-02): `alembic upgrade head` applied to `catalog` and `profile`; the seed loaded 50 restaurants, 1,000 dishes and 15,989 tags with Claude enrichment (0 fallbacks, 10.8% `other`) and 1,000 Titan V2 vectors (1024 dimensions). Not yet checked against the running Catalog API (`/snapshot`).
+
+Finish wave (D45-D48), run for real on the local database (2026-12-04): migration `0002` applied to `catalog`, then the reseed with the cleaned vocabulary (313 names; 295 in use, no vague names), the pinned dataset and Unsplash photos. Result: 50 restaurants, 1,000 dishes, 15,803 tags, 1,000 Titan V2 vectors (1024 dimensions), 10.0% `other`, desserts carry no weight, 4.53 ingredient tags per dish. Photos: 18 of 19 dish types, 995 dishes (18 distinct photos, each with credit text and a profile link). Two graceful degradations: one Claude batch (10 dishes) returned an unparseable answer and fell back to the keyword rules, and the `pizza` search returned no usable photo, so the 5 pizza dishes had none. The `pizza` pin (D49, photo `RqciGS0ypi0`) was then applied for real with `python -m app.seed.apply_photos` (2026-12-04): all 1,000 dishes now have a complete photo (19 distinct photos); the 5 pizza dishes share the pinned photo, credited to its photographer with a profile link. The first run's numbers above are history.
+
+- [x] Catalog schema + Alembic: `restaurant`, `dish` (embedding, embedding_model, photo_url, photo_credit, photo_credit_url, published), `dish_tag`
+- [x] Tag vocabulary as Pydantic enums (spec §5), shared by the seed script and the Recommender
+- [x] `EmbeddingProvider` interface with Amazon Titan Text Embeddings V2 on Bedrock as the default: 1024 dimensions, normalized, model ID stored with each vector (D34; D39 superseded)
+- [x] Catalog API: list/get dishes, published snapshot endpoint (dishes + tags + embeddings)
+- [x] Profile schema + API: `demo_user`, `hard_pref`, `preferable`, `order`; reset endpoint
+- [x] Seed (`python -m app.seed` in the Catalog service): MenuVision → ~1,000 dishes / 50 restaurants → ILS prices → vocabulary mapping → Claude on Bedrock (keyword-rule fallback) fills temperature/weight/dish_type → embeddings
+- [x] Unsplash photo, one per dish type (D47): built, tested and run for real: 19 of 19 dish types, all 1,000 dishes (the `pizza` search found nothing usable, so `pizza` is pinned to a hand-picked photo, D49). Without a key, or for a dish without a photo, `photo_url`, `photo_credit` and `photo_credit_url` stay NULL and M5 shows a placeholder
+- [ ] Follow-ups (small): log the Claude `stopReason` / raise `maxTokens` if batches keep falling back; the open minors listed in the review ledger
+- [x] API tests for both services (test DB), on throwaway schemas, with the seed's Bedrock calls stubbed (D43)
+
+**Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos optional until the reseed with an Unsplash key), and Profile CRUD works.
 
 ## M2: Recommender core: search, validate, fallback ⬜
 Branch: `feat/m2-recommender-core`
@@ -68,7 +75,7 @@ Branch: `feat/m4-feedback-orders`
 Branch: `feat/m5-ui`
 - [ ] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [ ] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
-- [ ] Photo credit: "Illustrative photo · {photographer} / Unsplash" with profile link
+- [ ] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
 - [ ] Clear `UNAVAILABLE` and "no candidates" states
 
 **Done when:** the demo flow works by clicking through the app on `localhost`.
@@ -90,6 +97,8 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
 - [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
+- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
+- [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
 - [ ] E2E smoke against the deployed app
 
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.

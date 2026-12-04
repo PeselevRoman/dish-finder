@@ -1,0 +1,338 @@
+[
+ {
+  "dish_id": 5015,
+  "dish_name": "Sweet Potato and Black Bean Chili",
+  "cuisine": "Mexican",
+  "description": "Hearty chili filled with roasted sweet potatoes, black beans, and a sprinkle of queso fresco.",
+  "ingredients": "sweet potato, black beans, queso fresco, tomatoes, broth",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "hot",
+  "flavor_profile": "rich",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "stew"
+  }
+ },
+ {
+  "dish_id": 9612,
+  "dish_name": "Fish Cakes with Tamarind Dipping Sauce",
+  "cuisine": "Thai",
+  "description": "Deep-fried fish cakes served with a tangy tamarind-based dipping sauce.",
+  "ingredients": "fish, tamarind, sugar, chili",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "tangy",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "seafood"
+  }
+ },
+ {
+  "dish_id": 419,
+  "dish_name": "Kashkaval and Spinach Cheese Pies",
+  "cuisine": "Turkish",
+  "description": "Flaky pastries filled with a mix of kashkaval cheese, spinach, and spices, served with a side salad.",
+  "ingredients": "cheese, spinach, spices, parsley, garlic, olive oil",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "hot",
+  "flavor_profile": "rich",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 4746,
+  "dish_name": "Chicken Huancaina Cakes",
+  "cuisine": "Peruvian",
+  "description": "Crispy fried cakes filled with shredded chicken and a creamy Huancaina sauce.",
+  "ingredients": "chicken, cheese, aji amarillo peppers, milk, eggs",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "rich",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "grilled_meat"
+  }
+ },
+ {
+  "dish_id": 4605,
+  "dish_name": "Crab and Sweet Potato Hash",
+  "cuisine": "American",
+  "description": "A seafood twist on the classic hash, with shredded crab and sweet potatoes.",
+  "ingredients": "crab, sweet potatoes, onions",
+  "dietary_tags": "dairy-free|gluten-free|halal|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "breakfast"
+  }
+ },
+ {
+  "dish_id": 5823,
+  "dish_name": "Roasted Veggie and Goat Cheese Tart",
+  "cuisine": "American",
+  "description": "A flaky pastry tart filled with roasted vegetables and crumbled goat cheese, served with a side salad.",
+  "ingredients": "goat cheese, vegetables, pastry",
+  "dietary_tags": "kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 9445,
+  "dish_name": "Roasted Cauliflower with Cumin",
+  "cuisine": "Indian",
+  "description": "Cauliflower florets roasted with cumin and garlic, paired with a creamy yogurt sauce.",
+  "ingredients": "cauliflower, yogurt, cumin, garlic",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "smoky",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 6839,
+  "dish_name": "Char-Grilled Tofu",
+  "cuisine": "Vietnamese",
+  "description": "Char-grilled tofu served with a side of soy sauce and steamed vegetables.",
+  "ingredients": "tofu,cilantro, fish sauce, lime,steamed vegetables",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 6133,
+  "dish_name": "Grilled Corn on the Cob",
+  "cuisine": "American",
+  "description": "Grilled corn slathered with butter and sprinkled with cotija cheese.",
+  "ingredients": "corn, butter, cotija, garlic, paprika",
+  "dietary_tags": "gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 640,
+  "dish_name": "Zaalouk Eggplant",
+  "cuisine": "Moroccan",
+  "description": "Grilled eggplant in a spiced tomato sauce with preserved lemons and olives.",
+  "ingredients": "eggplant, tomatoes, preserved lemons, olives, garlic, cumin",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "very hot",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "other"
+  }
+ },
+ {
+  "dish_id": 2029,
+  "dish_name": "Baklava",
+  "cuisine": "Turkish",
+  "description": "Phyllo pastry filled with nuts and spices and topped with a sweet syrup.",
+  "ingredients": "phyllo, nuts, sugar, water, cinnamon",
+  "dietary_tags": "dairy-free|halal|kosher|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dessert"
+  }
+ },
+ {
+  "dish_id": 1162,
+  "dish_name": "Karidopita Molasses Cake",
+  "cuisine": "Greek",
+  "description": "Moist and rich molasses cake made with fresh walnuts",
+  "ingredients": "molasses, sugar, eggs, flour",
+  "dietary_tags": "dairy-free|halal|kosher|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "dessert"
+  }
+ },
+ {
+  "dish_id": 1478,
+  "dish_name": "Spiced Apple and Pomegranate Tart",
+  "cuisine": "Persian",
+  "description": "Flaky pastry tart filled with a sweet and tangy apple and pomegranate filling, topped with a crunchy pistachio crust.",
+  "ingredients": "apples, pomegranate, spices, pistachios, butter",
+  "dietary_tags": "halal|kosher|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dessert"
+  }
+ },
+ {
+  "dish_id": 1237,
+  "dish_name": "Turkish Apple Pie",
+  "cuisine": "Turkish",
+  "description": "Moist and flavorful pie filled with sweet apples and topped with a crumbly streusel, served with vanilla ice cream.",
+  "ingredients": "apple, sugar, cinnamon, cardamom, vanilla",
+  "dietary_tags": "gluten-free|kosher|nut-free|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "dessert"
+  }
+ },
+ {
+  "dish_id": 3504,
+  "dish_name": "Green Tea Ice Cream",
+  "cuisine": "Japanese",
+  "description": "Japanese-style ice cream infused with matcha powder and served with mochi sticks.",
+  "ingredients": "matcha powder, ice cream, mochi, soy sauce, sesame oil",
+  "dietary_tags": "halal|kosher|nut-free|vegetarian",
+  "spice_level": "very hot",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "dessert"
+  }
+ },
+ {
+  "dish_id": 1066,
+  "dish_name": "Crab Cakes",
+  "cuisine": "Israeli",
+  "description": "Crunchy, flavorful crab cakes filled with a zesty mix of crab meat, onions, and spices, served with a side of creamy tartar sauce.",
+  "ingredients": "crab meat, breadcrumbs, parsley, garlic, lemon juice",
+  "dietary_tags": "nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "savory",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "seafood"
+  }
+ },
+ {
+  "dish_id": 9056,
+  "dish_name": "Grilled Portobello",
+  "cuisine": "Japanese",
+  "description": "Marinated portobello mushrooms grilled to perfection.",
+  "ingredients": "mushrooms, soy sauce, sugar, vinegar, sesame oil",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free|vegan|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 8372,
+  "dish_name": "Gyudon",
+  "cuisine": "Japanese",
+  "description": "Thinly sliced beef cooked with onions and served over steaming hot rice.",
+  "ingredients": "beef, onions, soy sauce, sake, sugar",
+  "dietary_tags": "dairy-free|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 2150,
+  "dish_name": "Teriyaki Yakiniku",
+  "cuisine": "Japanese",
+  "description": "Grilled Wagyu beef skewers marinated in sweet and savory teriyaki sauce.",
+  "ingredients": "beef, soy_sauce, sugar, green_onion, sesame_seed",
+  "dietary_tags": "dairy-free|gluten-free|halal|kosher|nut-free",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 8368,
+  "dish_name": "Negima Yaki",
+  "cuisine": "Japanese",
+  "description": "Grilled chicken skewers glazed with a sweet soy sauce and served with steamed rice and stir-fried vegetables.",
+  "ingredients": "chicken, soy sauce, rice, sake, sugar",
+  "dietary_tags": "dairy-free|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "budget",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 5410,
+  "dish_name": "Prosciutto-Wrapped Melon",
+  "cuisine": "Italian",
+  "description": "Thin slices of prosciutto wrapped around a refreshing melon, served with a side of fresh mint.",
+  "ingredients": "prosciutto, melon, mint, sugar, vinegar",
+  "dietary_tags": "dairy-free|gluten-free|nut-free|vegan|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "mid",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 1136,
+  "dish_name": "Cantonese Roast Goose",
+  "cuisine": "Chinese",
+  "description": "Crispy-skinned goose roasted in a sweet soy-based glaze with roasted vegetables.",
+  "ingredients": "goose, soy sauce, honey, ginger, carrots",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 1261,
+  "dish_name": "Pomegranate Glazed Steak",
+  "cuisine": "Persian",
+  "description": "Pan-seared steak glazed with pomegranate molasses and walnut sauce.",
+  "ingredients": "steak, pomegranate molasses, walnuts, cream, cilantro",
+  "dietary_tags": "gluten-free|halal|kosher|vegetarian",
+  "spice_level": "mild",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ },
+ {
+  "dish_id": 689,
+  "dish_name": "Briani Kebab",
+  "cuisine": "Georgian",
+  "description": "Flaky pastry filled with spiced meats and served with a side of scrambled eggs.",
+  "ingredients": "meat, onions, eggs, cinnamon",
+  "dietary_tags": "dairy-free|halal|kosher|nut-free|vegetarian",
+  "spice_level": "medium",
+  "flavor_profile": "sweet",
+  "price_range": "premium",
+  "expected": {
+   "dish_type": "!dessert"
+  }
+ }
+]

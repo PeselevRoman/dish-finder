@@ -1,0 +1,97 @@
+import re
+from enum import StrEnum
+from typing import Annotated, Self
+
+from dish_common.vocabulary import GROUP_ENUMS, Ingredient, TagGroup
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+
+class HardPrefType(StrEnum):
+    banned_restaurant = "banned_restaurant"
+    banned_dish = "banned_dish"
+    hated_ingredient = "hated_ingredient"
+
+
+class HardPrefSource(StrEnum):
+    onboarding = "onboarding"
+    settings = "settings"
+    feedback = "feedback"
+
+
+class PreferableType(StrEnum):
+    dish = "dish"
+    tag = "tag"
+    restaurant = "restaurant"
+
+
+class CreatablePreferableType(StrEnum):
+    """Types accepted by POST /profile/preferables; dish goes through PUT /profile/favorites."""
+
+    tag = "tag"
+    restaurant = "restaurant"
+
+
+Value = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+_ID_RE = re.compile(r"[0-9]+")
+
+
+class HardPrefIn(BaseModel):
+    type: HardPrefType
+    value: Value
+    source: HardPrefSource
+
+    @model_validator(mode="after")
+    def _check_value(self) -> Self:
+        if self.type is HardPrefType.hated_ingredient:
+            if self.value not in {m.value for m in Ingredient}:
+                raise ValueError(f"unknown ingredient: {self.value!r}")
+        elif not _ID_RE.fullmatch(self.value):
+            raise ValueError("value must be an integer id (digits only)")
+        return self
+
+
+class HardPrefOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: str
+    value: str
+    source: str
+
+
+class PreferableIn(BaseModel):
+    type: CreatablePreferableType
+    value: Value
+    weight: float = Field(default=1.0, gt=0, le=100, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _check_value(self) -> Self:
+        if self.type is CreatablePreferableType.restaurant:
+            if not _ID_RE.fullmatch(self.value):
+                raise ValueError("restaurant value must be an integer id (digits only)")
+        else:
+            group, sep, value = self.value.partition(":")
+            if not sep or group not in set(TagGroup):
+                raise ValueError("tag value must look like 'group:value' with a known group")
+            if value not in {m.value for m in GROUP_ENUMS[TagGroup(group)]}:
+                raise ValueError(f"invalid value {value!r} for tag group {group!r}")
+        return self
+
+
+class PreferableOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: str
+    value: str
+    weight: float
+
+
+class FavoritesIn(BaseModel):
+    dish_ids: list[int]
+
+
+class ProfileOut(BaseModel):
+    favorites: list[int]
+    hard_prefs: list[HardPrefOut]
+    preferables: list[PreferableOut]

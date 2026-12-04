@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "dish-common",
+    "alembic>=1.13",
     "uvicorn[standard]>=0.30",
 ]
 
@@ -13,9 +14,16 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.6",
 ]
+seed = [
+    "pyarrow>=15",
+    "httpx>=0.27",
+    "boto3>=1.34",
+    "dish-embeddings[bedrock]",
+]
 
 [tool.uv.sources]
 dish-common = { path = "../../libs/common" }
+dish-embeddings = { path = "../../libs/embeddings" }
 
 [tool.ruff]
 line-length = 100

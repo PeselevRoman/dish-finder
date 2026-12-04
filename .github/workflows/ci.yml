@@ -15,7 +15,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [libs/common, services/catalog, services/profile, services/recommender]
+        include:
+          - project: libs/common
+            sync_args: ""
+          - project: libs/embeddings
+            sync_args: "--extra bedrock"
+          - project: services/catalog
+            sync_args: "--group seed"
+          - project: services/profile
+            sync_args: ""
+          - project: services/recommender
+            sync_args: ""
+    env:
+      # CI-only throwaway database; tests create and drop t_* schemas in it.
+      DATABASE_URL: postgresql://dishfinder:ci-only-not-a-secret@localhost:5432/dishfinder
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dishfinder
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: dishfinder
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dishfinder -d dishfinder"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: ${{ matrix.project }}
@@ -26,7 +53,7 @@ jobs:
           version: "0.13.9"
           enable-cache: true
           cache-dependency-glob: ${{ matrix.project }}/uv.lock
-      - run: uv sync --frozen --python 3.12
+      - run: uv sync --frozen --python 3.12 ${{ matrix.sync_args }}
       - run: uv run ruff check .
       - run: uv run pytest
 
@@ -44,6 +71,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run typecheck
       - run: npm run build
 
