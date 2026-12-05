@@ -41,7 +41,7 @@ Finish wave (D45-D48), run for real on the local database (2026-12-04): migratio
 ## M2: Recommender core: search, validate, fallback 🟨
 Branch: `feat/m2-recommender-core`
 
-Status: built, reviewed and tested locally (tests use throwaway schemas and fakes for Catalog and Profile). The benchmark (10,000 dishes x 1024 dimensions, 733 eligible) has a median of 3.0 ms for retrieval and scoring (limit 100 ms). The hypothesis property test passes. Not yet done: the Recommender migration has not been applied to the real local database, and Catalog, Profile and Recommender have not been hand-tested together through the web proxy.
+Status: built, reviewed and tested locally (tests use throwaway schemas and fakes for Catalog and Profile). The benchmark (10,000 dishes x 1024 dimensions, 733 eligible) has a median of 3.1 ms for retrieval and scoring (limit 100 ms). The hypothesis property test passes. Not yet done: the Recommender migration has not been applied to the real local database, and Catalog, Profile and Recommender have not been hand-tested together through the web proxy.
 
 - [x] **First:** property test (`hypothesis`). For random catalogs and exclusions, with a mocked LLM returning banned / unknown / duplicate / non-shortlist IDs, no result ever violates the constraints
 - [x] NumPy index loaded from the Catalog snapshot, with periodic refresh
@@ -49,7 +49,7 @@ Status: built, reviewed and tested locally (tests use throwaway schemas and fake
 - [x] Output validator (unique shortlist IDs, re-check exclusions, one per restaurant) + score-order fallback
 - [x] Sessions + `session_event` in the Recommender schema
 - [x] `UNAVAILABLE` when Profile or Catalog can't be reached
-- [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.0 ms)
+- [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.1 ms)
 - [ ] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default is done; the Langfuse SDK comes in M3
 
 **Done when:** `POST /sessions` and `POST /sessions/{id}/suggestions` return valid dishes with no LLM at all (fallback path), and the property test passes.
