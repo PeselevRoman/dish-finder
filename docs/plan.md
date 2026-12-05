@@ -41,12 +41,12 @@ Finish wave (D45-D48), run for real on the local database (2026-12-04): migratio
 ## M2: Recommender core: search, validate, fallback 🟨
 Branch: `feat/m2-recommender-core`
 
-Status: built, reviewed and tested locally (tests use throwaway schemas and fakes for Catalog and Profile). The benchmark (10,000 dishes x 1024 dimensions, 733 eligible) has a median of 3.1 ms for retrieval and scoring (limit 100 ms). The hypothesis property test passes. Not yet done: the Recommender migration has not been applied to the real local database, and Catalog, Profile and Recommender have not been hand-tested together through the web proxy.
+Status: built, reviewed, and run for real on the local database (2026-12-05): the Recommender migration `0001` was applied to the `recommender` schema, and Catalog, Profile and Recommender were hand-tested together through the web proxy. The cold first call (catalog load included) took 1.0 s through the proxy (limit 3 s); `/snapshot` takes 0.8 s for 13 MB; later calls take about 40 to 55 ms. Checked by hand: sets of 2 then 3, no repeated dish, a session tag filter (`cuisine:ethiopian`), a Profile ban applying on the very next call (restaurant, dish and hated ingredient), a favorite shaping the ranking, and the error cases (422 VALIDATION, 404 NOT_FOUND). The Profile was restored to empty afterwards. Tests use throwaway schemas and fakes for Catalog and Profile. The benchmark (10,000 dishes x 1024 dimensions, 733 eligible) has a median of 3.1 ms for retrieval and scoring (limit 100 ms). The hypothesis property test passes. Known: a favorite can be suggested back to the user (the spec does not exclude favorites).
 
 - [x] **First:** property test (`hypothesis`). For random catalogs and exclusions, with a mocked LLM returning banned / unknown / duplicate / non-shortlist IDs, no result ever violates the constraints
 - [x] NumPy index loaded from the Catalog snapshot, with periodic refresh
-- [x] `search_dishes`: filter (exclusions, session tags, already shown) → score (cosine + tags + long-term prefs + novelty) → top 10
-- [x] Output validator (unique shortlist IDs, re-check exclusions, one per restaurant) + score-order fallback
+- [x] `search_dishes`: filter (exclusions, session tags, already shown) → score (cosine + tags + long-term prefs + novelty) → shortlist of 10: the best dish of each restaurant first, then the next-best dishes
+- [x] Output validator (unique shortlist IDs, re-check exclusions, one per restaurant, relaxed only to reach the minimum set size of 2 then 3) + score-order fallback
 - [x] Sessions + `session_event` in the Recommender schema
 - [x] `UNAVAILABLE` when Profile or Catalog can't be reached
 - [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.1 ms)
