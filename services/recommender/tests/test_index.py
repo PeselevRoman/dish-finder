@@ -44,17 +44,17 @@ def test_tag_matrix_marks_exactly_the_dish_tags():
     idx = CatalogIndex.from_snapshot(_snap())
     assert idx.tags.dtype == bool
     assert idx.tags.shape == (3, 3)
-    assert set(idx.tag_columns) == {"vegan", "kosher", "hot"}
-    vegan = idx.tag_column("vegan")
+    assert set(idx.tag_columns) == {"diet:vegan", "diet:kosher", "spice:hot"}
+    vegan = idx.tag_column("diet:vegan")
     assert idx.tags[:, vegan].tolist() == [True, False, True]
-    assert idx.tags[idx.row_of(2), idx.tag_column("kosher")]
-    assert not idx.tags[idx.row_of(7), idx.tag_column("kosher")]
+    assert idx.tags[idx.row_of(2), idx.tag_column("diet:kosher")]
+    assert not idx.tags[idx.row_of(7), idx.tag_column("diet:kosher")]
     assert idx.tags[idx.row_of(5)].sum() == 0
 
 
 def test_unknown_tag_has_no_column():
     idx = CatalogIndex.from_snapshot(_snap())
-    assert idx.tag_column("gluten-free") is None
+    assert idx.tag_column("diet:gluten-free") is None
 
 
 def test_empty_snapshot_builds_an_empty_index():
@@ -74,3 +74,40 @@ def test_malformed_snapshot_raises_value_error():
     ragged["dishes"][1]["embedding"] = [1.0, 2.0, 3.0]
     with pytest.raises(ValueError):
         CatalogIndex.from_snapshot(ragged)
+
+
+def test_bare_value_has_no_column():
+    idx = CatalogIndex.from_snapshot(_snap())
+    assert idx.tag_column("vegan") is None
+
+
+def test_same_value_in_two_groups_gets_two_columns():
+    snap = make_snapshot(
+        [
+            {"id": 1, "restaurant_id": 1, "embedding": [1.0], "tags": {"a": ["x"]}},
+            {"id": 2, "restaurant_id": 1, "embedding": [1.0], "tags": {"b": ["x"]}},
+        ]
+    )
+    idx = CatalogIndex.from_snapshot(snap)
+    assert idx.tag_column("a:x") != idx.tag_column("b:x")
+    assert idx.tags.shape == (2, 2)
+    assert idx.tags[idx.row_of(1), idx.tag_column("a:x")]
+    assert not idx.tags[idx.row_of(1), idx.tag_column("b:x")]
+
+
+def test_duplicate_dish_ids_raise_value_error():
+    snap = make_snapshot(
+        [
+            {"id": 1, "restaurant_id": 1, "embedding": [1.0]},
+            {"id": 1, "restaurant_id": 1, "embedding": [1.0]},
+        ]
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        CatalogIndex.from_snapshot(snap)
+
+
+def test_dishes_with_null_dimensions_raise_value_error():
+    snap = _snap()
+    snap["dimensions"] = None
+    with pytest.raises(ValueError, match="dimensions"):
+        CatalogIndex.from_snapshot(snap)
