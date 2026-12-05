@@ -17,8 +17,8 @@ def pick_suggestions(
     count: int,
     picker: Callable[[Sequence[Candidate]], Sequence[int]] | None = None,
 ) -> list[Candidate]:
-    candidates = search(index, ctx, SHORTLIST_SIZE)
-    picks: list[int] = []
+    candidates = tuple(search(index, ctx, SHORTLIST_SIZE))
+    picks: list[object] = []
     if picker is not None:
         try:
             picks = list(picker(candidates))

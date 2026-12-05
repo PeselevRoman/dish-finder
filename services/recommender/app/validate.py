@@ -15,7 +15,7 @@ def validate_picks(
     index: CatalogIndex,
     ctx: Context,
     candidates: Sequence[Candidate],
-    picks: Sequence[int],
+    picks: Sequence[object],
     count: int,
 ) -> list[Candidate]:
     by_id = {c.dish_id: c for c in candidates}
@@ -26,15 +26,18 @@ def validate_picks(
     for pick in picks:
         if len(out) >= count:
             break
+        if not isinstance(pick, int) or isinstance(pick, bool):
+            continue
         cand = by_id.get(pick)
         if cand is None or pick in seen_dishes or pick in ctx.shown:
             continue
         row = index.row_of(pick)
         if row is None or not mask[row]:
             continue
-        if cand.restaurant_id in seen_restaurants:
+        restaurant_id = int(index.restaurant_ids[row])
+        if restaurant_id in seen_restaurants:
             continue
         seen_dishes.add(pick)
-        seen_restaurants.add(cand.restaurant_id)
+        seen_restaurants.add(restaurant_id)
         out.append(cand)
     return out

@@ -113,3 +113,61 @@ def test_picker_picks_first_then_topped_up_by_score():
 def test_no_picker_uses_score_order():
     idx, ctx = _setup()
     assert _ids(pick_suggestions(idx, ctx, 2)) == _ids(search(idx, ctx, SHORTLIST_SIZE))[:2]
+
+
+GARBAGE = [[1], {"id": 2}, 1.0, True, False, -3, None, "2", (2,), 10**30]
+
+
+def test_garbage_picks_dropped_by_validator():
+    idx, ctx = _setup()
+    result = validate_picks(idx, ctx, _cands(idx, [1, 2]), GARBAGE + [2], 5)
+    assert _ids(result) == [2]
+
+
+def test_garbage_picker_falls_to_score_order():
+    idx, ctx = _setup()
+    expected = _ids(search(idx, ctx, SHORTLIST_SIZE))[:3]
+    assert _ids(pick_suggestions(idx, ctx, 3, lambda _c: GARBAGE)) == expected
+
+
+def test_huge_pick_list():
+    idx, ctx = _setup()
+    result = pick_suggestions(idx, ctx, 3, lambda _c: [999] * 100_000 + [-1] * 100_000)
+    assert len(result) == 3
+
+
+def test_non_iterable_picker_result_treated_as_nothing():
+    idx, ctx = _setup()
+    expected = _ids(search(idx, ctx, SHORTLIST_SIZE))[:2]
+    assert _ids(pick_suggestions(idx, ctx, 2, lambda _c: 5)) == expected
+
+
+def test_count_zero_or_negative_returns_empty():
+    idx, ctx = _setup()
+    assert validate_picks(idx, ctx, _cands(idx, [1, 2]), [1, 2], 0) == []
+    assert validate_picks(idx, ctx, _cands(idx, [1, 2]), [1, 2], -1) == []
+    assert pick_suggestions(idx, ctx, 0) == []
+
+
+def test_picker_mutating_its_input_cannot_forge_shortlist():
+    idx = _index([_dish(i, i) for i in range(1, 15)])
+    ctx = _ctx()
+    shortlist = set(_ids(search(idx, ctx, SHORTLIST_SIZE)))
+    outside = next(i for i in range(1, 15) if i not in shortlist)
+
+    def mutate(cands):
+        try:
+            cands.append(Candidate(outside, outside, 9.0))
+        except AttributeError:
+            pass
+        return [outside]
+
+    result = pick_suggestions(idx, ctx, 5, mutate)
+    assert outside not in _ids(result)
+    assert set(_ids(result)) <= shortlist
+
+
+def test_forged_restaurant_id_cannot_defeat_dedupe():
+    idx = _index([_dish(1, 1), _dish(2, 1)])
+    forged = [Candidate(1, 1, 1.0), Candidate(2, 99, 1.0)]
+    assert _ids(validate_picks(idx, _ctx(), forged, [1, 2], 5)) == [1]
