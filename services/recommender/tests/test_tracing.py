@@ -149,7 +149,9 @@ def test_body_exception_reaches_sdk_exit():
     assert client.calls[-1] == ("exit", ValueError)
 
 
-def test_build_tracer_noop_without_both_keys():
+def test_build_tracer_noop_without_both_keys(monkeypatch):
+    for var in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST"):
+        monkeypatch.delenv(var, raising=False)
     assert isinstance(build_tracer(Settings(_env_file=None)), NoopTracer)
     only_pub = Settings(_env_file=None, langfuse_public_key="pk")
     assert isinstance(build_tracer(only_pub), NoopTracer)
@@ -174,7 +176,7 @@ def test_build_tracer_langfuse_with_keys(monkeypatch):
         langfuse_host="https://h",
     )
     build_tracer(s2)
-    assert made[1]["host"] == "https://h"
+    assert made[1]["base_url"] == "https://h"
 
 
 def test_build_tracer_construction_failure_returns_noop(monkeypatch):
@@ -189,6 +191,7 @@ def test_build_tracer_construction_failure_returns_noop(monkeypatch):
 def test_get_tracer_cached_and_overridable(monkeypatch):
     set_tracer(None)
     built = []
+    monkeypatch.setattr(tracing, "get_settings", lambda: Settings(_env_file=None))
     monkeypatch.setattr(tracing, "build_tracer", lambda s: built.append(1) or NoopTracer())
     a = get_tracer()
     assert get_tracer() is a
@@ -209,3 +212,19 @@ def test_flush_tracer_calls_client_and_never_raises():
         flush_tracer()
     finally:
         set_tracer(None)
+
+
+def test_default_tracer_is_noop_even_with_langfuse_env_keys(monkeypatch):
+    from app.settings import get_settings
+
+    def boom(**kw):
+        raise AssertionError("Langfuse constructor must not be called in tests")
+
+    monkeypatch.setattr(tracing, "Langfuse", boom)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk")
+    get_settings.cache_clear()
+    try:
+        assert isinstance(get_tracer(), NoopTracer)
+    finally:
+        get_settings.cache_clear()

@@ -19,6 +19,7 @@ from app.deps import get_db, get_index_provider, get_profile_client
 from app.main import app
 from app.models import Base
 from app.provider import IndexProvider
+from app.tracing import NoopTracer, set_tracer
 from tests.helpers import make_snapshot
 
 REAL_SCHEMAS = ("catalog", "profile", "recommender")
@@ -122,3 +123,10 @@ def api(temp_engine: Engine) -> Iterator[Api]:
             yield Api(client, fakes, temp_engine)
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_tracer() -> Iterator[None]:
+    set_tracer(NoopTracer())
+    yield
+    set_tracer(None)

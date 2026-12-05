@@ -125,7 +125,7 @@ def build_tracer(settings: Settings) -> Tracer:
             "secret_key": settings.langfuse_secret_key,
         }
         if settings.langfuse_host:
-            kwargs["host"] = settings.langfuse_host
+            kwargs["base_url"] = settings.langfuse_host
         return LangfuseTracer(Langfuse(**kwargs))
     except Exception:
         log.warning("langfuse client construction failed; tracing disabled", exc_info=True)
