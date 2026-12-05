@@ -40,6 +40,10 @@ def _group_tags(tags: list[str]) -> dict[str, list[str]]:
     return out
 
 
+def _tagset(dish: dict) -> set[str]:
+    return {f"{g}:{v}" for g, vs in dish["tags"].items() for v in vs}
+
+
 @st.composite
 def scenarios(draw):
     n_rest = draw(st.integers(1, 8))
@@ -55,24 +59,32 @@ def scenarios(draw):
             {
                 "id": i + 1,
                 "restaurant_id": draw(st.integers(1, n_rest)),
-                "tags": _group_tags(draw(st.lists(st.sampled_from(TAG_POOL), unique=True))),
+                "tags": _group_tags(
+                    draw(st.lists(st.sampled_from(TAG_POOL), unique=True, max_size=4))
+                ),
                 "embedding": vec.tolist(),
             }
         )
-    dish_ids = [d["id"] for d in dishes] + [1000, 1001]  # two ids that do not exist
+    dish_ids = [d["id"] for d in dishes]
+    all_ids = dish_ids + [1000, 1001]  # two ids that do not exist
     rest_ids = list(range(1, n_rest + 1)) + [99]
-    tags = st.frozensets(st.sampled_from(TAG_POOL), max_size=3)
+    dish_tag_sets = {d["id"]: _tagset(d) for d in dishes}
     exclusions = Exclusions(
-        banned_restaurants=draw(st.frozensets(st.sampled_from(rest_ids), max_size=3)),
-        banned_dishes=draw(st.frozensets(st.sampled_from(dish_ids), max_size=6)),
-        hated_ingredients=draw(st.frozensets(st.sampled_from(INGREDIENT_NAMES), max_size=2)),
+        banned_restaurants=draw(st.frozensets(st.sampled_from(rest_ids), max_size=2)),
+        banned_dishes=draw(st.frozensets(st.sampled_from(all_ids), max_size=4)),
+        hated_ingredients=draw(st.frozensets(st.sampled_from(INGREDIENT_NAMES), max_size=1)),
+    )
+    # required tags come from a real dish so that eligible dishes occur often
+    anchor = draw(st.sampled_from(dishes))
+    required = draw(
+        st.frozensets(st.sampled_from(sorted(dish_tag_sets[anchor["id"]]) or TAG_POOL), max_size=2)
     )
     session = SessionTags(
-        required=draw(st.frozensets(st.sampled_from(TAG_POOL), max_size=2)),
-        excluded=draw(tags),
-        preferred=draw(tags),
+        required=required,
+        excluded=draw(st.frozensets(st.sampled_from(TAG_POOL), max_size=2)),
+        preferred=draw(st.frozensets(st.sampled_from(TAG_POOL), max_size=3)),
     )
-    shown = draw(st.frozensets(st.sampled_from(dish_ids), max_size=6))
+    shown = draw(st.frozensets(st.sampled_from(all_ids), max_size=4))
     want = draw(st.booleans())
     want_vec = (
         np.array(draw(st.lists(st.floats(-1, 1), min_size=DIM, max_size=DIM))) if want else None
@@ -84,13 +96,26 @@ def scenarios(draw):
         want_vec=want_vec,
         shown=shown,
     )
-    hostile = draw(st.lists(st.sampled_from(dish_ids + [5000, -1, 0]), max_size=15))
+    # hostile picker: one id from every non-empty violation class, plus noise and repeats
+    hated = {f"ingredient:{i}" for i in exclusions.hated_ingredients}
+    violating = [
+        sorted(exclusions.banned_dishes),
+        sorted(shown),
+        [d["id"] for d in dishes if d["restaurant_id"] in exclusions.banned_restaurants],
+        [i for i, t in dish_tag_sets.items() if not required <= t],
+        [i for i, t in dish_tag_sets.items() if session.excluded & t],
+        [i for i, t in dish_tag_sets.items() if hated & t],
+    ]
+    hostile = [draw(st.sampled_from(group)) for group in violating if group]
+    hostile += draw(st.lists(st.sampled_from(all_ids + [5000, -1, 0]), max_size=8))
+    hostile += draw(st.lists(st.sampled_from(hostile), max_size=4)) if hostile else []
+    hostile = draw(st.permutations(hostile))
     count = draw(st.integers(1, 5))
     return dishes, ctx, hostile, count
 
 
 @pytest.mark.xfail(strict=True, reason="pipeline lands in task 5", raises=NotImplementedError)
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=200, deadline=None)
 @given(scenarios())
 def test_constraint_guarantee(scenario):
     dishes, ctx, hostile, count = scenario
@@ -105,15 +130,15 @@ def test_constraint_guarantee(scenario):
 
     result = pick_suggestions(index, ctx, count, picker)
     ids = [c.dish_id for c in result]
-    ex, st_ = ctx.exclusions, ctx.session_tags
+    ex, session_tags = ctx.exclusions, ctx.session_tags
 
     for c in result:  # (a) exclusions, (b) session tags
         assert c.restaurant_id not in ex.banned_restaurants
         assert c.dish_id not in ex.banned_dishes
         tags = dish_tags(c.dish_id)
         assert not {f"ingredient:{i}" for i in ex.hated_ingredients} & tags
-        assert st_.required <= tags
-        assert not st_.excluded & tags
+        assert session_tags.required <= tags
+        assert not session_tags.excluded & tags
     assert not set(ids) & ctx.shown  # (c)
     assert len(ids) == len(set(ids))  # (d)
     rests = [c.restaurant_id for c in result]
@@ -128,10 +153,39 @@ def test_constraint_guarantee(scenario):
             d["restaurant_id"] not in ex.banned_restaurants
             and d["id"] not in ex.banned_dishes
             and not {f"ingredient:{i}" for i in ex.hated_ingredients} & tags
-            and st_.required <= tags
-            and not st_.excluded & tags
+            and session_tags.required <= tags
+            and not session_tags.excluded & tags
             and d["id"] not in ctx.shown
         )
 
     if any(eligible(d) for d in dishes):
         assert result
+
+
+def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
+    """Pure-Python reference used only by the generator coverage test."""
+    hated = {f"ingredient:{i}" for i in ctx.exclusions.hated_ingredients}
+    out = []
+    for d in dishes:
+        t = _tagset(d)
+        if (
+            d["restaurant_id"] not in ctx.exclusions.banned_restaurants
+            and d["id"] not in ctx.exclusions.banned_dishes
+            and d["id"] not in ctx.shown
+            and not hated & t
+            and ctx.session_tags.required <= t
+            and not ctx.session_tags.excluded & t
+        ):
+            out.append(d["id"])
+    return out
+
+
+def test_strategies_produce_eligible_dishes_and_hostile_ids():
+    draws = [scenarios().example() for _ in range(100)]
+    with_eligible = sum(1 for dishes, ctx, _, _ in draws if _reference_eligible(dishes, ctx))
+    assert with_eligible / len(draws) > 0.6
+    for _dishes, ctx, hostile, _count in draws:
+        if ctx.exclusions.banned_dishes:
+            assert set(hostile) & ctx.exclusions.banned_dishes
+        if ctx.shown:
+            assert set(hostile) & ctx.shown
