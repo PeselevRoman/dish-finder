@@ -24,7 +24,9 @@ def get_db() -> Iterator[Session]:
 def get_index_provider() -> IndexProvider:
     s = get_settings()
     return IndexProvider(
-        CatalogClient(s.catalog_url, s.http_timeout), s.index_ttl_seconds, s.index_max_stale_seconds
+        CatalogClient(s.catalog_url, s.snapshot_timeout),
+        s.index_ttl_seconds,
+        s.index_max_stale_seconds,
     )
 
 
