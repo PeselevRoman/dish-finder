@@ -163,7 +163,7 @@ def test_constraint_guarantee(scenario):
 
 
 def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
-    """Pure-Python reference used only by the generator coverage test."""
+    """Independent oracle, used only by the generator coverage test."""
     hated = {f"ingredient:{i}" for i in ctx.exclusions.hated_ingredients}
     out = []
     for d in dishes:
@@ -181,11 +181,34 @@ def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
 
 
 def test_strategies_produce_eligible_dishes_and_hostile_ids():
-    draws = [scenarios().example() for _ in range(100)]
-    with_eligible = sum(1 for dishes, ctx, _, _ in draws if _reference_eligible(dishes, ctx))
-    assert with_eligible / len(draws) > 0.6
-    for _dishes, ctx, hostile, _count in draws:
-        if ctx.exclusions.banned_dishes:
-            assert set(hostile) & ctx.exclusions.banned_dishes
+    seen = {"total": 0, "eligible": 0}
+
+    @settings(max_examples=100, deadline=None, derandomize=True, database=None)
+    @given(scenarios())
+    def check(scenario):
+        dishes, ctx, hostile, _count = scenario
+        seen["total"] += 1
+        seen["eligible"] += bool(_reference_eligible(dishes, ctx))
+        ex, sess = ctx.exclusions, ctx.session_tags
+        hated = {f"ingredient:{i}" for i in ex.hated_ingredients}
+        hostile_set = set(hostile)
+        if ex.banned_dishes:
+            assert hostile_set & ex.banned_dishes
         if ctx.shown:
-            assert set(hostile) & ctx.shown
+            assert hostile_set & ctx.shown
+        banned_rest = {d["id"] for d in dishes if d["restaurant_id"] in ex.banned_restaurants}
+        if banned_rest:
+            assert hostile_set & banned_rest
+        missing_required = {d["id"] for d in dishes if not sess.required <= _tagset(d)}
+        if missing_required:
+            assert hostile_set & missing_required
+        with_excluded = {d["id"] for d in dishes if sess.excluded & _tagset(d)}
+        if with_excluded:
+            assert hostile_set & with_excluded
+        with_hated = {d["id"] for d in dishes if hated & _tagset(d)}
+        if with_hated:
+            assert hostile_set & with_hated
+
+    check()
+    assert seen["total"] > 0
+    assert seen["eligible"] / seen["total"] > 0.6
