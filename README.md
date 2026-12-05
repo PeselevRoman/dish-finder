@@ -124,13 +124,13 @@ cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tes
 `POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`). `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and migrations `0001` and `0002` applied.
 
 The body of `suggestions` is optional: `{"free_text": "something light", "ask": false}`.
-- `free_text` (max 300 characters): one LLM call maps it to vocabulary tags, then the agent picks. Unmappable text, or no LLM configured, gives `kind: "rephrase"` and changes nothing.
-- `ask: true`: returns a yes/no question. It makes no LLM call and is not capped.
+- `free_text` (max 300 characters): one LLM call maps it to vocabulary tags, then the agent picks. Unmappable text, text that conflicts with the session's required or excluded tags, a parse failure, or no LLM configured gives `kind: "rephrase"` and changes nothing.
+- `ask: true`: returns a yes/no question. It makes no LLM call and is not capped. If there is no useful question left, it returns score-order dishes with the message "Nothing useful to ask right now."
 - Without a body, the agent either recommends or asks (at most 3 agent questions per session).
 
 `POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}`. The tag must be the pending question. Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. The answer is always recorded, and the next set comes back in the response.
 
-Every response has `kind` (`suggestions`, `question` or `rephrase`) and `source` (`agent` or `fallback`). `fallback` means the LLM failed or was off and the dishes are in score order.
+Every response has `kind` (`suggestions`, `question` or `rephrase`) and `source` (`agent` or `fallback`). `source` is meaningful only for a `suggestions` response that contains dishes (`agent`: the LLM chose at least one of them; `fallback`: score order, because the LLM failed, was off, or none of its picks passed validation) and for a question the agent asked. A `rephrase` or exhausted response carries the default `"fallback"`, and the UI must not read it. A question the user asked for (`ask: true`) involves no LLM decision, although it also reports `source: "agent"`.
 
 ```
 curl -X POST http://localhost:3000/api/recommender/sessions -H 'content-type: application/json' -d '{"required_tags": ["diet:vegetarian"]}'

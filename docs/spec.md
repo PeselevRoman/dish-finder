@@ -129,25 +129,25 @@ flowchart LR
 
 - **Output:** structured JSON, either `{action: "recommend", picks: [{id, reason}]}` with 2–4 picks, or `{action: "ask"}` when the candidates are too spread to recommend well (e.g. a new user with no favorites).
 - **Reasons** may cite only fields in the prompt. The prompt forbids global claims ("best in town"), because the LLM sees only 10 dishes.
-- **Ask path:** `best_question` picks the tag and a fixed template phrases it ("Something light?"). The user can also request a question directly (`ask: true`): that makes no LLM call. The agent may ask at most 3 questions per session; user-requested questions are not capped. A question never marks dishes as shown.
+- **Ask path:** `best_question` picks the tag and a fixed template phrases it ("Something light?"). The user can also request a question directly (`ask: true`): that makes no LLM call. If no useful question is left, the response is score-order dishes with the message "Nothing useful to ask right now." The agent may ask at most 3 questions per session; user-requested questions are not capped. A question never marks dishes as shown.
 - **Not given to the LLM:** the other dishes (too large, already ranked out) and the exclusions (already removed).
 
 **Validate (code)**
 - Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist.
-- On timeout (2.5 s per LLM call, no retries), invalid JSON, invalid IDs or any other LLM failure, fall back to score order. The response then has `source: "fallback"`.
+- On timeout (2.5 s per LLM call, no retries), invalid JSON, invalid IDs or any other LLM failure, fall back to score order. The response then has `source: "fallback"` (see the API notes for when `source` is meaningful).
 - **The agent never decides eligibility.**
 - Return 2 suggestions initially and 3–4 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
 
 **Session updates**
 - **Thumbs:** Rocchio-style update, `want_vec += α·dish_vec` (👍) or `want_vec −= β·dish_vec` (👎), then normalize, and adjust the dish's tag weights. Session only.
-- **Free text:** one LLM call returns `{required_tags, excluded_tags, preferred_tags}` from the fixed vocabulary. The text is also embedded (Titan) and blended into the want vector, but only when the embedding model id and dimensions match the catalog's. Unmappable output, a parse failure, or no LLM configured → `kind: "rephrase"`, nothing is saved; constraints are never guessed.
+- **Free text:** one LLM call returns `{required_tags, excluded_tags, preferred_tags}` from the fixed vocabulary. The text is also embedded (Titan) and blended into the want vector, but only when the embedding model id and dimensions match the catalog's. Unmappable output, text that conflicts with the session's existing required/excluded tags, a parse failure, or no LLM configured → `kind: "rephrase"`, nothing is saved; constraints are never guessed.
 - **Yes/no answers:** `POST /sessions/{id}/answers` takes `{tag, answer}`. The tag must be the pending question. Yes stores `+1.0` and no stores `-1.0` for that tag in the session. The weights add a soft score term (`W_SESSION_TAGS = 0.5`) and never decide eligibility. Once accepted, the answer is always recorded, even if no dishes are left.
 - **Cold start:** with no favorites, the agent usually asks first. It doesn't fall back to "most popular", because with one demo user there are no other users' orders to rank by.
 
 **Recommender API notes (M3).**
 - `POST /sessions/{id}/suggestions`: optional body `{free_text, ask}`. `free_text` is at most 300 characters; blank counts as absent.
 - `POST /sessions/{id}/answers`: body `{tag, answer}` with `answer` `yes` or `no`. A tag that is not the pending question is a domain error.
-- Every response carries `kind` (`suggestions`, `question`, `rephrase`) and `source` (`agent`, `fallback`). A `question` response has `question: {tag, text}` and no dishes. A `rephrase` response has no dishes and a message; the session is unchanged.
+- Every response carries `kind` (`suggestions`, `question`, `rephrase`) and `source` (`agent`, `fallback`). `source` is meaningful only for a `suggestions` response that contains dishes (`agent`: the LLM chose at least one of them; `fallback`: score order, because the LLM failed, was off, or none of its picks passed validation) and for a question the agent asked. A `rephrase` or exhausted response carries the default `"fallback"`, and the UI must not read it. A question the user asked for (`ask: true`) involves no LLM decision, although it also reports `source: "agent"`. A `question` response has `question: {tag, text}` and no dishes. A `rephrase` response has no dishes and a message; the session is unchanged.
 - LLM calls are traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and optionally `LANGFUSE_HOST`) are set, and are a no-op otherwise. Each generation records the prompt version (`m3-v1`) and token usage. Cost in dollars is computed in M6. The prompts contain no exclusion data.
 - The web proxy allows the Recommender 10 s (other services keep the default), because free text makes two LLM calls.
 

@@ -50,7 +50,7 @@ Status: built, reviewed, and run for real on the local database (2026-12-05): th
 - [x] Sessions + `session_event` in the Recommender schema
 - [x] `UNAVAILABLE` when Profile or Catalog can't be reached
 - [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.1 ms)
-- [x] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default came in M2; the real Langfuse SDK came in M3
+- [x] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default came in M2; the real Langfuse SDK came in M3 (real SDK in code; not yet verified against a real Langfuse)
 
 **Done when:** `POST /sessions` and `POST /sessions/{id}/suggestions` return valid dishes with no LLM at all (fallback path), and the property test passes.
 
