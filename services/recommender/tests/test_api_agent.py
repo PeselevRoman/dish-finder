@@ -267,3 +267,80 @@ def test_exhausted_message_is_defined_once():
 
 
 GRAPH_DISH_TAGS_BY_ID = {d["id"]: d["tags"] for d in GRAPH_DISHES}
+
+
+def test_answer_then_agent_question_records_answer_and_question(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    gapi.fakes.llm = FakeLlm({"action": "ask"})
+    body = _answer(gapi, sid, tag, "yes").json()
+    assert body["kind"] == "question"
+    row = _row(gapi, sid)
+    assert row.tag_weights == {tag: 1.0}
+    assert row.pending_question == body["question"]["tag"] != tag
+    assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "yes"}]
+    assert len(_events(gapi, "question")) == 2
+
+
+def test_answer_with_nothing_left_is_exhausted_but_recorded(gapi):
+    sid = _new(gapi)
+    tag = "weight:light"
+    with Session(gapi.engine) as db:
+        row = db.get(SessionRow, uuid.UUID(sid))
+        row.pending_question = tag
+        row.shown_dish_ids = [d["id"] for d in GRAPH_DISHES]
+        db.commit()
+    body = _answer(gapi, sid, tag, "no").json()
+    assert body["exhausted"] is True and body["suggestions"] == []
+    row = _row(gapi, sid)
+    assert row.tag_weights == {tag: -1.0}
+    assert row.pending_question is None
+    assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "no"}]
+
+
+def test_embedder_is_bounded_and_lazy():
+    from app.deps import build_embedder
+    from app.settings import Settings
+
+    made = []
+
+    class Client:
+        def invoke_model(self, **kw):
+            raise RuntimeError("no network in tests")
+
+    def factory(service, region_name, config):
+        made.append((service, region_name, config))
+        return Client()
+
+    s = Settings(bedrock_llm_model_id="m", aws_region="eu-west-1", agent_timeout_seconds=2.5)
+    emb = build_embedder(s, factory)
+    assert made == []  # nothing built until first use
+    with pytest.raises(Exception):  # noqa: B017 - EmbeddingError wrapping the fake failure
+        emb.embed_query("x")
+    ((service, region, config),) = made
+    assert (service, region) == ("bedrock-runtime", "eu-west-1")
+    assert config.read_timeout == 2.5 and config.connect_timeout == 1.0
+    assert config.retries["max_attempts"] == 0
+    with pytest.raises(Exception):  # noqa: B017
+        emb.embed_query("y")
+    assert len(made) == 1
+
+
+def test_building_the_runner_makes_no_boto_client(monkeypatch):
+    import boto3
+
+    from app import deps
+
+    def boom(*a, **k):
+        raise AssertionError("boto client constructed")
+
+    monkeypatch.setattr(boto3, "client", boom)
+    monkeypatch.setenv("BEDROCK_LLM_MODEL_ID", "")
+    deps.get_settings.cache_clear()
+    deps.get_agent_runner.cache_clear()
+    try:
+        assert deps.get_agent_runner() is not None
+        assert deps.build_embedder(deps.get_settings()) is not None
+    finally:
+        deps.get_settings.cache_clear()
+        deps.get_agent_runner.cache_clear()

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from typing import Annotated
 from uuid import UUID
 
@@ -90,7 +89,11 @@ def _state_from_row(row: SessionRow) -> SessionState:
 
 
 def _finish(
-    db: Session, row: SessionRow, result: AgentResult, free_text: str | None
+    db: Session,
+    row: SessionRow,
+    result: AgentResult,
+    free_text: str | None,
+    answered: bool = False,
 ) -> SuggestionsOut:
     """Persist what the graph returned and build the response (shared by both routes)."""
     if result.kind == "rephrase":
@@ -99,7 +102,8 @@ def _finish(
             suggestions=[], exhausted=False, message=result.message, kind="rephrase"
         )
     if result.exhausted:
-        db.rollback()
+        # An answer that took effect is kept even when nothing is left to show.
+        db.commit() if answered else db.rollback()
         return SuggestionsOut(suggestions=[], exhausted=True, message=EXHAUSTED_MESSAGE)
 
     st = result.state
@@ -190,18 +194,14 @@ def answers(session_id: UUID, body: AnswerRequest, db: DbDep, runner: RunnerDep)
     row = _lock_session(db, session_id)
     if row.pending_question is None or body.tag != row.pending_question:
         raise DomainError("no such question is pending")
-    state = replace(
-        _state_from_row(row),
-        tag_weights={**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0},
-        pending_question=None,
-    )
-    result = runner.run(state, AgentRequest())
-    if result.kind == "suggestions" and not result.exhausted:
-        db.add(
-            SessionEvent(
-                session_id=row.id,
-                type="answer",
-                payload={"tag": body.tag, "answer": body.answer},
-            )
+    weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
+    # Record the answer first; any exception from the graph leaves it all uncommitted.
+    row.tag_weights = weights
+    row.pending_question = None
+    db.add(
+        SessionEvent(
+            session_id=row.id, type="answer", payload={"tag": body.tag, "answer": body.answer}
         )
-    return _finish(db, row, result, None)
+    )
+    result = runner.run(_state_from_row(row), AgentRequest())
+    return _finish(db, row, result, None, answered=True)
