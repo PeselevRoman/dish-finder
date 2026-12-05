@@ -1,13 +1,12 @@
 """Property test: the constraint guarantee holds against any picker."""
 
 import numpy as np
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.domain import Context, Exclusions, LongTerm, SessionTags
 from app.index import CatalogIndex
-from app.search import search
+from app.search import SHORTLIST_SIZE, search
 from app.suggest import pick_suggestions
 from tests.helpers import make_snapshot
 
@@ -114,7 +113,6 @@ def scenarios(draw):
     return dishes, ctx, hostile, count
 
 
-@pytest.mark.xfail(strict=True, reason="pipeline lands in task 5", raises=NotImplementedError)
 @settings(max_examples=200, deadline=None)
 @given(scenarios())
 def test_constraint_guarantee(scenario):
@@ -144,7 +142,7 @@ def test_constraint_guarantee(scenario):
     rests = [c.restaurant_id for c in result]
     assert len(rests) == len(set(rests))
     assert len(ids) <= count  # (e)
-    shortlist = {c.dish_id for c in search(index, ctx, 10)}  # (f)
+    shortlist = {c.dish_id for c in search(index, ctx, SHORTLIST_SIZE)}  # (f)
     assert set(ids) <= shortlist
 
     def eligible(d) -> bool:  # (g)

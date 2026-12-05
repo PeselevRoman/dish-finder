@@ -10,6 +10,7 @@ W_COSINE = 1.0
 W_PREFERRED = 0.5
 W_LONG_TERM = 0.3
 W_NOVELTY = 0.0
+SHORTLIST_SIZE = 10
 
 
 def _columns(index: CatalogIndex, tags) -> list[int]:
@@ -78,7 +79,7 @@ def score_all(index: CatalogIndex, ctx: Context) -> np.ndarray:
     return scores
 
 
-def search(index: CatalogIndex, ctx: Context, limit: int = 10) -> list[Candidate]:
+def search(index: CatalogIndex, ctx: Context, limit: int = SHORTLIST_SIZE) -> list[Candidate]:
     rows = np.flatnonzero(filter_mask(index, ctx))
     if rows.size == 0 or limit <= 0:
         return []

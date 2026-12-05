@@ -1,9 +1,14 @@
-"""Suggestion pipeline. STUB: implemented in Task 5."""
+"""Suggestion pipeline: shortlist, optional picker, then the validator."""
 
+import logging
 from collections.abc import Callable, Sequence
 
 from app.domain import Candidate, Context
 from app.index import CatalogIndex
+from app.search import SHORTLIST_SIZE, search
+from app.validate import score_order_picks, validate_picks
+
+log = logging.getLogger(__name__)
 
 
 def pick_suggestions(
@@ -12,4 +17,12 @@ def pick_suggestions(
     count: int,
     picker: Callable[[Sequence[Candidate]], Sequence[int]] | None = None,
 ) -> list[Candidate]:
-    raise NotImplementedError("pick_suggestions lands in task 5")
+    candidates = search(index, ctx, SHORTLIST_SIZE)
+    picks: list[int] = []
+    if picker is not None:
+        try:
+            picks = list(picker(candidates))
+        except Exception:
+            log.exception("picker failed; falling back to score order")
+    picks += score_order_picks(candidates)
+    return validate_picks(index, ctx, candidates, picks, count)
