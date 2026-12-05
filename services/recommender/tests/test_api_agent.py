@@ -314,14 +314,19 @@ def test_embedder_is_bounded_and_lazy():
         made.append((service, region_name, config))
         return Client()
 
-    s = Settings(bedrock_llm_model_id="m", aws_region="eu-west-1", agent_timeout_seconds=2.5)
+    s = Settings(
+        bedrock_llm_model_id="m",
+        aws_region="eu-west-1",
+        embed_timeout_seconds=0.8,
+        agent_timeout_seconds=2.5,
+    )
     emb = build_embedder(s, factory)
     assert made == []  # nothing built until first use
     with pytest.raises(EmbeddingError):
         emb.embed_query("x")
     ((service, region, config),) = made
     assert (service, region) == ("bedrock-runtime", "eu-west-1")
-    assert config.read_timeout == 2.5 and config.connect_timeout == 1.0
+    assert config.read_timeout == 0.8 and config.connect_timeout == 1.0
     assert config.retries["max_attempts"] == 0
     with pytest.raises(EmbeddingError):
         emb.embed_query("y")
@@ -339,7 +344,8 @@ def test_real_runner_uses_the_bounded_lazy_embedder(monkeypatch):
 
     monkeypatch.setattr(boto3, "client", boom)
     monkeypatch.setenv("BEDROCK_LLM_MODEL_ID", "some-model")
-    monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "1.75")
+    monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "2.25")
+    monkeypatch.setenv("EMBED_TIMEOUT_SECONDS", "1.75")
     deps.get_settings.cache_clear()
     deps.get_agent_runner.cache_clear()
     try:

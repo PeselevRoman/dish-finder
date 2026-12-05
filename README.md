@@ -128,7 +128,7 @@ The body of `suggestions` is optional: `{"free_text": "something light", "ask": 
 - `ask: true`: returns a yes/no question. It makes no LLM call and is not capped. If there is no useful question left, it returns score-order dishes with the message "Nothing useful to ask right now."
 - Without a body, the agent either recommends or asks (at most 3 agent questions per session).
 
-`POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}`. The tag must be the pending question. Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. The answer is always recorded, and the next set comes back in the response.
+`POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}`. The tag must be the pending question. Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. Once the tag is accepted, the answer is recorded (weight, cleared pending question, answer event) even if no dishes are left. If the request fails with 503 (Profile or Catalog down), nothing is written and the answer stays pending. The next set comes back in the response.
 
 Every response has `kind` (`suggestions`, `question` or `rephrase`) and `source` (`agent` or `fallback`). `source` is meaningful only for a `suggestions` response that contains dishes (`agent`: the LLM chose at least one of them; `fallback`: score order, because the LLM failed, was off, or none of its picks passed validation) and for a question the agent asked. A `rephrase` or exhausted response carries the default `"fallback"`, and the UI must not read it. A question the user asked for (`ask: true`) involves no LLM decision, although it also reports `source: "agent"`.
 
@@ -139,7 +139,7 @@ curl -X POST http://localhost:3000/api/recommender/sessions/<id>/answers -H 'con
 # -> {"suggestions": [{"id", "name", "restaurant_id", "restaurant_name", "price", "description", "tags", "reason", "score"}], "exhausted": false, "message": null, "kind": "suggestions", "source": "agent", "question": null}
 ```
 
-Each LLM call has a 2.5 s limit (`AGENT_TIMEOUT_SECONDS`) and no retries. The web proxy gives the Recommender 10 s, because free text makes two LLM calls.
+Each LLM call has a 2.5 s limit (`AGENT_TIMEOUT_SECONDS`) and no retries. The free-text embedding has a 1 s limit (`EMBED_TIMEOUT_SECONDS`). The web proxy gives the Recommender 10 s, because free text makes two LLM calls.
 
 **Langfuse (optional).** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and `LANGFUSE_HOST` if you do not use the default) in `.env` to trace every LLM call with the prompt version (`m3-v1`) and token counts. Without the keys, tracing is a no-op. A Langfuse failure never fails a request.
 

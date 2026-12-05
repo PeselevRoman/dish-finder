@@ -12,6 +12,7 @@ def test_settings_defaults(monkeypatch):
         "BEDROCK_LLM_MODEL_ID",
         "AWS_REGION",
         "AGENT_TIMEOUT_SECONDS",
+        "EMBED_TIMEOUT_SECONDS",
         "MAX_AGENT_QUESTIONS",
         "LANGFUSE_PUBLIC_KEY",
         "LANGFUSE_SECRET_KEY",
@@ -28,6 +29,7 @@ def test_settings_defaults(monkeypatch):
     assert s.bedrock_llm_model_id == ""
     assert s.aws_region is None
     assert s.agent_timeout_seconds == 2.5
+    assert s.embed_timeout_seconds == 1.0
     assert s.max_agent_questions == 3
     assert s.langfuse_public_key is None
     assert s.langfuse_secret_key is None
@@ -38,6 +40,7 @@ def test_agent_settings_env_overrides(monkeypatch):
     monkeypatch.setenv("BEDROCK_LLM_MODEL_ID", "model-y")
     monkeypatch.setenv("AWS_REGION", "eu-west-1")
     monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "1.5")
+    monkeypatch.setenv("EMBED_TIMEOUT_SECONDS", "0.7")
     monkeypatch.setenv("MAX_AGENT_QUESTIONS", "2")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk")
@@ -46,6 +49,7 @@ def test_agent_settings_env_overrides(monkeypatch):
     assert s.bedrock_llm_model_id == "model-y"
     assert s.aws_region == "eu-west-1"
     assert s.agent_timeout_seconds == 1.5
+    assert s.embed_timeout_seconds == 0.7
     assert s.max_agent_questions == 2
     assert (s.langfuse_public_key, s.langfuse_secret_key) == ("pk", "sk")
     assert s.langfuse_host == "http://lf.test"

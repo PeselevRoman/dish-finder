@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     bedrock_llm_model_id: str = ""
     aws_region: str | None = None
     agent_timeout_seconds: float = 2.5
+    embed_timeout_seconds: float = 1.0
     max_agent_questions: int = 3
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None

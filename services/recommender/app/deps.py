@@ -59,7 +59,7 @@ class _LazyBedrockClient:
             from botocore.config import Config
 
             config = Config(
-                read_timeout=self._settings.agent_timeout_seconds,
+                read_timeout=self._settings.embed_timeout_seconds,
                 connect_timeout=1.0,
                 retries={"max_attempts": 0},
             )
