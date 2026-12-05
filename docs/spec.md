@@ -129,19 +129,27 @@ flowchart LR
 
 - **Output:** structured JSON, either `{action: "recommend", picks: [{id, reason}]}` with 2–4 picks, or `{action: "ask"}` when the candidates are too spread to recommend well (e.g. a new user with no favorites).
 - **Reasons** may cite only fields in the prompt. The prompt forbids global claims ("best in town"), because the LLM sees only 10 dishes.
-- **Ask path:** `best_question` picks the tag and a fixed template phrases it ("Something light?"). The user can also request a question directly.
+- **Ask path:** `best_question` picks the tag and a fixed template phrases it ("Something light?"). The user can also request a question directly (`ask: true`): that makes no LLM call. The agent may ask at most 3 questions per session; user-requested questions are not capped. A question never marks dishes as shown.
 - **Not given to the LLM:** the other dishes (too large, already ranked out) and the exclusions (already removed).
 
 **Validate (code)**
 - Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist.
-- On timeout (2.5 s), invalid JSON or invalid IDs, fall back to score order.
+- On timeout (2.5 s per LLM call, no retries), invalid JSON, invalid IDs or any other LLM failure, fall back to score order. The response then has `source: "fallback"`.
 - **The agent never decides eligibility.**
 - Return 2 suggestions initially and 3–4 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
 
 **Session updates**
 - **Thumbs:** Rocchio-style update, `want_vec += α·dish_vec` (👍) or `want_vec −= β·dish_vec` (👎), then normalize, and adjust the dish's tag weights. Session only.
-- **Free text:** one LLM call returns `{required_tags, excluded_tags, preferred_tags}` from the fixed vocabulary. The text is also embedded and blended into the want vector. Unmappable output → ask the user to rephrase; constraints are never guessed.
+- **Free text:** one LLM call returns `{required_tags, excluded_tags, preferred_tags}` from the fixed vocabulary. The text is also embedded (Titan) and blended into the want vector, but only when the embedding model id and dimensions match the catalog's. Unmappable output, a parse failure, or no LLM configured → `kind: "rephrase"`, nothing is saved; constraints are never guessed.
+- **Yes/no answers:** `POST /sessions/{id}/answers` takes `{tag, answer}`. The tag must be the pending question. Yes stores `+1.0` and no stores `-1.0` for that tag in the session. The weights add a soft score term (`W_SESSION_TAGS = 0.5`) and never decide eligibility. Once accepted, the answer is always recorded, even if no dishes are left.
 - **Cold start:** with no favorites, the agent usually asks first. It doesn't fall back to "most popular", because with one demo user there are no other users' orders to rank by.
+
+**Recommender API notes (M3).**
+- `POST /sessions/{id}/suggestions`: optional body `{free_text, ask}`. `free_text` is at most 300 characters; blank counts as absent.
+- `POST /sessions/{id}/answers`: body `{tag, answer}` with `answer` `yes` or `no`. A tag that is not the pending question is a domain error.
+- Every response carries `kind` (`suggestions`, `question`, `rephrase`) and `source` (`agent`, `fallback`). A `question` response has `question: {tag, text}` and no dishes. A `rephrase` response has no dishes and a message; the session is unchanged.
+- LLM calls are traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and optionally `LANGFUSE_HOST`) are set, and are a no-op otherwise. Each generation records the prompt version (`m3-v1`) and token usage. Cost in dollars is computed in M6. The prompts contain no exclusion data.
+- The web proxy allows the Recommender 10 s (other services keep the default), because free text makes two LLM calls.
 
 **Why this is RAG**
 
@@ -229,8 +237,10 @@ erDiagram
 | `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source (`onboarding` / `settings` / `feedback`) | Profile |
 | `preferable` | user_id, type (`dish` / `tag` / `restaurant`), value, weight | Profile |
 | `order` | id, user_id, dish_id, created_at, mock=true | Profile |
-| `session` | id, user_id, want_vec, required_tags, excluded_tags, preferred_tags (stored as `group:value`), shown_dish_ids, status (starts as `active`) | Recommender |
-| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`, `suggestions`), payload, created_at | Recommender |
+| `session` | id, user_id, want_vec, required_tags, excluded_tags, preferred_tags (stored as `group:value`), shown_dish_ids, status (starts as `active`), tag_weights (`group:value` → ±1.0 from yes/no answers), asked_tags, pending_question, intent_text (the applied free text), agent_questions (count of agent-initiated questions, max 3) | Recommender |
+| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `question`, `answer`, `free_text`, `never_show`, `pick`, `suggestions`), payload, created_at | Recommender |
+
+The five agent columns were added by migration `0002`. Event payloads: `suggestions` has `dish_ids` and `source`; `question` has `tag` and `source`; `answer` has `tag` and `answer`; `free_text` has `text`.
 
 **M1 HTTP endpoints.** Catalog: `GET /restaurants`, `GET /restaurants/{id}`, `GET /dishes`, `GET /dishes/{id}`, `GET /snapshot` (published dishes with tags and embeddings). Profile: `GET /profile`, `PUT /profile/favorites`, `POST /profile/hard-prefs`, `DELETE /profile/hard-prefs/{id}`, `POST /profile/preferables` (types `tag` and `restaurant` only), `POST /profile/reset`.
 

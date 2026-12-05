@@ -121,13 +121,35 @@ cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tes
 
 ### Recommender (local)
 
-`POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`) and `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that, each with a template `reason`; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and the migration above applied.
+`POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`). `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and migrations `0001` and `0002` applied.
+
+The body of `suggestions` is optional: `{"free_text": "something light", "ask": false}`.
+- `free_text` (max 300 characters): one LLM call maps it to vocabulary tags, then the agent picks. Unmappable text, or no LLM configured, gives `kind: "rephrase"` and changes nothing.
+- `ask: true`: returns a yes/no question. It makes no LLM call and is not capped.
+- Without a body, the agent either recommends or asks (at most 3 agent questions per session).
+
+`POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}`. The tag must be the pending question. Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. The answer is always recorded, and the next set comes back in the response.
+
+Every response has `kind` (`suggestions`, `question` or `rephrase`) and `source` (`agent` or `fallback`). `fallback` means the LLM failed or was off and the dishes are in score order.
 
 ```
 curl -X POST http://localhost:3000/api/recommender/sessions -H 'content-type: application/json' -d '{"required_tags": ["diet:vegetarian"]}'
-curl -X POST http://localhost:3000/api/recommender/sessions/<id>/suggestions
-# -> {"suggestions": [{"id", "name", "restaurant_id", "restaurant_name", "price", "description", "tags", "reason", "score"}], "exhausted": false, "message": null}
+curl -X POST http://localhost:3000/api/recommender/sessions/<id>/suggestions -H 'content-type: application/json' -d '{"free_text": "something light"}'
+curl -X POST http://localhost:3000/api/recommender/sessions/<id>/answers -H 'content-type: application/json' -d '{"tag": "weight:light", "answer": "yes"}'
+# -> {"suggestions": [{"id", "name", "restaurant_id", "restaurant_name", "price", "description", "tags", "reason", "score"}], "exhausted": false, "message": null, "kind": "suggestions", "source": "agent", "question": null}
 ```
+
+Each LLM call has a 2.5 s limit (`AGENT_TIMEOUT_SECONDS`) and no retries. The web proxy gives the Recommender 10 s, because free text makes two LLM calls.
+
+**Langfuse (optional).** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and `LANGFUSE_HOST` if you do not use the default) in `.env` to trace every LLM call with the prompt version (`m3-v1`) and token counts. Without the keys, tracing is a no-op. A Langfuse failure never fails a request.
+
+**Latency probe.** This calls Bedrock, so run it only on purpose. From `services/recommender`:
+
+```
+uv run --env-file ../../.env python -m app.agent.probe --n 5
+```
+
+It sends one fixed agent prompt (built from a small made-up catalog, no real data) `n` times and prints the model id, each call's latency and tokens, p50 and max, and PASS or FAIL against the 2.5 s limit. It exits non-zero if any call errors.
 
 ### Seed (Catalog)
 
