@@ -140,8 +140,6 @@ def test_constraint_guarantee(scenario):
         assert not session_tags.excluded & tags
     assert not set(ids) & ctx.shown  # (c)
     assert len(ids) == len(set(ids))  # (d)
-    rests = [c.restaurant_id for c in result]
-    assert len(rests) == len(set(rests))
     assert len(ids) <= count  # (e)
     shortlist = {c.dish_id for c in search(index, ctx, SHORTLIST_SIZE)}  # (f)
     assert set(ids) <= shortlist
@@ -157,9 +155,19 @@ def test_constraint_guarantee(scenario):
             and d["id"] not in ctx.shown
         )
 
-    # liveness, computed from the raw dishes: one pick per eligible restaurant, up to count
-    eligible_restaurants = {d["restaurant_id"] for d in dishes if eligible(d)}
-    assert len(result) == min(count, len(eligible_restaurants))
+    # liveness and variety, computed from the raw dishes
+    eligible_dishes = [d for d in dishes if eligible(d)]
+    eligible_restaurants = {d["restaurant_id"] for d in eligible_dishes}
+    _assert_size_and_variety(result, count, len(eligible_dishes), len(eligible_restaurants))
+
+
+def _assert_size_and_variety(result, count, n_eligible_dishes, n_eligible_restaurants, cap=None):
+    cap = SHORTLIST_SIZE if cap is None else cap
+    assert len(result) == min(count, n_eligible_dishes, cap)
+    rests = {c.restaurant_id for c in result}
+    assert len(rests) == min(len(result), n_eligible_restaurants)
+    if n_eligible_restaurants >= count:
+        assert len(rests) == len(result)
 
 
 @settings(max_examples=200, deadline=None)
@@ -184,26 +192,34 @@ def test_validator_rechecks_exclusions_on_a_hostile_shortlist(scenario):
     ids = [c.dish_id for c in result]
     assert not set(ids) & ctx.shown
     assert len(ids) == len(set(ids)) <= count
-    rests = [c.restaurant_id for c in result]
-    assert len(rests) == len(set(rests))
+    eligible_dishes = [d for d in dishes if _eligible_raw(d, ctx)]
+    # the shortlist here is the whole catalog, so only count and eligibility cap the result
+    _assert_size_and_variety(
+        result,
+        count,
+        len(eligible_dishes),
+        len({d["restaurant_id"] for d in eligible_dishes}),
+        cap=len(dishes),
+    )
+
+
+def _eligible_raw(d: dict, ctx: Context) -> bool:
+    """Independent oracle on the raw dish dict; never goes through search or filter_mask."""
+    hated = {f"ingredient:{i}" for i in ctx.exclusions.hated_ingredients}
+    t = _tagset(d)
+    return (
+        d["restaurant_id"] not in ctx.exclusions.banned_restaurants
+        and d["id"] not in ctx.exclusions.banned_dishes
+        and d["id"] not in ctx.shown
+        and not hated & t
+        and ctx.session_tags.required <= t
+        and not ctx.session_tags.excluded & t
+    )
 
 
 def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
-    """Independent oracle, used only by the generator coverage test."""
-    hated = {f"ingredient:{i}" for i in ctx.exclusions.hated_ingredients}
-    out = []
-    for d in dishes:
-        t = _tagset(d)
-        if (
-            d["restaurant_id"] not in ctx.exclusions.banned_restaurants
-            and d["id"] not in ctx.exclusions.banned_dishes
-            and d["id"] not in ctx.shown
-            and not hated & t
-            and ctx.session_tags.required <= t
-            and not ctx.session_tags.excluded & t
-        ):
-            out.append(d["id"])
-    return out
+    """Used only by the generator coverage test."""
+    return [d["id"] for d in dishes if _eligible_raw(d, ctx)]
 
 
 def test_strategies_produce_eligible_dishes_and_hostile_ids():

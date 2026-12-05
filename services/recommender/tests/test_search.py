@@ -3,7 +3,15 @@ import pytest
 
 from app.domain import Context, Exclusions, LongTerm, SessionTags
 from app.index import CatalogIndex
-from app.search import W_COSINE, W_LONG_TERM, W_PREFERRED, filter_mask, score_all, search
+from app.search import (
+    SHORTLIST_SIZE,
+    W_COSINE,
+    W_LONG_TERM,
+    W_PREFERRED,
+    filter_mask,
+    score_all,
+    search,
+)
 from tests.helpers import make_snapshot
 
 
@@ -144,15 +152,52 @@ def test_search_returns_at_most_limit():
     assert [c.dish_id for c in search(idx, _ctx(shown=range(1, 8)))] == []
 
 
-def test_shortlist_keeps_only_the_best_dish_per_restaurant():
+def test_shortlist_has_each_restaurant_best_then_is_filled_by_score():
     dishes = [_dish(i, 1, emb=(1.0, 0.01 * i)) for i in range(1, 12)]
     dishes += [_dish(100 + r, r, emb=(0.0, 1.0)) for r in range(2, 7)]
     idx = _index(dishes)
     res = search(idx, _ctx(want=np.array([1.0, 0.0], dtype=np.float32)))
-    assert [c.restaurant_id for c in res] == [1, 2, 3, 4, 5, 6]
-    assert [c.dish_id for c in res] == [1, 102, 103, 104, 105, 106]
+    # dish 1 (restaurant 1) and 102..106 (restaurants 2..6) first, then restaurant 1's next
+    # best dishes 2..5 fill the shortlist up to 10; the whole list is in score order.
+    assert [c.dish_id for c in res] == [1, 2, 3, 4, 5, 102, 103, 104, 105, 106]
+    assert {c.restaurant_id for c in res} == {1, 2, 3, 4, 5, 6}
+    assert [c.score for c in res] == sorted((c.score for c in res), reverse=True)
+
+
+def test_shortlist_is_filled_up_to_the_cap_when_few_restaurants():
+    dishes = [_dish(i, 1, emb=(1.0, 0.01 * i)) for i in range(1, 7)]
+    dishes += [_dish(10 + i, 2, emb=(1.0, 0.5 + 0.01 * i)) for i in range(1, 7)]
+    idx = _index(dishes)
+    res = search(idx, _ctx(want=np.array([1.0, 0.0], dtype=np.float32)))
+    ids = [c.dish_id for c in res]
+    assert len(ids) == SHORTLIST_SIZE == len(set(ids))
+    assert 1 in ids and 11 in ids
+    assert {c.restaurant_id for c in res} == {1, 2}
+
+
+def test_shortlist_has_all_eligible_dishes_when_fewer_than_the_cap():
+    idx = _index([_dish(i, 1, emb=(1.0, 0.1 * i)) for i in (7, 3, 5)])
+    res = search(idx, _ctx(want=np.array([1.0, 0.0], dtype=np.float32)))
+    assert [c.dish_id for c in res] == [3, 5, 7]
+
+
+def test_many_restaurants_give_one_dish_each_up_to_the_cap():
+    dishes = [_dish(i, i, emb=(1.0, 0.01 * i)) for i in range(1, 13)]
+    dishes += [_dish(100 + i, i, emb=(1.0, 0.5)) for i in range(1, 13)]
+    idx = _index(dishes)
+    res = search(idx, _ctx(want=np.array([1.0, 0.0], dtype=np.float32)))
+    assert [c.dish_id for c in res] == list(range(1, 11))
+    assert len({c.restaurant_id for c in res}) == SHORTLIST_SIZE
+
+
+def test_filler_dishes_are_still_eligible_only():
+    dishes = [_dish(i, 1, emb=(1.0, 0.01 * i)) for i in range(1, 6)]
+    idx = _index(dishes)
+    res = search(idx, _ctx(banned_d=[2], shown=[3]))
+    assert [c.dish_id for c in res] == [1, 4, 5]
+    assert [c.dish_id for c in search(idx, _ctx(banned_r=[1]))] == []
 
 
 def test_shortlist_restaurant_ties_break_by_dish_id():
     idx = _index([_dish(9, 1), _dish(3, 1), _dish(5, 2)])
-    assert [c.dish_id for c in search(idx, _ctx())] == [3, 5]
+    assert [c.dish_id for c in search(idx, _ctx())] == [3, 5, 9]

@@ -84,11 +84,17 @@ def search(index: CatalogIndex, ctx: Context, limit: int = SHORTLIST_SIZE) -> li
     if rows.size == 0 or limit <= 0:
         return []
     scores = score_all(index, ctx)[rows]
-    # Best eligible dish per restaurant: sort by (-score, dish id), keep each restaurant's
-    # first row. rows are ascending by dish id, and lexsort is stable: ties keep id order.
+    # Positions are in (-score, dish id) order. rows are ascending by dish id and lexsort is
+    # stable, so ties keep id order.
     order = np.lexsort((index.dish_ids[rows], -scores))
+    # Best eligible dish of each restaurant first (its first position in score order) ...
     _, first = np.unique(index.restaurant_ids[rows][order], return_index=True)
-    best = order[np.sort(first)][:limit]
+    chosen = np.sort(first)[:limit]
+    # ... then fill up to the cap with the next-best remaining dishes, by score.
+    if chosen.size < limit:
+        rest = np.setdiff1d(np.arange(order.size), chosen, assume_unique=True)
+        chosen = np.sort(np.concatenate([chosen, rest[: limit - chosen.size]]))
+    best = order[chosen]
     return [
         Candidate(int(index.dish_ids[r]), int(index.restaurant_ids[r]), float(scores[i]))
         for i, r in zip(best, rows[best], strict=True)

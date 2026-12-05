@@ -23,22 +23,27 @@ def validate_picks(
     out: list[Candidate] = []
     seen_dishes: set[int] = set()
     seen_restaurants: set[int] = set()
-    for pick in picks:
-        if len(out) >= count:
+    # Pass 1 takes one dish per restaurant. Pass 2 runs only if that fell short of count and
+    # lets a restaurant repeat. Every other check is the same in both passes.
+    for relaxed in (False, True):
+        if relaxed and len(out) >= count:
             break
-        # JSON picks (M3) are Python ints; numpy ints are dropped here and score order fills in.
-        if not isinstance(pick, int) or isinstance(pick, bool):
-            continue
-        cand = by_id.get(pick)
-        if cand is None or pick in seen_dishes or pick in ctx.shown:
-            continue
-        row = index.row_of(pick)
-        if row is None or not mask[row]:
-            continue
-        restaurant_id = int(index.restaurant_ids[row])
-        if restaurant_id in seen_restaurants:
-            continue
-        seen_dishes.add(pick)
-        seen_restaurants.add(restaurant_id)
-        out.append(cand)
+        for pick in picks:
+            if len(out) >= count:
+                break
+            # JSON picks (M3) are Python ints; numpy ints are dropped here and score order fills in.
+            if not isinstance(pick, int) or isinstance(pick, bool):
+                continue
+            cand = by_id.get(pick)
+            if cand is None or pick in seen_dishes or pick in ctx.shown:
+                continue
+            row = index.row_of(pick)
+            if row is None or not mask[row]:
+                continue
+            restaurant_id = int(index.restaurant_ids[row])
+            if not relaxed and restaurant_id in seen_restaurants:
+                continue
+            seen_dishes.add(pick)
+            seen_restaurants.add(restaurant_id)
+            out.append(cand)
     return out

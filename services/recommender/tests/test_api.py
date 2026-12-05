@@ -270,6 +270,28 @@ def test_one_dish_per_restaurant_in_a_set(api):
     assert len(ids) == len(set(ids))
 
 
+def test_sets_reach_the_minimum_size_with_one_restaurant(api):
+    api.fakes.snapshot = make_snapshot(
+        [dish(i, 1, [1.0, 0.1 * i], tags={"cuisine": ["thai"]}) for i in range(1, 7)]
+    )
+    sid = _new(api)
+    sets = [_suggest(api, sid) for _ in range(4)]
+    assert [len(b["suggestions"]) for b in sets] == [2, 3, 1, 0]
+    assert [b["exhausted"] for b in sets] == [False, False, False, True]
+    ids = [s["id"] for b in sets for s in b["suggestions"]]
+    assert len(ids) == len(set(ids)) == 6
+    assert {s["restaurant_id"] for b in sets for s in b["suggestions"]} == {1}
+
+
+def test_single_eligible_dish_is_returned_not_exhausted(api):
+    api.fakes.snapshot = make_snapshot([dish(1, 1, [1.0, 0.0], tags={"cuisine": ["thai"]})])
+    sid = _new(api)
+    first = _suggest(api, sid)
+    assert [s["id"] for s in first["suggestions"]] == [1]
+    assert first["exhausted"] is False
+    assert _suggest(api, sid)["exhausted"] is True
+
+
 def test_full_path_over_real_clients_and_mock_transport(api):
     snapshot = make_snapshot(
         [dish(i, i, [1.0, 0.1 * i], tags={"cuisine": ["italian"]}, price=12.5) for i in range(1, 5)]
