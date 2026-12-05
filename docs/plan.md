@@ -57,20 +57,20 @@ Status: built, reviewed, and run for real on the local database (2026-12-05): th
 ## M3: LangGraph agent, questions and free text 🟨
 Branch: `feat/m3-agent`
 
-Built and tested with a fake LLM, fake embedder and fake tracer (no Bedrock, no Langfuse, no network). Not yet run for real: the hand steps at the end of this section.
+Built, reviewed and tested with a fake LLM, fake embedder and fake tracer (CI never calls Bedrock or Langfuse), then run for real on the local machine on 2026-12-05 (Haiku 4.5 on Bedrock, Titan V2 embeddings, Langfuse cloud). The first real run found two problems, both fixed and rerun: Haiku wrote tags with a space after the colon (`temperature: hot_dish`), which the strict parser rejected, so free text always asked to rephrase (the parser now normalizes the model's tags only, prompt `m3-v2`); and the cold-start question was an ingredient (`Would you like parsley in it?`), so ingredient questions now come only when no other group splits the candidates. Open for M6: price questions (`Something mid?`) are a weak opener, and the cost per session is at the edge of the target (see M6).
 - [x] Graph: `get_context` → (free text? `parse_intent`) → `search_dishes` → agent (recommend or ask) → validate / `best_question` → respond
 - [x] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims; no exclusion data (prompt version `m3-v2`)
 - [x] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly (no LLM call); agent questions capped at 3 per session
 - [x] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector (only when model id and dimensions match the catalog); unmappable, a parse failure or no LLM → `kind: "rephrase"`
 - [x] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs), soft score effect only, and returns the next set. Migration `0002` is written and tested on a throwaway schema; applied to the real `recommender` schema on 2026-12-05 (revision 0002, five new columns, no sessions existed)
 - [x] 2.5 s timeout per LLM call, no retries; LLM failure on the agent step gives the score-order set with `source: "fallback"`
-- [x] Langfuse tracing code: real SDK when the keys are set, no-op otherwise, prompt version and token usage on each generation (tested with fakes only; no trace has been checked in Langfuse yet)
+- [x] Langfuse tracing code: real SDK when the keys are set, no-op otherwise, prompt version and token usage on each generation (traces from the hand test arrived in Langfuse: model, version `m3-v1`, input and output, token usage and a cost of about $0.003 per agent call)
 - [x] Web proxy: 10 s timeout for the Recommender only (free text makes two LLM calls)
-- [x] Latency probe script: `python -m app.agent.probe [--n 5]` (tested with a fake LLM; never run against Bedrock yet)
+- [x] Latency probe script: `python -m app.agent.probe [--n 5]` (tested with a fake LLM; run against Bedrock once by hand, see the probe result below)
 - [x] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
 - [x] Haiku latency probe against the 2.5 s limit (by hand, 2026-12-05, `us.anthropic.claude-haiku-4-5-20251001-v1:0`, prompt `m3-v1`, 5 calls, 0 errors): p50 1.10 s, max 1.72 s (first call), limit 2.5 s: PASS. About 1,246 input and 106 to 141 output tokens per agent call
 - [x] Apply migration `0002` to the real `recommender` schema (by hand; done 2026-12-05, verified with `alembic current` and the column list)
-- [ ] End-to-end hand test with the real LLM through the web proxy (suggestions, free text, ask, yes/no), and a check of the traces in Langfuse (needs the `LANGFUSE_*` keys): not done yet
+- [x] End-to-end hand test with the real LLM through the web proxy (2026-12-05): cold start asks a question (0.8 s); `ask: true` answers in 0.05 s with no LLM call; yes and no answers shift the next sets (mid-price, heavy); recommend sets of 2 then 3 come back in about 1.6 s with LLM reasons grounded in the dish fields, `source: agent`, no repeated dish; the 3-question cap falls back to score order; gibberish free text gives `rephrase`; a repeated answer gives 400; free text "something warm and not heavy" (after the parser fix) returns only hot, light dishes in 3.8 s (parse, embed and agent, limit 10 s). Traces were checked in Langfuse by the user. Test sessions were deleted afterwards
 
 **Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
 
