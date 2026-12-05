@@ -1,11 +1,15 @@
 import uuid
 
+import httpx
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.clients import HardPref, ProfileData
+from app.clients import CatalogClient, HardPref, ProfileClient, ProfileData
+from app.deps import get_index_provider, get_profile_client
 from app.models import SessionEvent, SessionRow
+from app.provider import IndexProvider
 from tests.conftest import Api, dish
 from tests.helpers import make_snapshot
 
@@ -30,6 +34,16 @@ def _row(api: Api, sid: str) -> SessionRow:
 def _events(api: Api) -> int:
     with Session(api.engine) as s:
         return s.scalar(select(func.count()).select_from(SessionEvent))
+
+
+def _lock_nowait(conn, sid: str):
+    stmt = select(SessionRow.id).where(SessionRow.id == uuid.UUID(sid)).with_for_update(nowait=True)
+    return conn.execute(stmt).scalar_one()
+
+
+def _assert_row_lock_free(api: Api, sid: str) -> None:
+    with api.engine.connect() as conn:
+        assert _lock_nowait(conn, sid) == uuid.UUID(sid)
 
 
 def _problem(response, status: int, code: str) -> None:
@@ -217,10 +231,18 @@ def test_failure_after_row_lock_rolls_back_everything(api, monkeypatch):
         api.client.post(f"/sessions/{sid}/suggestions")
     assert _row(api, sid).shown_dish_ids == before
     assert _events(api) == events
-    with api.engine.connect() as conn:  # the row lock was released
-        assert conn.execute(text("SELECT 1")).scalar() == 1
+    _assert_row_lock_free(api, sid)  # the row lock was released
     monkeypatch.undo()
     assert len(_suggest(api, sid)["suggestions"]) == 3
+
+
+def test_row_lock_check_detects_a_held_lock(api):
+    sid = _new(api)
+    with api.engine.connect() as holder:
+        _lock_nowait(holder, sid)
+        with api.engine.connect() as other, pytest.raises(OperationalError):
+            _lock_nowait(other, sid)
+    _assert_row_lock_free(api, sid)
 
 
 def test_one_event_written_per_nonempty_set(api):
@@ -246,3 +268,41 @@ def test_one_dish_per_restaurant_in_a_set(api):
     )
     ids = [s["restaurant_id"] for s in _suggest(api, _new(api))["suggestions"]]
     assert len(ids) == len(set(ids))
+
+
+def test_full_path_over_real_clients_and_mock_transport(api):
+    snapshot = make_snapshot(
+        [dish(i, i, [1.0, 0.1 * i], tags={"cuisine": ["italian"]}, price=12.5) for i in range(1, 5)]
+    )
+    profile = {
+        "favorites": [1],
+        "hard_prefs": [
+            {"id": 1, "type": "banned_dish", "value": "2", "source": "onboarding"},
+        ],
+        "preferables": [{"id": 1, "type": "tag", "value": "cuisine:italian", "weight": 1.0}],
+    }
+    seen = []
+
+    def catalog(request):
+        seen.append(("catalog", request.url.path))
+        return httpx.Response(200, json=snapshot)
+
+    def profile_handler(request):
+        seen.append(("profile", request.url.path))
+        return httpx.Response(200, json=profile)
+
+    provider = IndexProvider(
+        CatalogClient("http://catalog.test", 1.0, httpx.MockTransport(catalog)), 1000.0, 2000.0
+    )
+    profile_client = ProfileClient("http://profile.test", 1.0, httpx.MockTransport(profile_handler))
+    overrides = api.client.app.dependency_overrides
+    overrides[get_index_provider] = lambda: provider
+    overrides[get_profile_client] = lambda: profile_client
+
+    body = _suggest(api, _new(api))
+    ids = [s["id"] for s in body["suggestions"]]
+    assert len(ids) == 2
+    assert 2 not in ids
+    assert body["suggestions"][0]["price"] == 12.5
+    assert ("catalog", "/snapshot") in seen
+    assert ("profile", "/profile") in seen

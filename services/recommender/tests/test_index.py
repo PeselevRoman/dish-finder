@@ -111,3 +111,10 @@ def test_dishes_with_null_dimensions_raise_value_error():
     snap["dimensions"] = None
     with pytest.raises(ValueError, match="dimensions"):
         CatalogIndex.from_snapshot(snap)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_embedding_value_raises_value_error(bad):
+    dishes = [{"id": 1, "restaurant_id": 1, "embedding": [1.0, bad]}]
+    with pytest.raises(ValueError, match="non-finite"):
+        CatalogIndex.from_snapshot(make_snapshot(dishes))

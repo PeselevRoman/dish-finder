@@ -34,7 +34,7 @@ def _get_json(
             response = http.get(path)
         response.raise_for_status()
         return response.json()
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError, ValueError) as exc:
         # Fixed message with the class name only: no URLs, no response bodies.
         logger.warning("%s request failed: %s", what, type(exc).__name__)
         raise UnavailableError(f"{what} is unavailable") from None

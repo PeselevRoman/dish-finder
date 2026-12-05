@@ -62,3 +62,19 @@ def test_catalog_failures(handler):
 def test_profile_failures(handler):
     with pytest.raises(UnavailableError):
         _client(ProfileClient, handler).profile()
+
+
+def test_invalid_base_url_is_unavailable():
+    client = CatalogClient(
+        "http://bad host:::x", 1.0, transport=httpx.MockTransport(lambda r: None)
+    )
+    with pytest.raises(UnavailableError):
+        client.snapshot()
+
+
+def test_stream_error_is_unavailable():
+    def handler(request):
+        raise httpx.ReadError("cut", request=request)
+
+    with pytest.raises(UnavailableError):
+        _client(CatalogClient, handler).snapshot()

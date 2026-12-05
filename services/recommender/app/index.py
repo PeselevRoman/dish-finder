@@ -66,6 +66,8 @@ class CatalogIndex:
         embeddings = np.zeros((n, dims), dtype=np.float32)
         if n:
             embeddings[:] = np.array([d.embedding for d in dishes], dtype=np.float32)
+            if not np.isfinite(embeddings).all():
+                raise ValueError("malformed snapshot: non-finite embedding value")
             norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
             np.divide(embeddings, norms, out=embeddings, where=norms > 0)
 
