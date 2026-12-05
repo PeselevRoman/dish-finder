@@ -68,7 +68,7 @@ Built and tested with a fake LLM, fake embedder and fake tracer (no Bedrock, no 
 - [x] Web proxy: 10 s timeout for the Recommender only (free text makes two LLM calls)
 - [x] Latency probe script: `python -m app.agent.probe [--n 5]` (tested with a fake LLM; never run against Bedrock yet)
 - [x] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
-- [ ] Haiku latency probe against the 2.5 s limit (by hand, with the user's go-ahead) before prompt work: not run yet, no numbers
+- [x] Haiku latency probe against the 2.5 s limit (by hand, 2026-12-05, `us.anthropic.claude-haiku-4-5-20251001-v1:0`, prompt `m3-v1`, 5 calls, 0 errors): p50 1.10 s, max 1.72 s (first call), limit 2.5 s: PASS. About 1,246 input and 106 to 141 output tokens per agent call
 - [x] Apply migration `0002` to the real `recommender` schema (by hand; done 2026-12-05, verified with `alembic current` and the column list)
 - [ ] End-to-end hand test with the real LLM through the web proxy (suggestions, free text, ask, yes/no), and a check of the traces in Langfuse (needs the `LANGFUSE_*` keys): not done yet
 
