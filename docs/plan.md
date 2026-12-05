@@ -38,16 +38,19 @@ Finish wave (D45-D48), run for real on the local database (2026-12-04): migratio
 
 **Done when:** the seed runs end to end locally (needs Bedrock access), the Catalog snapshot returns ~1,000 tagged, embedded dishes (photos optional until the reseed with an Unsplash key), and Profile CRUD works.
 
-## M2: Recommender core: search, validate, fallback ⬜
+## M2: Recommender core: search, validate, fallback 🟨
 Branch: `feat/m2-recommender-core`
-- [ ] **First:** property test (`hypothesis`). For random catalogs and exclusions, with a mocked LLM returning banned / unknown / duplicate / non-shortlist IDs, no result ever violates the constraints
-- [ ] NumPy index loaded from the Catalog snapshot, with periodic refresh
-- [ ] `search_dishes`: filter (exclusions, session tags, already shown) → score (cosine + tags + long-term prefs + novelty) → top 10
-- [ ] Output validator (unique shortlist IDs, re-check exclusions, one per restaurant) + score-order fallback
-- [ ] Sessions + `session_event` in the Recommender schema
-- [ ] `UNAVAILABLE` when Profile or Catalog can't be reached
-- [ ] Benchmark: < 100 ms on 10k dishes, without the LLM
-- [ ] Langfuse client wired in (no-op in tests)
+
+Status: built, reviewed and tested locally (tests use throwaway schemas and fakes for Catalog and Profile). The benchmark (10,000 dishes x 1024 dimensions, 733 eligible) has a median of 3.0 ms for retrieval and scoring (limit 100 ms). The hypothesis property test passes. Not yet done: the Recommender migration has not been applied to the real local database, and Catalog, Profile and Recommender have not been hand-tested together through the web proxy.
+
+- [x] **First:** property test (`hypothesis`). For random catalogs and exclusions, with a mocked LLM returning banned / unknown / duplicate / non-shortlist IDs, no result ever violates the constraints
+- [x] NumPy index loaded from the Catalog snapshot, with periodic refresh
+- [x] `search_dishes`: filter (exclusions, session tags, already shown) → score (cosine + tags + long-term prefs + novelty) → top 10
+- [x] Output validator (unique shortlist IDs, re-check exclusions, one per restaurant) + score-order fallback
+- [x] Sessions + `session_event` in the Recommender schema
+- [x] `UNAVAILABLE` when Profile or Catalog can't be reached
+- [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.0 ms)
+- [ ] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default is done; the Langfuse SDK comes in M3
 
 **Done when:** `POST /sessions` and `POST /sessions/{id}/suggestions` return valid dishes with no LLM at all (fallback path), and the property test passes.
 
@@ -99,7 +102,7 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
 - [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
-- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
+- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
 - [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
 - [ ] E2E smoke against the deployed app
 

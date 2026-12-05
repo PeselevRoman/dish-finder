@@ -85,7 +85,7 @@ flowchart LR
 
 **Ownership and data flow**
 - Each service reads only its own database schema; cross-service data goes over HTTP.
-- The Recommender loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index at startup and refreshes it periodically. Catalog and Profile remain the sources of truth.
+- The Recommender loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index on first use and refreshes it every 5 minutes (a failed refresh keeps the old index for up to 15 minutes, then requests get `UNAVAILABLE`). Catalog and Profile remain the sources of truth.
 - Mock orders go through the Recommender, which checks the dish was shown and is still eligible, fetches canonical dish data from Catalog, then asks Profile to save the order and update preferences in one transaction.
 
 **Embeddings:** one fixed, versioned embedding model for dishes and user text. The model is Amazon Titan Text Embeddings V2 on Bedrock (1024 dimensions, normalized). The seed stores the model identifier with each vector. A session's want vector starts from the demo user's favorite-dish embeddings and is updated by feedback and free text.
@@ -229,8 +229,8 @@ erDiagram
 | `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source (`onboarding` / `settings` / `feedback`) | Profile |
 | `preferable` | user_id, type (`dish` / `tag` / `restaurant`), value, weight | Profile |
 | `order` | id, user_id, dish_id, created_at, mock=true | Profile |
-| `session` | id, user_id, want_vec, required/excluded/preferred tags, shown_dish_ids, status | Recommender |
-| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`), payload, created_at | Recommender |
+| `session` | id, user_id, want_vec, required_tags, excluded_tags, preferred_tags (stored as `group:value`), shown_dish_ids, status (starts as `active`) | Recommender |
+| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`, `suggestions`), payload, created_at | Recommender |
 
 **M1 HTTP endpoints.** Catalog: `GET /restaurants`, `GET /restaurants/{id}`, `GET /dishes`, `GET /dishes/{id}`, `GET /snapshot` (published dishes with tags and embeddings). Profile: `GET /profile`, `PUT /profile/favorites`, `POST /profile/hard-prefs`, `DELETE /profile/hard-prefs/{id}`, `POST /profile/preferables` (types `tag` and `restaurant` only), `POST /profile/reset`.
 
