@@ -89,11 +89,13 @@ def test_required_tag_on_no_dish_leaves_nothing_and_excluded_one_changes_nothing
 
 
 def test_cosine_orders_by_want_vector():
-    idx = _index([_dish(1, emb=(1.0, 0.0)), _dish(2, emb=(0.0, 1.0)), _dish(3, emb=(1.0, 1.0))])
+    idx = _index(
+        [_dish(1, 1, emb=(1.0, 0.0)), _dish(2, 2, emb=(0.0, 1.0)), _dish(3, 3, emb=(1.0, 1.0))]
+    )
     res = search(idx, _ctx(want=np.array([0.0, 5.0], dtype=np.float32)))
     assert [c.dish_id for c in res] == [2, 3, 1]
     assert res[0].score == pytest.approx(W_COSINE)
-    assert res[0].restaurant_id == 1
+    assert res[0].restaurant_id == 2
 
 
 def test_zero_or_mismatched_want_vector_does_not_raise():
@@ -131,12 +133,26 @@ def test_long_term_weights_raise_score_and_stay_bounded():
 
 
 def test_ties_break_by_dish_id():
-    idx = _index([_dish(9), _dish(3), _dish(5)])
+    idx = _index([_dish(9, 1), _dish(3, 2), _dish(5, 3)])
     assert [c.dish_id for c in search(idx, _ctx())] == [3, 5, 9]
 
 
 def test_search_returns_at_most_limit():
-    idx = _index([_dish(i) for i in range(1, 8)])
+    idx = _index([_dish(i, i) for i in range(1, 8)])
     assert len(search(idx, _ctx(), limit=3)) == 3
     assert len(search(idx, _ctx())) == 7
     assert [c.dish_id for c in search(idx, _ctx(shown=range(1, 8)))] == []
+
+
+def test_shortlist_keeps_only_the_best_dish_per_restaurant():
+    dishes = [_dish(i, 1, emb=(1.0, 0.01 * i)) for i in range(1, 12)]
+    dishes += [_dish(100 + r, r, emb=(0.0, 1.0)) for r in range(2, 7)]
+    idx = _index(dishes)
+    res = search(idx, _ctx(want=np.array([1.0, 0.0], dtype=np.float32)))
+    assert [c.restaurant_id for c in res] == [1, 2, 3, 4, 5, 6]
+    assert [c.dish_id for c in res] == [1, 102, 103, 104, 105, 106]
+
+
+def test_shortlist_restaurant_ties_break_by_dish_id():
+    idx = _index([_dish(9, 1), _dish(3, 1), _dish(5, 2)])
+    assert [c.dish_id for c in search(idx, _ctx())] == [3, 5]

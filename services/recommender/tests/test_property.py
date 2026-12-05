@@ -156,8 +156,9 @@ def test_constraint_guarantee(scenario):
             and d["id"] not in ctx.shown
         )
 
-    if any(eligible(d) for d in dishes):
-        assert result
+    # liveness, computed from the raw dishes: one pick per eligible restaurant, up to count
+    eligible_restaurants = {d["restaurant_id"] for d in dishes if eligible(d)}
+    assert len(result) == min(count, len(eligible_restaurants))
 
 
 def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
@@ -179,6 +180,11 @@ def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:
 
 
 def test_strategies_produce_eligible_dishes_and_hostile_ids():
+    """Generator coverage.
+
+    Hypothesis draws literals harvested from imported project modules, so derandomized tests
+    can change when imports change.
+    """
     seen = {"total": 0, "eligible": 0}
 
     @settings(max_examples=100, deadline=None, derandomize=True, database=None)
