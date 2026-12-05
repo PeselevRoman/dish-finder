@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     snapshot_timeout: float = 15.0
     index_ttl_seconds: float = 300.0
     index_max_stale_seconds: float = 900.0
+    bedrock_llm_model_id: str = ""
+    aws_region: str | None = None
+    agent_timeout_seconds: float = 2.5
+    max_agent_questions: int = 3
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str | None = None
 
 
 @lru_cache
