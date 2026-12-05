@@ -108,3 +108,31 @@ def test_intent_empty_or_non_dict_none():
     assert parse_intent_output({}) is None
     assert parse_intent_output(None) is None
     assert parse_intent_output([1]) is None
+
+
+SPACED = {
+    "required_tags": ["temperature: hot_dish", "weight: light"],
+    "excluded_tags": [],
+    "preferred_tags": [],
+}
+
+
+def test_intent_real_model_output_with_spaces_after_colon():
+    i = parse_intent_output(SPACED)
+    assert i == Intent(
+        frozenset({"temperature:hot_dish", "weight:light"}), frozenset(), frozenset()
+    )
+
+
+@pytest.mark.parametrize(
+    "raw", ["Temperature : Hot_Dish ", "TEMPERATURE:HOT_DISH", " temperature :hot_dish"]
+)
+def test_intent_normalizes_case_and_colon_spacing(raw):
+    i = parse_intent_output({"required_tags": [raw]})
+    assert i is not None and i.required == frozenset({"temperature:hot_dish"})
+
+
+def test_intent_still_invalid_after_normalization_is_dropped():
+    i = parse_intent_output({"required_tags": ["weight:", "weight: light", 5]})
+    assert i is not None and i.required == frozenset({"weight:light"})
+    assert parse_intent_output({"required_tags": ["weight:"]}) is None

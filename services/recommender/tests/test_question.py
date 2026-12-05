@@ -43,6 +43,29 @@ def test_five_of_ten_beats_two():
     assert q == Question(tag="weight:light", text="Something light?")
 
 
+def test_non_ingredient_beats_perfect_ingredient_split():
+    idx, cands = _build(
+        _merge(_with(10, "ingredient", "garlic", 5), _with(10, "cuisine", "thai", 3))
+    )
+    assert _ask(idx, cands).tag == "cuisine:thai"
+    idx, cands = _build(
+        _merge(_with(10, "ingredient", "garlic", 5), _with(10, "weight", "light", 4))
+    )
+    assert _ask(idx, cands).tag == "weight:light"
+
+
+def test_ingredient_asked_when_no_other_group_splits():
+    idx, cands = _build(
+        _merge(_with(10, "ingredient", "garlic", 2), _with(10, "weight", "light", 10))
+    )
+    q = _ask(idx, cands)
+    assert q == Question(tag="ingredient:garlic", text="Would you like garlic in it?")
+    idx, cands = _build(
+        _merge(_with(10, "ingredient", "garlic", 5), _with(10, "cuisine", "thai", 3))
+    )
+    assert _ask(idx, cands, asked={"cuisine:thai"}).tag == "ingredient:garlic"
+
+
 def test_closeness_to_five_decides():
     idx, cands = _build(_merge(_with(10, "cuisine", "thai", 4), _with(10, "weight", "light", 2)))
     assert _ask(idx, cands).tag == "cuisine:thai"

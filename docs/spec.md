@@ -108,7 +108,7 @@ flowchart LR
 |---|---|---|
 | `get_context` | Loads the profile, exclusions and session state. If Profile or Catalog is down, returns `UNAVAILABLE`; exclusions are never skipped to keep the helper running | Profile, Catalog |
 | `search_dishes` | Embedding retrieval → filter → score → top 10 candidates (see below) | Index |
-| `best_question` | Returns the tags whose yes/no split of the candidates is closest to 50/50 | Index |
+| `best_question` | Returns the tag whose yes/no split of the candidates is closest to 50/50; ingredient questions are asked only when no other group splits the candidates | Index |
 | `never_show` | Saves a persistent ban | Profile |
 | `record_feedback` | Records 👍/👎 and answers in the session | Recommender DB |
 
@@ -148,7 +148,7 @@ flowchart LR
 - `POST /sessions/{id}/suggestions`: optional body `{free_text, ask}`. `free_text` is at most 300 characters; blank counts as absent.
 - `POST /sessions/{id}/answers`: body `{tag, answer}` with `answer` `yes` or `no`. A tag that is not the pending question is a domain error.
 - Every response carries `kind` (`suggestions`, `question`, `rephrase`) and `source` (`agent`, `fallback`). `source` is meaningful only for a `suggestions` response that contains dishes (`agent`: the LLM chose at least one of them; `fallback`: score order, because the LLM failed, was off, or none of its picks passed validation) and for a question the agent asked. A `rephrase` or exhausted response carries the default `"fallback"`, and the UI must not read it. A question the user asked for (`ask: true`) involves no LLM decision, although it also reports `source: "agent"`. A `question` response has `question: {tag, text}` and no dishes. A `rephrase` response has no dishes and a message; the session is unchanged.
-- LLM calls are traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and optionally `LANGFUSE_HOST`) are set, and are a no-op otherwise. Each generation records the prompt version (`m3-v1`) and token usage. Cost in dollars is computed in M6. The prompts contain no exclusion data.
+- LLM calls are traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and optionally `LANGFUSE_HOST`) are set, and are a no-op otherwise. Each generation records the prompt version (`m3-v2`) and token usage. Cost in dollars is computed in M6. The prompts contain no exclusion data.
 - The web proxy allows the Recommender 10 s (other services keep the default), because free text makes two LLM calls.
 
 **Why this is RAG**

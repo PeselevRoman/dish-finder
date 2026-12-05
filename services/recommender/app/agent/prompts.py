@@ -12,7 +12,7 @@ from app.agent.llm import ToolSpec
 from app.domain import Candidate, Context
 from app.index import CatalogIndex
 
-PROMPT_VERSION = "m3-v1"
+PROMPT_VERSION = "m3-v2"
 
 TOP_TASTE_TAGS = 5
 
@@ -142,7 +142,8 @@ def build_intent_prompt(free_text: str) -> tuple[str, str]:
     )
     system = (
         "You map a user's food wish to tags. Call the tool `set_intent`. Tags have the form "
-        "group:value and must come from the list below, spelled exactly.\n"
+        "group:value and must come from the list below, spelled exactly. Write each tag as exactly "
+        "`group:value`, lowercase, with no spaces (for example `weight:light`).\n"
         "- required_tags: the dish must have them. excluded_tags: the dish must not have them. "
         "preferred_tags: nice to have.\n"
         "- A tag may appear in only one list. Leave a list empty if nothing fits. Do not guess.\n"

@@ -9,13 +9,16 @@ from app.suggest import pick_suggestions
 from tests.conftest import (
     FakeEmbedder,
     FakeLlm,
+    Fakes,
     RecordingTracer,
+    dish,
     graph_fakes,
     intent,
     make_runner,
     recommend,
     session_state,
 )
+from tests.helpers import make_snapshot
 
 LIGHT = {2, 3, 5, 7}
 
@@ -248,3 +251,30 @@ def test_failed_llm_call_is_still_one_generation():
     assert result.source == "fallback"
     assert len(tracer.generations) == 1
     assert tracer.generations[0].prompt_version == PROMPT_VERSION
+
+
+def test_spaced_model_tags_are_normalized_not_rephrase():
+    raw = {
+        "required_tags": ["temperature: hot_dish", "weight: light"],
+        "excluded_tags": [],
+        "preferred_tags": [],
+    }
+    both = {"temperature": ["hot_dish"], "weight": ["light"]}
+    dishes = [
+        dish(1, 1, [1.0, 0.0], tags=both),
+        dish(2, 2, [0.9, 0.1], tags={"weight": ["light"]}),
+        dish(3, 3, [0.5, 0.5], tags={"temperature": ["hot_dish"]}),
+        dish(4, 4, [0.4, 0.6], tags=both),
+    ]
+    llm = FakeLlm(raw, recommend(1, 2, 3, 4))
+    fakes = Fakes(snapshot=make_snapshot(dishes), llm=llm, embedder=FakeEmbedder(vector=(0.0, 1.0)))
+
+    result = make_runner(fakes).run(
+        session_state(), AgentRequest(free_text="something warm and not heavy")
+    )
+
+    assert [c.tool for c in llm.calls] == ["set_intent", "respond"]
+    assert result.kind == "suggestions"
+    assert result.state.required == frozenset({"temperature:hot_dish", "weight:light"})
+    assert set(_ids(result)) <= {1, 4}
+    assert _ids(result)

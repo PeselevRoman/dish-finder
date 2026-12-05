@@ -59,7 +59,7 @@ Branch: `feat/m3-agent`
 
 Built and tested with a fake LLM, fake embedder and fake tracer (no Bedrock, no Langfuse, no network). Not yet run for real: the hand steps at the end of this section.
 - [x] Graph: `get_context` → (free text? `parse_intent`) → `search_dishes` → agent (recommend or ask) → validate / `best_question` → respond
-- [x] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims; no exclusion data (prompt version `m3-v1`)
+- [x] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims; no exclusion data (prompt version `m3-v2`)
 - [x] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly (no LLM call); agent questions capped at 3 per session
 - [x] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector (only when model id and dimensions match the catalog); unmappable, a parse failure or no LLM → `kind: "rephrase"`
 - [x] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs), soft score effect only, and returns the next set. Migration `0002` is written and tested on a throwaway schema; applied to the real `recommender` schema on 2026-12-05 (revision 0002, five new columns, no sessions existed)

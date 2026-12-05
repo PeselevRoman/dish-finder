@@ -1,8 +1,11 @@
 """Strict parsing of LLM tool output. Everything from the model is untrusted input."""
 
+import re
 from dataclasses import dataclass
 
 from app.tags import parse_tag
+
+_COLON_SPACES = re.compile(r"\s*:\s*")
 
 MAX_PICKS = 4
 MAX_REASON_CHARS = 200
@@ -64,7 +67,7 @@ def _tags(raw: object) -> set[str]:
         if not isinstance(item, str):
             continue
         try:
-            out.add(parse_tag(item))
+            out.add(parse_tag(_COLON_SPACES.sub(":", item.strip().lower())))
         except ValueError:
             continue
     return out

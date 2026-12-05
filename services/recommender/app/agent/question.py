@@ -68,16 +68,23 @@ def best_question(
     n = len(rows)
     blocked = set(asked) | set(required) | set(excluded)
 
-    best_key: tuple[int, int, str] | None = None
-    best_tag: str | None = None
-    for tag, col in index.tag_columns.items():
-        count = int(counts[col])
-        if tag in blocked or not 0 < count < n:
-            continue
-        group = tag.partition(":")[0]
-        key = (abs(count - TARGET_COUNT), _PRIORITY.get(group, len(_PRIORITY)), tag)
-        if best_key is None or key < best_key:
-            best_key, best_tag = key, tag
+    def pick(*, ingredient: bool) -> str | None:
+        best_key: tuple[int, int, str] | None = None
+        best_tag: str | None = None
+        for tag, col in index.tag_columns.items():
+            count = int(counts[col])
+            if tag in blocked or not 0 < count < n:
+                continue
+            group = tag.partition(":")[0]
+            if (group == "ingredient") != ingredient:
+                continue
+            key = (abs(count - TARGET_COUNT), _PRIORITY.get(group, len(_PRIORITY)), tag)
+            if best_key is None or key < best_key:
+                best_key, best_tag = key, tag
+        return best_tag
+
+    # Ingredient questions are asked only when no other group splits the candidates.
+    best_tag = pick(ingredient=False) or pick(ingredient=True)
     if best_tag is None:
         return None
     return Question(tag=best_tag, text=question_text(best_tag))

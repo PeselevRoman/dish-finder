@@ -141,7 +141,7 @@ curl -X POST http://localhost:3000/api/recommender/sessions/<id>/answers -H 'con
 
 Each LLM call has a 2.5 s limit (`AGENT_TIMEOUT_SECONDS`) and no retries. The free-text embedding has a 1 s limit (`EMBED_TIMEOUT_SECONDS`). The web proxy gives the Recommender 10 s, because free text makes two LLM calls.
 
-**Langfuse (optional).** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and `LANGFUSE_HOST` if you do not use the default) in `.env` to trace every LLM call with the prompt version (`m3-v1`) and token counts. Without the keys, tracing is a no-op. A Langfuse failure never fails a request.
+**Langfuse (optional).** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and `LANGFUSE_HOST` if you do not use the default) in `.env` to trace every LLM call with the prompt version (`m3-v2`) and token counts. Without the keys, tracing is a no-op. A Langfuse failure never fails a request.
 
 **Latency probe.** This calls Bedrock, so run it only on purpose. From `services/recommender`:
 
