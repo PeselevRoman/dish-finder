@@ -36,7 +36,7 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 ## Non-negotiable rules
 
 1. **Exclusions are enforced in code, never by the LLM.** Filter before the agent, re-validate after it. The agent only chooses among the shortlist it was given.
-2. **Validate every LLM output** with Pydantic: only unique shortlist IDs, re-check exclusions and already-shown dishes, at most one dish per restaurant per set. Timeout (2.5 s), bad JSON or bad IDs → deterministic score-order fallback.
+2. **Validate every LLM output** with Pydantic: only unique shortlist IDs, re-check exclusions and already-shown dishes, at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist. Timeout (2.5 s), bad JSON or bad IDs → deterministic score-order fallback.
 3. **Fail closed.** If Profile or Catalog is unreachable, return `UNAVAILABLE`. Never serve results without the exclusions.
 4. **Service boundaries.** A service reads and writes only its own schema. Cross-service data goes over HTTP. No cross-schema queries and no cross-service foreign keys.
 5. **Closed tag vocabulary.** Tags are Pydantic enums (see the spec, §5). Anything outside the vocabulary is rejected, never stored.
@@ -69,10 +69,10 @@ Run locally with no Docker. Services use ports 8001-8003 and the web app uses 30
 (cd web && npm ci && cp .env.example .env.local)
 
 # run, one terminal each
-# (catalog and profile read DATABASE_URL from the root .env; the recommender does not use the database yet)
+# (all three services read DATABASE_URL from the root .env; the recommender also calls Catalog and Profile over HTTP)
 cd services/catalog     && uv run --env-file ../../.env uvicorn app.main:app --port 8001
 cd services/profile     && uv run --env-file ../../.env uvicorn app.main:app --port 8002
-cd services/recommender && uv run uvicorn app.main:app --port 8003
+cd services/recommender && uv run --env-file ../../.env uvicorn app.main:app --port 8003
 cd web && npm run dev
 
 # check: each should return {"status":"ok",...} through the web proxy
@@ -106,14 +106,27 @@ psql "$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" -v ON_ERROR_STOP=1 -f in
 ### Migrations and tests
 
 ```
-# create the tables (from each service dir; both read DATABASE_URL from the root .env)
+# create the tables (from each service dir; all read DATABASE_URL from the root .env)
 cd services/catalog && uv run --env-file ../../.env alembic upgrade head
 cd services/profile && uv run --env-file ../../.env alembic upgrade head
+cd services/recommender && uv run --env-file ../../.env alembic upgrade head
 
-# tests, per project: libs/common, libs/embeddings, services/catalog, services/profile
+# tests, per project: libs/common, libs/embeddings, services/catalog, services/profile, services/recommender
 # (they use throwaway schemas in the local database; ../../.env works from these directories)
 # services/catalog tests need the seed group first: `uv sync --group seed` (test_cli.py imports pyarrow)
 uv run --env-file ../../.env pytest
+# services/recommender: the hypothesis property test runs with the normal suite; the 10k-dish benchmark is skipped by default, run it with:
+cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tests/test_benchmark.py --benchmark-only -q
+```
+
+### Recommender (local)
+
+`POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`) and `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that, each with a template `reason`; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and the migration above applied.
+
+```
+curl -X POST http://localhost:3000/api/recommender/sessions -H 'content-type: application/json' -d '{"required_tags": ["diet:vegetarian"]}'
+curl -X POST http://localhost:3000/api/recommender/sessions/<id>/suggestions
+# -> {"suggestions": [{"id", "name", "restaurant_id", "restaurant_name", "price", "description", "tags", "reason", "score"}], "exhausted": false, "message": null}
 ```
 
 ### Seed (Catalog)

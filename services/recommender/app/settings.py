@@ -1,0 +1,17 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    catalog_url: str = "http://localhost:8001"
+    profile_url: str = "http://localhost:8002"
+    http_timeout: float = 2.0
+    snapshot_timeout: float = 15.0
+    index_ttl_seconds: float = 300.0
+    index_max_stale_seconds: float = 900.0
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
