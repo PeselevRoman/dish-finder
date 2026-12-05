@@ -102,7 +102,7 @@ Nodes and routes:
 
 ### Prompts (`app/agent/prompts.py`)
 
-`PROMPT_VERSION = "m3-v1"` (bumped on any prompt change; recorded on every trace). Two prompts, each a system text plus a builder for the user text.
+`PROMPT_VERSION = "m3-v2"` (bumped on any prompt change; recorded on every trace). Two prompts, each a system text plus a builder for the user text.
 
 Agent input (spec §5): the 10 candidates as `id: name, restaurant, price: tags`; session intent (required, excluded, preferred tags, free text); feedback so far (answers as "yes: weight:light", dish names already shown); long-term taste summary (favorite dish names, top positive tag weights). Output (forced tool `respond`): `{action: "recommend", picks: [{id, reason}]}` with exactly the requested count of picks or `{action: "ask"}`. Rules in the system text: reasons may cite only fields in the prompt, one short sentence, no global claims ("best in town"), never mention hidden dishes or exclusions; choose only listed ids; ask only if the candidates are too spread to recommend well (typical for a user with no favorites and no feedback). The exclusions are never in the prompt (spec).
 
