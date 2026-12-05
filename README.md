@@ -36,7 +36,7 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 ## Non-negotiable rules
 
 1. **Exclusions are enforced in code, never by the LLM.** Filter before the agent, re-validate after it. The agent only chooses among the shortlist it was given.
-2. **Validate every LLM output** with Pydantic: only unique shortlist IDs, re-check exclusions and already-shown dishes, at most one dish per restaurant per set. Timeout (2.5 s), bad JSON or bad IDs → deterministic score-order fallback.
+2. **Validate every LLM output** with Pydantic: only unique shortlist IDs, re-check exclusions and already-shown dishes, at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist. Timeout (2.5 s), bad JSON or bad IDs → deterministic score-order fallback.
 3. **Fail closed.** If Profile or Catalog is unreachable, return `UNAVAILABLE`. Never serve results without the exclusions.
 4. **Service boundaries.** A service reads and writes only its own schema. Cross-service data goes over HTTP. No cross-schema queries and no cross-service foreign keys.
 5. **Closed tag vocabulary.** Tags are Pydantic enums (see the spec, §5). Anything outside the vocabulary is rejected, never stored.

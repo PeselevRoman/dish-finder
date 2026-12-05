@@ -115,7 +115,7 @@ flowchart LR
 **`search_dishes` in detail**
 1. **Filter (code):** remove dishes matching persistent exclusions (banned restaurant or dish, hated ingredient), session-required/excluded tags, and dishes already shown in this session.
 2. **Score (code):** `score = w1·cos(want_vec, dish_vec) + w2·tag_match(session) + w3·long_term_prefs + w4·novelty`, where novelty is a small bonus for restaurants the user hasn't ordered from.
-3. **Return** the top 10 eligible candidates.
+3. **Return** 10 eligible candidates: the best dish of each restaurant first, filled up to 10 with the next-best dishes.
 
 **Agent node** (one LLM call per user action)
 
@@ -133,7 +133,7 @@ flowchart LR
 - **Not given to the LLM:** the other dishes (too large, already ranked out) and the exclusions (already removed).
 
 **Validate (code)**
-- Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set.
+- Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist.
 - On timeout (2.5 s), invalid JSON or invalid IDs, fall back to score order.
 - **The agent never decides eligibility.**
 - Return 2 suggestions initially and 3–4 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
