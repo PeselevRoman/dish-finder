@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { proxyRequest } from "./proxy";
+import { proxyRequest, timeoutFor } from "./proxy";
 
 const env = {
   CATALOG_URL: "http://catalog:8000",
@@ -15,6 +15,38 @@ function okFetch() {
     }),
   );
 }
+
+describe("timeoutFor", () => {
+  it("gives the recommender 10 s and the other services 3 s", () => {
+    expect(timeoutFor("recommender")).toBe(10000);
+    expect(timeoutFor("catalog")).toBe(3000);
+    expect(timeoutFor("profile")).toBe(3000);
+  });
+
+  it("uses the per-service timeout for the fetch signal and lets deps.timeoutMs win", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    try {
+      await proxyRequest(new Request("http://x/api/recommender/h"), "recommender", ["h"], {
+        fetch: okFetch(),
+        env,
+      });
+      expect(spy).toHaveBeenLastCalledWith(10000);
+      await proxyRequest(new Request("http://x/api/catalog/h"), "catalog", ["h"], {
+        fetch: okFetch(),
+        env,
+      });
+      expect(spy).toHaveBeenLastCalledWith(3000);
+      await proxyRequest(new Request("http://x/api/recommender/h"), "recommender", ["h"], {
+        fetch: okFetch(),
+        env,
+        timeoutMs: 42,
+      });
+      expect(spy).toHaveBeenLastCalledWith(42);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
 
 describe("proxyRequest", () => {
   it("rejects unknown service names with 404 NOT_FOUND problem+json", async () => {
