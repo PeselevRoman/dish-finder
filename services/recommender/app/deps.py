@@ -82,9 +82,7 @@ def build_embedder(
 def get_agent_runner() -> AgentRunner:
     s = get_settings()
     # The Bedrock embedder creates its AWS client on first use, so nothing runs at startup.
-    embedder = (
-        BedrockEmbeddingProvider(region_name=s.aws_region) if s.bedrock_llm_model_id else None
-    )
+    embedder = build_embedder(s) if s.bedrock_llm_model_id else None
     return AgentRunner(
         AgentDeps(
             provider=get_index_provider(),

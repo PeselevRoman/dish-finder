@@ -1,6 +1,8 @@
 import uuid
 
 import pytest
+from dish_common import UnavailableError
+from dish_embeddings import EmbeddingError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -315,19 +317,20 @@ def test_embedder_is_bounded_and_lazy():
     s = Settings(bedrock_llm_model_id="m", aws_region="eu-west-1", agent_timeout_seconds=2.5)
     emb = build_embedder(s, factory)
     assert made == []  # nothing built until first use
-    with pytest.raises(Exception):  # noqa: B017 - EmbeddingError wrapping the fake failure
+    with pytest.raises(EmbeddingError):
         emb.embed_query("x")
     ((service, region, config),) = made
     assert (service, region) == ("bedrock-runtime", "eu-west-1")
     assert config.read_timeout == 2.5 and config.connect_timeout == 1.0
     assert config.retries["max_attempts"] == 0
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(EmbeddingError):
         emb.embed_query("y")
     assert len(made) == 1
 
 
-def test_building_the_runner_makes_no_boto_client(monkeypatch):
+def test_real_runner_uses_the_bounded_lazy_embedder(monkeypatch):
     import boto3
+    from dish_embeddings.bedrock_provider import BedrockEmbeddingProvider
 
     from app import deps
 
@@ -335,12 +338,54 @@ def test_building_the_runner_makes_no_boto_client(monkeypatch):
         raise AssertionError("boto client constructed")
 
     monkeypatch.setattr(boto3, "client", boom)
-    monkeypatch.setenv("BEDROCK_LLM_MODEL_ID", "")
+    monkeypatch.setenv("BEDROCK_LLM_MODEL_ID", "some-model")
+    monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "1.75")
     deps.get_settings.cache_clear()
     deps.get_agent_runner.cache_clear()
     try:
-        assert deps.get_agent_runner() is not None
-        assert deps.build_embedder(deps.get_settings()) is not None
+        embedder = deps.get_agent_runner()._deps.embedder
+        assert isinstance(embedder, BedrockEmbeddingProvider)
+        client = embedder._client
+        assert isinstance(client, deps._LazyBedrockClient)  # boto3.client was not called
+        made = []
+
+        def factory(service, region_name, config):
+            made.append(config)
+            raise RuntimeError("stop")
+
+        client._factory = factory
+        with pytest.raises(EmbeddingError):
+            embedder.embed_query("x")
+        assert made[0].read_timeout == 1.75
+        assert made[0].retries["max_attempts"] == 0
     finally:
         deps.get_settings.cache_clear()
         deps.get_agent_runner.cache_clear()
+
+
+def test_unavailable_graph_on_answers_leaves_answer_pending(gapi, monkeypatch):
+    from app.agent.graph import AgentRunner
+
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    before, n = _cols(gapi, sid), len(_events(gapi))
+
+    def down(self, state, request):
+        raise UnavailableError("down")
+
+    monkeypatch.setattr(AgentRunner, "run", down)
+    r = _answer(gapi, sid, tag, "yes")
+    assert r.status_code == 503
+    assert _cols(gapi, sid) == before and len(_events(gapi)) == n
+    assert before["pending_question"] == tag
+
+
+def test_exhausted_suggestions_writes_nothing(gapi):
+    sid = _new(gapi)
+    with Session(gapi.engine) as db:
+        db.get(SessionRow, uuid.UUID(sid)).shown_dish_ids = [d["id"] for d in GRAPH_DISHES]
+        db.commit()
+    before = _cols(gapi, sid)
+    body = _post(gapi, sid).json()
+    assert body["exhausted"] is True
+    assert _cols(gapi, sid) == before and _events(gapi) == []

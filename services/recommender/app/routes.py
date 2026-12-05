@@ -103,7 +103,10 @@ def _finish(
         )
     if result.exhausted:
         # An answer that took effect is kept even when nothing is left to show.
-        db.commit() if answered else db.rollback()
+        if answered:
+            db.commit()
+        else:
+            db.rollback()
         return SuggestionsOut(suggestions=[], exhausted=True, message=EXHAUSTED_MESSAGE)
 
     st = result.state
