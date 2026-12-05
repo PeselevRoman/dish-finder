@@ -6,10 +6,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.agent.graph import AgentDeps, AgentRunner
 from app.clients import CatalogClient, HardPref, ProfileClient, ProfileData
-from app.deps import get_index_provider, get_profile_client
+from app.deps import get_agent_runner, get_index_provider, get_profile_client
 from app.models import SessionEvent, SessionRow
 from app.provider import IndexProvider
+from app.tracing import NoopTracer
 from tests.conftest import Api, dish
 from tests.helpers import make_snapshot
 
@@ -226,7 +228,7 @@ def test_failure_after_row_lock_rolls_back_everything(api, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("app.routes.pick_suggestions", boom)
+    monkeypatch.setattr("app.agent.graph.pick_suggestions", boom)
     with pytest.raises(RuntimeError):
         api.client.post(f"/sessions/{sid}/suggestions")
     assert _row(api, sid).shown_dish_ids == before
@@ -255,8 +257,14 @@ def test_one_event_written_per_nonempty_set(api):
         events = s.scalars(select(SessionEvent).order_by(SessionEvent.id)).all()
     assert len(events) == 2
     assert all(e.type == "suggestions" for e in events)
-    assert events[0].payload == {"dish_ids": [x["id"] for x in first["suggestions"]]}
-    assert events[1].payload == {"dish_ids": [x["id"] for x in second["suggestions"]]}
+    assert events[0].payload == {
+        "dish_ids": [x["id"] for x in first["suggestions"]],
+        "source": "fallback",
+    }
+    assert events[1].payload == {
+        "dish_ids": [x["id"] for x in second["suggestions"]],
+        "source": "fallback",
+    }
 
 
 def test_one_dish_per_restaurant_in_a_set(api):
@@ -320,6 +328,8 @@ def test_full_path_over_real_clients_and_mock_transport(api):
     overrides = api.client.app.dependency_overrides
     overrides[get_index_provider] = lambda: provider
     overrides[get_profile_client] = lambda: profile_client
+    runner = AgentRunner(AgentDeps(provider, profile_client, None, None, NoopTracer()))
+    overrides[get_agent_runner] = lambda: runner
 
     body = _suggest(api, _new(api))
     ids = [s["id"] for s in body["suggestions"]]

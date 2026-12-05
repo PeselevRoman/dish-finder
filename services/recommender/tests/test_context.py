@@ -133,3 +133,15 @@ def test_bad_or_unknown_preferable_is_ignored():
     ctx = build_context(idx, profile, _tags(), None, [])
     assert ctx.long_term.restaurant_weights == {}
     assert ctx.long_term.tag_weights == {}
+
+
+def test_build_context_passes_session_tag_weights():
+    idx = _index([_dish(1, [1.0, 0.0])])
+    ctx = build_context(idx, _profile(), _tags(), None, [], {"weight:light": 1.0})
+    assert dict(ctx.session_tag_weights) == {"weight:light": 1.0}
+
+
+def test_build_context_session_tag_weights_default_empty():
+    idx = _index([_dish(1, [1.0, 0.0])])
+    assert dict(build_context(idx, _profile(), _tags(), None, []).session_tag_weights) == {}
+    assert dict(build_context(idx, _profile(), _tags(), None, [], None).session_tag_weights) == {}

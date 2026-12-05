@@ -1,7 +1,7 @@
 """Build the per-request Context from the index, the profile and session input."""
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import numpy as np
 from dish_common import UnavailableError
@@ -49,6 +49,7 @@ def build_context(
     tags: SessionTags,
     want_vec: np.ndarray | None,
     shown: Iterable[int],
+    session_tag_weights: Mapping[str, float] | None = None,
 ) -> Context:
     banned_restaurants: set[int] = set()
     banned_dishes: set[int] = set()
@@ -84,4 +85,5 @@ def build_context(
         LongTerm(tag_weights, restaurant_weights),
         vec,
         frozenset(shown),
+        dict(session_tag_weights or {}),
     )

@@ -50,18 +50,27 @@ Status: built, reviewed, and run for real on the local database (2026-12-05): th
 - [x] Sessions + `session_event` in the Recommender schema
 - [x] `UNAVAILABLE` when Profile or Catalog can't be reached
 - [x] Benchmark: < 100 ms on 10k dishes, without the LLM (median 3.1 ms)
-- [ ] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default is done; the Langfuse SDK comes in M3
+- [x] Langfuse client wired in (no-op in tests): the tracer interface with a no-op default came in M2; the real Langfuse SDK came in M3 (real SDK in code; not yet verified against a real Langfuse)
 
 **Done when:** `POST /sessions` and `POST /sessions/{id}/suggestions` return valid dishes with no LLM at all (fallback path), and the property test passes.
 
-## M3: LangGraph agent, questions and free text ⬜
+## M3: LangGraph agent, questions and free text 🟨
 Branch: `feat/m3-agent`
-- [ ] Graph: `get_context` → (free text? `parse_intent`) → `search_dishes` → agent (recommend or ask) → validate / `best_question` → respond
-- [ ] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims
-- [ ] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly
-- [ ] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector; unmappable → "please rephrase"
-- [ ] 2.5 s timeout; every call traced in Langfuse with the prompt version
-- [ ] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
+
+Built, reviewed and tested with a fake LLM, fake embedder and fake tracer (CI never calls Bedrock or Langfuse), then run for real on the local machine on 2026-12-05 (Haiku 4.5 on Bedrock, Titan V2 embeddings, Langfuse cloud). The first real run found two problems, both fixed and rerun: Haiku wrote tags with a space after the colon (`temperature: hot_dish`), which the strict parser rejected, so free text always asked to rephrase (the parser now normalizes the model's tags only, prompt `m3-v2`); and the cold-start question was an ingredient (`Would you like parsley in it?`), so ingredient questions now come only when no other group splits the candidates. Open for M6: price questions (`Something mid?`) are a weak opener, and the cost per session is at the edge of the target (see M6).
+- [x] Graph: `get_context` → (free text? `parse_intent`) → `search_dishes` → agent (recommend or ask) → validate / `best_question` → respond
+- [x] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims; no exclusion data (prompt version `m3-v2`)
+- [x] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly (no LLM call); agent questions capped at 3 per session
+- [x] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector (only when model id and dimensions match the catalog); unmappable, a parse failure or no LLM → `kind: "rephrase"`
+- [x] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs), soft score effect only, and returns the next set. Migration `0002` is written and tested on a throwaway schema; applied to the real `recommender` schema on 2026-12-05 (revision 0002, five new columns, no sessions existed)
+- [x] 2.5 s timeout per LLM call, no retries; LLM failure on the agent step gives the score-order set with `source: "fallback"`
+- [x] Langfuse tracing code: real SDK when the keys are set, no-op otherwise, prompt version and token usage on each generation (traces from the hand test arrived in Langfuse: model, version `m3-v1`, input and output, token usage and a cost of about $0.003 per agent call)
+- [x] Web proxy: 10 s timeout for the Recommender only (free text makes two LLM calls)
+- [x] Latency probe script: `python -m app.agent.probe [--n 5]` (tested with a fake LLM; run against Bedrock once by hand, see the probe result below)
+- [x] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
+- [x] Haiku latency probe against the 2.5 s limit (by hand, 2026-12-05, `us.anthropic.claude-haiku-4-5-20251001-v1:0`, prompt `m3-v1`, 5 calls, 0 errors): p50 1.10 s, max 1.72 s (first call), limit 2.5 s: PASS. About 1,246 input and 106 to 141 output tokens per agent call
+- [x] Apply migration `0002` to the real `recommender` schema (by hand; done 2026-12-05, verified with `alembic current` and the column list)
+- [x] End-to-end hand test with the real LLM through the web proxy (2026-12-05): cold start asks a question (0.8 s); `ask: true` answers in 0.05 s with no LLM call; yes and no answers shift the next sets (mid-price, heavy); recommend sets of 2 then 3 come back in about 1.6 s with LLM reasons grounded in the dish fields, `source: agent`, no repeated dish; the 3-question cap falls back to score order; gibberish free text gives `rephrase`; a repeated answer gives 400; free text "something warm and not heavy" (after the parser fix) returns only hot, light dishes in 3.8 s (parse, embed and agent, limit 10 s). Traces were checked in Langfuse by the user. Test sessions were deleted afterwards
 
 **Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
 
@@ -88,7 +97,7 @@ Branch: `feat/m6-eval`
 - [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [ ] Tune prompt and scoring weights from the results; record them in the PR
 - [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
-- [ ] Check the cost per session in Langfuse (< $0.01 target)
+- [ ] Check the cost per session in Langfuse (< $0.01 target). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
 
 **Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
 
@@ -102,7 +111,7 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
 - [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
-- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
+- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender, plus the agent settings: `BEDROCK_LLM_MODEL_ID` and `AWS_REGION` (empty model id turns the agent off), the optional `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`, and, only to override the defaults, `AGENT_TIMEOUT_SECONDS` (2.5) and `EMBED_TIMEOUT_SECONDS` (1.0); today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
 - [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
 - [ ] Refresh backoff in `IndexProvider` when Catalog is down (today every request after the TTL retries, up to the 15 s snapshot timeout each)
 - [ ] E2E smoke against the deployed app

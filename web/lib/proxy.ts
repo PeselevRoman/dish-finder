@@ -12,6 +12,18 @@ export const SERVICE_ENV = {
 export type ServiceName = keyof typeof SERVICE_ENV;
 
 const DEFAULT_TIMEOUT_MS = 3000;
+
+/** Free text makes two LLM calls (up to 2.5 s each), so the recommender needs longer. */
+export const SERVICE_TIMEOUT_MS: Partial<Record<ServiceName, number>> = {
+  recommender: 10000,
+};
+
+export function timeoutFor(service: string): number {
+  return Object.hasOwn(SERVICE_TIMEOUT_MS, service)
+    ? SERVICE_TIMEOUT_MS[service as ServiceName]!
+    : DEFAULT_TIMEOUT_MS;
+}
+
 const DROPPED_REQUEST_HEADERS = new Set([
   "host",
   "connection",
@@ -84,7 +96,7 @@ export async function proxyRequest(
       method: request.method,
       headers,
       body,
-      signal: AbortSignal.timeout(deps.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(deps.timeoutMs ?? timeoutFor(service)),
     });
     const noBody = upstream.status === 204 || upstream.status === 304;
     return new Response(noBody ? null : upstream.body, {

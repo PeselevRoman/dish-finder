@@ -2,28 +2,35 @@ from typing import Annotated
 from uuid import UUID
 
 import numpy as np
-from dish_common import NotFoundError
+from dish_common import DomainError, NotFoundError
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.graph import EXHAUSTED_MESSAGE, AgentRunner
+from app.agent.state import AgentRequest, AgentResult, SessionState
 from app.clients import ProfileClient
-from app.context import build_context, want_vector
-from app.deps import get_db, get_index_provider, get_profile_client
-from app.domain import SessionTags
+from app.context import want_vector
+from app.deps import get_agent_runner, get_db, get_index_provider, get_profile_client
 from app.models import SessionEvent, SessionRow
 from app.provider import IndexProvider
 from app.reason import reason_for
-from app.schemas import SessionCreate, SessionOut, SuggestionOut, SuggestionsOut
-from app.suggest import pick_suggestions
-from app.tracing import get_tracer
+from app.schemas import (
+    AnswerRequest,
+    QuestionOut,
+    SessionCreate,
+    SessionOut,
+    SuggestionOut,
+    SuggestionsOut,
+    SuggestionsRequest,
+)
 
 router = APIRouter()
 DbDep = Annotated[Session, Depends(get_db)]
 ProviderDep = Annotated[IndexProvider, Depends(get_index_provider)]
 ProfileDep = Annotated[ProfileClient, Depends(get_profile_client)]
+RunnerDep = Annotated[AgentRunner, Depends(get_agent_runner)]
 USER_ID = 1
-EXHAUSTED_MESSAGE = "No more dishes match right now."
 
 
 def _session_out(row: SessionRow) -> SessionOut:
@@ -56,41 +63,90 @@ def create_session(
     return _session_out(row)
 
 
-@router.post("/sessions/{session_id}/suggestions", response_model=SuggestionsOut)
-def suggestions(
-    session_id: UUID, db: DbDep, provider: ProviderDep, profile_client: ProfileDep
-) -> SuggestionsOut:
+def _lock_session(db: Session, session_id: UUID) -> SessionRow:
     # Any exception before the commit leaves the transaction uncommitted: nothing is written.
     row = db.execute(
         select(SessionRow).where(SessionRow.id == session_id).with_for_update()
     ).scalar_one_or_none()
     if row is None:
         raise NotFoundError("session not found")
-    profile = profile_client.profile()
-    index = provider.get()
-    stored = np.asarray(row.want_vec, dtype=np.float32) if row.want_vec is not None else None
-    shown = list(row.shown_dish_ids)
-    ctx = build_context(
-        index,
-        profile,
-        SessionTags(
-            frozenset(row.required_tags),
-            frozenset(row.excluded_tags),
-            frozenset(row.preferred_tags),
-        ),
-        stored,
-        shown,
+    return row
+
+
+def _state_from_row(row: SessionRow) -> SessionState:
+    return SessionState(
+        required=frozenset(row.required_tags),
+        excluded=frozenset(row.excluded_tags),
+        preferred=frozenset(row.preferred_tags),
+        want_vec=np.asarray(row.want_vec, dtype=np.float32) if row.want_vec is not None else None,
+        shown=tuple(row.shown_dish_ids),
+        tag_weights=dict(row.tag_weights),
+        asked_tags=tuple(row.asked_tags),
+        agent_questions=row.agent_questions,
+        pending_question=row.pending_question,
+        intent_text=row.intent_text,
     )
-    count = 2 if not shown else 3
-    with get_tracer().span("search_dishes"):
-        picks = pick_suggestions(index, ctx, count)
-    if not picks:
+
+
+def _finish(
+    db: Session,
+    row: SessionRow,
+    result: AgentResult,
+    free_text: str | None,
+    answered: bool = False,
+) -> SuggestionsOut:
+    """Persist what the graph returned and build the response (shared by both routes)."""
+    if result.kind == "rephrase":
         db.rollback()
+        return SuggestionsOut(
+            suggestions=[], exhausted=False, message=result.message, kind="rephrase"
+        )
+    if result.exhausted:
+        # An answer that took effect is kept even when nothing is left to show.
+        if answered:
+            db.commit()
+        else:
+            db.rollback()
         return SuggestionsOut(suggestions=[], exhausted=True, message=EXHAUSTED_MESSAGE)
-    has_want = ctx.want_vec is not None
+
+    st = result.state
+    row.required_tags = sorted(st.required)
+    row.excluded_tags = sorted(st.excluded)
+    row.preferred_tags = sorted(st.preferred)
+    row.want_vec = [float(x) for x in st.want_vec] if st.want_vec is not None else None
+    row.intent_text = st.intent_text
+    row.tag_weights = dict(st.tag_weights)
+    row.shown_dish_ids = list(st.shown)
+    row.asked_tags = list(st.asked_tags)
+    row.pending_question = st.pending_question
+    row.agent_questions = st.agent_questions
+    if free_text is not None:
+        db.add(SessionEvent(session_id=row.id, type="free_text", payload={"text": free_text}))
+
+    if result.kind == "question":
+        q = result.question
+        assert q is not None
+        db.add(
+            SessionEvent(
+                session_id=row.id,
+                type="question",
+                payload={"tag": q.tag, "source": result.source},
+            )
+        )
+        db.commit()
+        return SuggestionsOut(
+            suggestions=[],
+            exhausted=False,
+            message=None,
+            kind="question",
+            source=result.source,  # type: ignore[arg-type]
+            question=QuestionOut(tag=q.tag, text=q.text),
+        )
+
+    has_want = result.ctx.want_vec is not None
     out = []
-    for c in picks:
-        meta = index.meta[c.dish_id]
+    for c in result.picks:
+        meta = result.index.meta[c.dish_id]
         out.append(
             SuggestionOut(
                 id=c.dish_id,
@@ -100,12 +156,55 @@ def suggestions(
                 price=meta.price,
                 description=meta.description,
                 tags=meta.tags,
-                reason=reason_for(meta, ctx, has_want=has_want),
+                reason=result.reasons.get(c.dish_id)
+                or reason_for(meta, result.ctx, has_want=has_want),
                 score=float(c.score),
             )
         )
-    ids = [c.dish_id for c in picks]
-    row.shown_dish_ids = shown + ids
-    db.add(SessionEvent(session_id=row.id, type="suggestions", payload={"dish_ids": ids}))
+    ids = [c.dish_id for c in result.picks]
+    db.add(
+        SessionEvent(
+            session_id=row.id,
+            type="suggestions",
+            payload={"dish_ids": ids, "source": result.source},
+        )
+    )
     db.commit()
-    return SuggestionsOut(suggestions=out, exhausted=False, message=None)
+    return SuggestionsOut(
+        suggestions=out,
+        exhausted=False,
+        message=result.message,
+        source=result.source,  # type: ignore[arg-type]
+    )
+
+
+@router.post("/sessions/{session_id}/suggestions", response_model=SuggestionsOut)
+def suggestions(
+    session_id: UUID,
+    db: DbDep,
+    runner: RunnerDep,
+    body: SuggestionsRequest | None = None,
+) -> SuggestionsOut:
+    body = body or SuggestionsRequest()
+    row = _lock_session(db, session_id)
+    result = runner.run(_state_from_row(row), AgentRequest(free_text=body.free_text, ask=body.ask))
+    applied = body.free_text if result.state.intent_text == body.free_text else None
+    return _finish(db, row, result, applied)
+
+
+@router.post("/sessions/{session_id}/answers", response_model=SuggestionsOut)
+def answers(session_id: UUID, body: AnswerRequest, db: DbDep, runner: RunnerDep) -> SuggestionsOut:
+    row = _lock_session(db, session_id)
+    if row.pending_question is None or body.tag != row.pending_question:
+        raise DomainError("no such question is pending")
+    weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
+    # Record the answer first; any exception from the graph leaves it all uncommitted.
+    row.tag_weights = weights
+    row.pending_question = None
+    db.add(
+        SessionEvent(
+            session_id=row.id, type="answer", payload={"tag": body.tag, "answer": body.answer}
+        )
+    )
+    result = runner.run(_state_from_row(row), AgentRequest())
+    return _finish(db, row, result, None, answered=True)

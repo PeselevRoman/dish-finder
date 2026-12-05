@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -44,7 +44,35 @@ class SuggestionOut(BaseModel):
     score: float
 
 
+class QuestionOut(BaseModel):
+    tag: str
+    text: str
+
+
 class SuggestionsOut(BaseModel):
     suggestions: list[SuggestionOut]
     exhausted: bool
     message: str | None = None
+    kind: Literal["suggestions", "question", "rephrase"] = "suggestions"
+    source: Literal["agent", "fallback"] = "fallback"
+    question: QuestionOut | None = None
+
+
+class SuggestionsRequest(BaseModel):
+    free_text: str | None = Field(None, max_length=300)
+    ask: bool = False
+
+    @field_validator("free_text")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return value if value and value.strip() else None
+
+
+class AnswerRequest(BaseModel):
+    tag: str
+    answer: Literal["yes", "no"]
+
+    @field_validator("tag")
+    @classmethod
+    def _parse_tag(cls, value: str) -> str:
+        return parse_tag(value)
