@@ -97,7 +97,7 @@ Branch: `feat/m6-eval`
 - [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [ ] Tune prompt and scoring weights from the results; record them in the PR
 - [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
-- [ ] Check the cost per session in Langfuse (< $0.01 target)
+- [ ] Check the cost per session in Langfuse (< $0.01 target). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
 
 **Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
 
