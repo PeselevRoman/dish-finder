@@ -27,14 +27,17 @@ def blend_want(
     old: np.ndarray | None, text_vec: np.ndarray, weight: float = FREE_TEXT_BLEND
 ) -> np.ndarray | None:
     text = np.asarray(text_vec, dtype=np.float32)
-    if not np.all(np.isfinite(text)):
+    if text.ndim != 1 or not np.all(np.isfinite(text)):
         return None
     text_unit = _normalized(text)
     if text_unit is None:
         return None
     if old is None:
         return text_unit
-    combined = np.asarray(old, dtype=np.float32) + np.float32(weight) * text_unit
+    old_arr = np.asarray(old, dtype=np.float32)
+    if old_arr.shape != text.shape or not np.all(np.isfinite(old_arr)):
+        return None
+    combined = old_arr + np.float32(weight) * text_unit
     return _normalized(combined)
 
 
@@ -44,14 +47,17 @@ def embed_text(
     """Embed free text; None on any problem. Never raises, never logs the text."""
     if embedder is None:
         return None
-    if index.embedding_model != embedder.model_id or index.dimensions != embedder.dimensions:
-        return None
     try:
+        model_id = embedder.model_id
+        dimensions = embedder.dimensions
+        if index.embedding_model != model_id or index.dimensions != dimensions:
+            logger.warning("free-text embedding skipped: embedder does not match catalog index")
+            return None
         vec = np.asarray(embedder.embed_query(text), dtype=np.float32)
     except Exception as exc:  # noqa: BLE001 - embed_text must never raise
         logger.warning("free-text embedding failed: %s", type(exc).__name__)
         return None
-    if vec.ndim != 1 or vec.shape[0] != embedder.dimensions or not np.all(np.isfinite(vec)):
+    if vec.ndim != 1 or vec.shape[0] != dimensions or not np.all(np.isfinite(vec)):
         logger.warning("free-text embedding unusable (bad shape or non-finite values)")
         return None
     return vec

@@ -118,3 +118,39 @@ def test_merge_intent_conflict_with_existing_required():
 def test_merge_intent_required_already_preferred_ok():
     out = merge_intent(_tags(pref={"spicy"}), _intent(req={"spicy"}))
     assert out is not None and "spicy" in out.required
+
+
+@pytest.mark.parametrize(
+    ("old", "text"),
+    [
+        (np.ones(3), np.ones(2)),
+        (np.ones(1), np.ones(2)),
+        (np.ones((2, 2)), np.ones((2, 2))),
+        (np.ones(2), np.ones((2, 2))),
+        (np.array([np.inf, 1.0]), np.ones(2)),
+        (np.array([np.nan, 1.0]), np.ones(2)),
+    ],
+)
+def test_blend_rejects_bad_shapes_and_non_finite_old(old, text):
+    assert blend_want(old.astype(np.float32), text.astype(np.float32)) is None
+
+
+class _BadAttr:
+    dimensions = 8
+
+    @property
+    def model_id(self):
+        raise RuntimeError("boom")
+
+    def embed_query(self, text):
+        return [0.0] * 8
+
+
+def test_embed_text_model_id_property_raises():
+    assert embed_text(_BadAttr(), _index(), "x") is None
+
+
+def test_embed_text_mismatch_logs_warning_without_text(caplog):
+    with caplog.at_level("WARNING"):
+        assert embed_text(FakeEmbeddingProvider(dimensions=8), _index(model="o"), "secret") is None
+    assert caplog.records and "secret" not in caplog.text
