@@ -167,6 +167,24 @@ def test_profile_down_is_503_unavailable(api):
         assert s.scalar(select(func.count()).select_from(SessionRow)) == 1
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        HardPref(type="banned_dish", value="not-a-number"),
+        HardPref(type="banned_restaurant", value="not-a-number"),
+        HardPref(type="banned_cuisine", value="thai"),
+    ],
+)
+def test_unusable_exclusion_in_profile_is_503_and_writes_nothing(api, bad):
+    sid = _new(api)
+    api.fakes.profile = ProfileData(favorites=[], hard_prefs=[bad], preferables=[])
+    response = api.client.post(f"/sessions/{sid}/suggestions")
+    _problem(response, 503, "UNAVAILABLE")
+    assert "not-a-number" not in response.text
+    assert _row(api, sid).shown_dish_ids == []
+    assert _events(api) == 0
+
+
 def test_catalog_down_is_503_unavailable(api):
     api.fakes.catalog_down = True
     _problem(api.client.post("/sessions", json={}), 503, "UNAVAILABLE")

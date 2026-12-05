@@ -4,6 +4,7 @@ import logging
 from collections.abc import Iterable
 
 import numpy as np
+from dish_common import UnavailableError
 
 from app.clients import ProfileData
 from app.domain import Context, Exclusions, LongTerm, SessionTags
@@ -26,7 +27,15 @@ def want_vector(index: CatalogIndex, favorite_ids: Iterable[int]) -> np.ndarray 
     return mean / norm
 
 
-def _to_id(kind: str, raw: str) -> int | None:
+def _ban_id(raw: str) -> int:
+    # Fail closed: a ban we cannot read must never become "no ban". No raw value in the message.
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise UnavailableError("profile returned an unusable exclusion") from None
+
+
+def _weight_id(kind: str, raw: str) -> int | None:
     try:
         return int(raw)
     except (TypeError, ValueError):
@@ -46,20 +55,20 @@ def build_context(
     hated: set[str] = set()
     for pref in profile.hard_prefs:
         if pref.type == "banned_restaurant":
-            if (n := _to_id(pref.type, pref.value)) is not None:
-                banned_restaurants.add(n)
+            banned_restaurants.add(_ban_id(pref.value))
         elif pref.type == "banned_dish":
-            if (n := _to_id(pref.type, pref.value)) is not None:
-                banned_dishes.add(n)
+            banned_dishes.add(_ban_id(pref.value))
         elif pref.type == "hated_ingredient":
             hated.add(pref.value)
+        else:
+            raise UnavailableError("profile returned an unusable exclusion")
 
     tag_weights: dict[str, float] = {}
     restaurant_weights: dict[int, float] = {}
     for pref in profile.preferables:
         if pref.type == "tag":
             tag_weights[pref.value] = pref.weight
-        elif pref.type == "restaurant" and (n := _to_id(pref.type, pref.value)) is not None:
+        elif pref.type == "restaurant" and (n := _weight_id(pref.type, pref.value)) is not None:
             restaurant_weights[n] = pref.weight
 
     vec = want_vec

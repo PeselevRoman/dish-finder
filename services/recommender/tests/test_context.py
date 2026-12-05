@@ -1,6 +1,8 @@
 import logging
 
 import numpy as np
+import pytest
+from dish_common import UnavailableError
 
 from app.clients import ProfileData
 from app.context import build_context, want_vector
@@ -102,19 +104,32 @@ def test_build_context_maps_every_profile_field():
     assert ctx.want_vec is None
 
 
-def test_bad_ban_value_is_skipped(caplog):
+@pytest.mark.parametrize("kind", ["banned_dish", "banned_restaurant"])
+def test_non_numeric_ban_value_fails_closed(kind, caplog):
+    idx = _index([_dish(1, [1.0, 0.0])])
+    profile = _profile(hard=[{"type": kind, "value": "secret-xyz"}])
+    with caplog.at_level(logging.WARNING), pytest.raises(UnavailableError) as err:
+        build_context(idx, profile, _tags(), None, [])
+    assert "secret" not in str(err.value)
+    assert "secret" not in caplog.text
+
+
+def test_unknown_hard_pref_type_fails_closed():
+    idx = _index([_dish(1, [1.0, 0.0])])
+    profile = _profile(hard=[{"type": "banned_cuisine_secret", "value": "7"}])
+    with pytest.raises(UnavailableError) as err:
+        build_context(idx, profile, _tags(), None, [])
+    assert "secret" not in str(err.value)
+
+
+def test_bad_or_unknown_preferable_is_ignored():
     idx = _index([_dish(1, [1.0, 0.0])])
     profile = _profile(
-        hard=[
-            {"type": "banned_dish", "value": "secret-xyz"},
-            {"type": "banned_restaurant", "value": "2"},
-        ],
-        pref=[{"type": "restaurant", "value": "oops-secret", "weight": 1.0}],
+        pref=[
+            {"type": "restaurant", "value": "oops-secret", "weight": 1.0},
+            {"type": "mystery", "value": "x", "weight": 1.0},
+        ]
     )
-    with caplog.at_level(logging.WARNING):
-        ctx = build_context(idx, profile, _tags(), None, [])
-    assert ctx.exclusions.banned_dishes == frozenset()
-    assert ctx.exclusions.banned_restaurants == frozenset({2})
+    ctx = build_context(idx, profile, _tags(), None, [])
     assert ctx.long_term.restaurant_weights == {}
-    assert caplog.records
-    assert "secret" not in caplog.text
+    assert ctx.long_term.tag_weights == {}
