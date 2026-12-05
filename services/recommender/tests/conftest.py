@@ -1,6 +1,8 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import pytest
 from dish_common import UnavailableError
@@ -14,13 +16,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from app.agent.llm import LlmResult, ToolSpec
 from app.clients import ProfileData
 from app.deps import get_db, get_index_provider, get_profile_client
 from app.main import app
 from app.models import Base
 from app.provider import IndexProvider
-from app.tracing import NoopTracer, set_tracer
+from app.tracing import NoopTracer, Tracer, set_tracer
 from tests.helpers import make_snapshot
+
+if TYPE_CHECKING:
+    from app.agent.graph import AgentRunner
 
 REAL_SCHEMAS = ("catalog", "profile", "recommender")
 
@@ -66,6 +72,63 @@ DEFAULT_DISHES = [
 
 
 @dataclass
+class LlmCall:
+    tool: str
+    system: str
+    user: str
+
+
+class FakeLlm:
+    """Scripted LlmClient. Each call takes the next queued output: a dict (returned as the tool
+    input), an exception (raised), or a callable (called with the LlmCall; its return is used
+    the same way). An unscripted call raises AssertionError (the graph treats it as a failure,
+    so tests also assert on `calls`)."""
+
+    def __init__(self, *outputs: object, model_id: str = "fake-model") -> None:
+        self.model_id = model_id
+        self.outputs: list[object] = list(outputs)
+        self.calls: list[LlmCall] = []
+
+    def call(self, system: str, user: str, tool: ToolSpec) -> LlmResult:
+        call = LlmCall(tool.name, system, user)
+        self.calls.append(call)
+        if not self.outputs:
+            raise AssertionError("unscripted LLM call")
+        out = self.outputs.pop(0)
+        if callable(out) and not isinstance(out, type):
+            out = out(call)
+        if isinstance(out, BaseException) or (
+            isinstance(out, type) and issubclass(out, BaseException)
+        ):
+            raise out
+        return LlmResult(data=out, input_tokens=11, output_tokens=7, latency_s=0.01)  # type: ignore[arg-type]
+
+
+class FakeEmbedder:
+    """EmbeddingProvider stand-in. `vector` may be an exception to raise from embed_query."""
+
+    def __init__(
+        self,
+        model_id: str = "test-model",
+        dimensions: int = 2,
+        vector: object = (0.0, 1.0),
+    ) -> None:
+        self.model_id = model_id
+        self.dimensions = dimensions
+        self.vector = vector
+        self.calls: list[str] = []
+
+    def embed_query(self, text: str) -> list[float]:
+        self.calls.append(text)
+        if isinstance(self.vector, BaseException):
+            raise self.vector
+        return [float(x) for x in self.vector]  # type: ignore[union-attr]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self.embed_query(t) for t in texts]
+
+
+@dataclass
 class Fakes:
     """Mutable stand-ins for Profile and Catalog; tests edit them between calls."""
 
@@ -76,6 +139,8 @@ class Fakes:
     profile_down: bool = False
     catalog_down: bool = False
     snapshot_calls: int = 0
+    llm: FakeLlm | None = None
+    embedder: FakeEmbedder | None = None
 
 
 class _FakeProfileClient:
@@ -97,6 +162,127 @@ class _FakeCatalogClient:
         if self._fakes.catalog_down:
             raise UnavailableError("catalog is unavailable")
         return self._fakes.snapshot
+
+
+def make_provider(fakes: Fakes) -> IndexProvider:
+    return IndexProvider(_FakeCatalogClient(fakes), ttl=10_000.0, max_stale=20_000.0)  # type: ignore[arg-type]
+
+
+def make_runner(
+    fakes: Fakes, provider: IndexProvider | None = None, tracer: Tracer | None = None
+) -> "AgentRunner":
+    from app.agent.graph import AgentDeps, AgentRunner
+
+    deps = AgentDeps(
+        provider=provider if provider is not None else make_provider(fakes),
+        profile_client=_FakeProfileClient(fakes),  # type: ignore[arg-type]
+        llm=fakes.llm,
+        embedder=fakes.embedder,
+        tracer=tracer if tracer is not None else NoopTracer(),
+    )
+    return AgentRunner(deps)
+
+
+# Eight dishes at eight restaurants. With no want vector and no taste every score is 0, so the
+# score order is the dish-id order.
+GRAPH_DISHES = [
+    dish(1, 1, [1.0, 0.0], name="Margherita", restaurant_name="Luigi's",
+         tags={"cuisine": ["italian"], "weight": ["heavy"], "ingredient": ["garlic"]}),
+    dish(2, 2, [0.9, 0.1], name="Pad Thai", restaurant_name="Bangkok House",
+         tags={"cuisine": ["thai"], "weight": ["light"], "ingredient": ["peanut"]}),
+    dish(3, 3, [0.0, 1.0], name="Caesar Salad", restaurant_name="Green Bar",
+         tags={"cuisine": ["american"], "dish_type": ["salad"], "weight": ["light"]}),
+    dish(4, 4, [0.1, 0.9], name="Ramen", restaurant_name="Noodle Den",
+         tags={"cuisine": ["chinese"], "dish_type": ["soup"], "weight": ["heavy"],
+               "ingredient": ["garlic"]}),
+    dish(5, 5, [0.5, 0.5], name="Tofu Curry", restaurant_name="Spice Route",
+         tags={"cuisine": ["indian"], "diet": ["vegan"], "weight": ["light"],
+               "ingredient": ["tofu"]}),
+    dish(6, 6, [0.7, 0.3], name="Smash Burger", restaurant_name="Grill",
+         tags={"cuisine": ["american"], "dish_type": ["burger"], "weight": ["heavy"]}),
+    dish(7, 7, [0.3, 0.7], name="Pho", restaurant_name="Saigon",
+         tags={"cuisine": ["thai"], "dish_type": ["soup"], "weight": ["light"],
+               "ingredient": ["cilantro"]}),
+    dish(8, 8, [0.6, 0.4], name="Lasagna", restaurant_name="Nonna",
+         tags={"cuisine": ["italian"], "dish_type": ["pasta"], "weight": ["heavy"],
+               "ingredient": ["mushroom"]}),
+]  # fmt: skip
+
+GRAPH_TAGS = tuple(
+    sorted({f"{g}:{v}" for d in GRAPH_DISHES for g, vs in d["tags"].items() for v in vs})
+)
+
+
+def graph_fakes(**kw) -> Fakes:
+    return Fakes(snapshot=make_snapshot(GRAPH_DISHES), **kw)
+
+
+def session_state(**kw):
+    from app.agent.state import SessionState
+
+    values = {
+        "required": frozenset(),
+        "excluded": frozenset(),
+        "preferred": frozenset(),
+        "want_vec": None,
+        "shown": (),
+        "tag_weights": {},
+        "asked_tags": (),
+        "agent_questions": 0,
+        "pending_question": None,
+        "intent_text": None,
+    }
+    values.update(kw)
+    return SessionState(**values)
+
+
+def recommend(*picks: tuple[int, str] | int) -> dict:
+    out = []
+    for p in picks:
+        dish_id, reason = p if isinstance(p, tuple) else (p, f"reason {p}")
+        out.append({"id": dish_id, "reason": reason})
+    return {"action": "recommend", "picks": out}
+
+
+def intent(required=(), excluded=(), preferred=()) -> dict:
+    return {
+        "required_tags": list(required),
+        "excluded_tags": list(excluded),
+        "preferred_tags": list(preferred),
+    }
+
+
+@dataclass
+class RecordedGeneration:
+    name: str
+    model: str
+    prompt_version: str
+    input: object
+    output: object = None
+    usage: object = None
+
+    def set_output(self, output: object, usage=None) -> None:
+        self.output = output
+        self.usage = usage
+
+
+class RecordingTracer:
+    def __init__(self) -> None:
+        self.spans: list[str] = []
+        self.generations: list[RecordedGeneration] = []
+
+    @contextmanager
+    def span(self, name: str, **attrs: object) -> Iterator[None]:
+        self.spans.append(name)
+        yield
+
+    @contextmanager
+    def generation(
+        self, name: str, *, model: str, prompt_version: str, input: object
+    ) -> Iterator[RecordedGeneration]:
+        gen = RecordedGeneration(name, model, prompt_version, input)
+        self.generations.append(gen)
+        yield gen
 
 
 @dataclass
