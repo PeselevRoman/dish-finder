@@ -8,6 +8,7 @@ def _phrase(text: str) -> str:
     return text.replace("_", " ")
 
 
+# ctx is unused for now; it is part of the interface for later tasks.
 def reason_for(meta: DishMeta, ctx: Context, has_want: bool) -> str:
     parts = [
         _phrase(meta.tags[group][0]) for group in ("cuisine", "dish_type") if meta.tags.get(group)

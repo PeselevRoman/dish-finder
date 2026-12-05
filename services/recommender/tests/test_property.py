@@ -44,9 +44,9 @@ def _tagset(dish: dict) -> set[str]:
 
 
 @st.composite
-def scenarios(draw):
+def scenarios(draw, min_dishes=1, max_ban=4):
     n_rest = draw(st.integers(1, 8))
-    n_dish = draw(st.integers(8, 40))
+    n_dish = draw(st.integers(min_dishes, 40))
     dishes = []
     for i in range(n_dish):
         vec = np.array(
@@ -70,7 +70,7 @@ def scenarios(draw):
     dish_tag_sets = {d["id"]: _tagset(d) for d in dishes}
     exclusions = Exclusions(
         banned_restaurants=draw(st.frozensets(st.sampled_from(rest_ids), max_size=2)),
-        banned_dishes=draw(st.frozensets(st.sampled_from(all_ids), max_size=3)),
+        banned_dishes=draw(st.frozensets(st.sampled_from(all_ids), max_size=max_ban)),
         hated_ingredients=draw(st.frozensets(st.sampled_from(INGREDIENT_NAMES), max_size=1)),
     )
     # required tags come from a real dish so that eligible dishes occur often
@@ -83,7 +83,7 @@ def scenarios(draw):
         excluded=draw(st.frozensets(st.sampled_from(TAG_POOL), max_size=2)),
         preferred=draw(st.frozensets(st.sampled_from(TAG_POOL), max_size=3)),
     )
-    shown = draw(st.frozensets(st.sampled_from(all_ids), max_size=3))
+    shown = draw(st.frozensets(st.sampled_from(all_ids), max_size=max_ban))
     want = draw(st.booleans())
     want_vec = (
         np.array(draw(st.lists(st.floats(-1, 1), min_size=DIM, max_size=DIM))) if want else None
@@ -182,7 +182,7 @@ def test_strategies_produce_eligible_dishes_and_hostile_ids():
     seen = {"total": 0, "eligible": 0}
 
     @settings(max_examples=100, deadline=None, derandomize=True, database=None)
-    @given(scenarios())
+    @given(scenarios(min_dishes=8, max_ban=3))
     def check(scenario):
         dishes, ctx, hostile, _count = scenario
         seen["total"] += 1

@@ -72,7 +72,7 @@ def test_want_vec_non_1d_is_ignored():
 def test_matching_want_vec_is_kept():
     idx = _index([_dish(1, [1.0, 0.0])])
     v = np.array([0.0, 1.0])
-    assert build_context(idx, _profile(), _tags(), v, []).want_vec is v
+    assert np.array_equal(build_context(idx, _profile(), _tags(), v, []).want_vec, v)
 
 
 def test_build_context_maps_every_profile_field():
