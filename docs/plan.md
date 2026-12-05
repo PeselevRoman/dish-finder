@@ -60,7 +60,10 @@ Branch: `feat/m3-agent`
 - [ ] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims
 - [ ] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly
 - [ ] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector; unmappable → "please rephrase"
-- [ ] 2.5 s timeout; every call traced in Langfuse with the prompt version
+- [ ] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs) and returns the next set
+- [ ] 2.5 s timeout per LLM call; every call traced in Langfuse (real SDK, no-op without keys) with the prompt version
+- [ ] Web proxy: 10 s timeout for the Recommender only (free text makes two LLM calls)
+- [ ] Haiku latency probe against the 2.5 s limit (by hand, with the user's go-ahead) before prompt work
 - [ ] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
 
 **Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
