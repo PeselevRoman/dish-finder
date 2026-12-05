@@ -111,7 +111,7 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
 - [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
-- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
+- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender, plus the agent settings: `BEDROCK_LLM_MODEL_ID` and `AWS_REGION` (empty model id turns the agent off), the optional `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`, and, only to override the defaults, `AGENT_TIMEOUT_SECONDS` (2.5) and `EMBED_TIMEOUT_SECONDS` (1.0); today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
 - [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
 - [ ] Refresh backoff in `IndexProvider` when Catalog is down (today every request after the TTL retries, up to the 15 s snapshot timeout each)
 - [ ] E2E smoke against the deployed app
