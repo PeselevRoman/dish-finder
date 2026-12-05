@@ -62,14 +62,14 @@ Built and tested with a fake LLM, fake embedder and fake tracer (no Bedrock, no 
 - [x] Agent prompt: 10 candidates + session intent, feedback and taste summary; structured JSON output; reasons cite only supplied fields; no global claims; no exclusion data (prompt version `m3-v1`)
 - [x] `best_question`: tag closest to a 50/50 split, fixed templates; user can request a question directly (no LLM call); agent questions capped at 3 per session
 - [x] Free text: parse into required/excluded/preferred tags (validated) + embed and blend into the want vector (only when model id and dimensions match the catalog); unmappable, a parse failure or no LLM → `kind: "rephrase"`
-- [x] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs), soft score effect only, and returns the next set. Migration `0002` is written and tested on a throwaway schema; it is NOT yet applied to the real `recommender` schema
+- [x] Yes/no answers: `POST /sessions/{id}/answers` records ±1.0 in a session tag-weight map (migration `0002`, shared with M4 thumbs), soft score effect only, and returns the next set. Migration `0002` is written and tested on a throwaway schema; applied to the real `recommender` schema on 2026-12-05 (revision 0002, five new columns, no sessions existed)
 - [x] 2.5 s timeout per LLM call, no retries; LLM failure on the agent step gives the score-order set with `source: "fallback"`
 - [x] Langfuse tracing code: real SDK when the keys are set, no-op otherwise, prompt version and token usage on each generation (tested with fakes only; no trace has been checked in Langfuse yet)
 - [x] Web proxy: 10 s timeout for the Recommender only (free text makes two LLM calls)
 - [x] Latency probe script: `python -m app.agent.probe [--n 5]` (tested with a fake LLM; never run against Bedrock yet)
 - [x] Graph-routing tests with a fake LLM; fallback tests (timeout, bad JSON, bad IDs)
 - [ ] Haiku latency probe against the 2.5 s limit (by hand, with the user's go-ahead) before prompt work: not run yet, no numbers
-- [ ] Apply migration `0002` to the real `recommender` schema (by hand)
+- [x] Apply migration `0002` to the real `recommender` schema (by hand; done 2026-12-05, verified with `alembic current` and the column list)
 - [ ] End-to-end hand test with the real LLM through the web proxy (suggestions, free text, ask, yes/no), and a check of the traces in Langfuse (needs the `LANGFUSE_*` keys): not done yet
 
 **Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
