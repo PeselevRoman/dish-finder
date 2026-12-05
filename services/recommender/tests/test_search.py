@@ -8,6 +8,7 @@ from app.search import (
     W_COSINE,
     W_LONG_TERM,
     W_PREFERRED,
+    W_SESSION_TAGS,
     filter_mask,
     score_all,
     search,
@@ -34,6 +35,7 @@ def _ctx(
     rest_weights=None,
     want=None,
     shown=(),
+    session_weights=None,
 ):
     return Context(
         Exclusions(frozenset(banned_r), frozenset(banned_d), frozenset(hated)),
@@ -41,6 +43,7 @@ def _ctx(
         LongTerm(tag_weights or {}, rest_weights or {}),
         want,
         frozenset(shown),
+        session_weights or {},
     )
 
 
@@ -201,3 +204,38 @@ def test_filler_dishes_are_still_eligible_only():
 def test_shortlist_restaurant_ties_break_by_dish_id():
     idx = _index([_dish(9, 1), _dish(3, 1), _dish(5, 2)])
     assert [c.dish_id for c in search(idx, _ctx())] == [3, 5, 9]
+
+
+def _light_index():
+    return _index(
+        [
+            _dish(1, 1, tags={"weight": ["light"]}),
+            _dish(2, 2),
+        ]
+    )
+
+
+def test_session_tag_weight_raises_and_lowers_score():
+    idx = _light_index()
+    up = score_all(idx, _ctx(session_weights={"weight:light": 1.0}))
+    assert up[idx.row_of(1)] - up[idx.row_of(2)] == pytest.approx(W_SESSION_TAGS)
+    assert [c.dish_id for c in search(idx, _ctx(session_weights={"weight:light": 1.0}))] == [1, 2]
+    down = score_all(idx, _ctx(session_weights={"weight:light": -1.0}))
+    assert down[idx.row_of(2)] - down[idx.row_of(1)] == pytest.approx(W_SESSION_TAGS)
+    assert [c.dish_id for c in search(idx, _ctx(session_weights={"weight:light": -1.0}))] == [2, 1]
+
+
+def test_session_tag_weights_never_change_eligibility():
+    idx = _light_index()
+    w = {"weight:light": 1.0}
+    assert _eligible(idx, _ctx(banned_d=[1], session_weights=w)) == [2]
+    assert [c.dish_id for c in search(idx, _ctx(banned_d=[1], session_weights=w))] == [2]
+    assert _eligible(idx, _ctx(required=["weight:light"], session_weights=w)) == [1]
+    assert _eligible(idx, _ctx(excluded=["weight:light"], session_weights=w)) == [2]
+    assert _eligible(idx, _ctx(session_weights={"weight:light": -1.0})) == [1, 2]
+
+
+def test_unknown_weight_tag_is_ignored():
+    idx = _light_index()
+    s = score_all(idx, _ctx(session_weights={"weight:nothing": 1.0}))
+    assert s.tolist() == [0.0, 0.0]

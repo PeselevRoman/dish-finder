@@ -9,6 +9,7 @@ from app.tags import tag
 W_COSINE = 1.0
 W_PREFERRED = 0.5
 W_LONG_TERM = 0.3
+W_SESSION_TAGS = 0.5
 W_NOVELTY = 0.0
 SHORTLIST_SIZE = 10
 
@@ -75,6 +76,10 @@ def score_all(index: CatalogIndex, ctx: Context) -> np.ndarray:
         cols = _columns(index, preferred)
         if cols:
             scores += W_PREFERRED * index.tags[:, cols].sum(axis=1) / len(preferred)
+    for name, weight in ctx.session_tag_weights.items():
+        col = index.tag_column(name)
+        if col is not None:
+            scores += W_SESSION_TAGS * weight * index.tags[:, col]
     scores += W_LONG_TERM * _long_term(index, ctx)
     return scores
 

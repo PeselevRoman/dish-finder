@@ -16,6 +16,22 @@ ROOT = Path(__file__).resolve().parent.parent
 REAL = ("catalog", "profile", "recommender")
 
 
+NEW_COLUMNS = {"tag_weights", "asked_tags", "pending_question", "intent_text", "agent_questions"}
+
+
+def _session_columns(conn, schema):
+    return {
+        r[0]
+        for r in conn.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = :s AND table_name = 'session'"
+            ),
+            {"s": schema},
+        )
+    }
+
+
 def _alembic(args: list[str], ini: Path | None = None):
     cmd = [sys.executable, "-m", "alembic"]
     if ini is not None:
@@ -52,6 +68,25 @@ def test_upgrade_creates_both_tables_in_the_temp_schema_only(temp_name):
                 )
             }
         assert {"session", "session_event", "alembic_version"} <= tables
+        with engine.connect() as conn:
+            cols = _session_columns(conn, temp_name)
+        assert NEW_COLUMNS <= cols
+        assert schema_fingerprint(engine, REAL) == before
+    finally:
+        engine.dispose()
+
+
+def test_downgrade_to_0001_drops_the_agent_columns(temp_name):
+    engine = make_engine()
+    try:
+        before = schema_fingerprint(engine, REAL)
+        up = _alembic(["-x", f"schema={temp_name}", "upgrade", "head"])
+        assert up.returncode == 0, up.stderr
+        down = _alembic(["-x", f"schema={temp_name}", "downgrade", "0001"])
+        assert down.returncode == 0, down.stderr
+        with engine.connect() as conn:
+            cols = _session_columns(conn, temp_name)
+        assert cols and not (NEW_COLUMNS & cols)
         assert schema_fingerprint(engine, REAL) == before
     finally:
         engine.dispose()

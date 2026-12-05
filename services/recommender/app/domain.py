@@ -1,7 +1,7 @@
 """Frozen value types shared by the recommender pipeline."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -33,6 +33,7 @@ class Context:
     long_term: LongTerm
     want_vec: np.ndarray | None
     shown: frozenset[int]
+    session_tag_weights: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
