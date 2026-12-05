@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.llm import LlmResult, ToolSpec
 from app.clients import ProfileData
-from app.deps import get_db, get_index_provider, get_profile_client
+from app.deps import get_agent_runner, get_db, get_index_provider, get_profile_client
 from app.main import app
 from app.models import Base
 from app.provider import IndexProvider
@@ -304,6 +304,8 @@ def api(temp_engine: Engine) -> Iterator[Api]:
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_index_provider] = lambda: provider
     app.dependency_overrides[get_profile_client] = lambda: _FakeProfileClient(fakes)
+    # Built per request so a test can set fakes.llm / fakes.embedder after the fixture.
+    app.dependency_overrides[get_agent_runner] = lambda: make_runner(fakes, provider)
     try:
         with TestClient(app) as client:
             yield Api(client, fakes, temp_engine)

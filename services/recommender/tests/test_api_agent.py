@@ -1,0 +1,269 @@
+import uuid
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import SessionEvent, SessionRow
+from tests.conftest import GRAPH_DISHES, Api, FakeLlm, intent, recommend
+from tests.helpers import make_snapshot
+
+COLUMNS = (
+    "required_tags",
+    "excluded_tags",
+    "preferred_tags",
+    "shown_dish_ids",
+    "want_vec",
+    "tag_weights",
+    "asked_tags",
+    "pending_question",
+    "intent_text",
+    "agent_questions",
+)
+
+
+@pytest.fixture
+def gapi(api: Api) -> Api:
+    api.fakes.snapshot = make_snapshot(GRAPH_DISHES)
+    return api
+
+
+def _new(api: Api) -> str:
+    r = api.client.post("/sessions", json={})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def _row(api: Api, sid: str) -> SessionRow:
+    with Session(api.engine) as s:
+        return s.get(SessionRow, uuid.UUID(sid))
+
+
+def _cols(api: Api, sid: str) -> dict:
+    row = _row(api, sid)
+    return {c: getattr(row, c) for c in COLUMNS}
+
+
+def _events(api: Api, type_: str | None = None) -> list[SessionEvent]:
+    with Session(api.engine) as s:
+        q = select(SessionEvent).order_by(SessionEvent.id)
+        events = list(s.scalars(q))
+    return [e for e in events if type_ is None or e.type == type_]
+
+
+def _post(api: Api, sid: str, body: dict | None = None):
+    return api.client.post(f"/sessions/{sid}/suggestions", json=body)
+
+
+def _answer(api: Api, sid: str, tag: str, answer: str):
+    return api.client.post(f"/sessions/{sid}/answers", json={"tag": tag, "answer": answer})
+
+
+def _ask(api: Api, sid: str) -> dict:
+    r = _post(api, sid, {"ask": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_empty_body_uses_fallback_without_llm(gapi):
+    sid = _new(gapi)
+    r = _post(gapi, sid)
+    body = r.json()
+    assert r.status_code == 200
+    assert (body["kind"], body["source"], body["question"]) == ("suggestions", "fallback", None)
+    assert [s["id"] for s in body["suggestions"]] == [1, 2]
+
+
+def test_llm_failure_is_still_a_200_fallback(gapi):
+    gapi.fakes.llm = FakeLlm(RuntimeError("boom"))
+    sid = _new(gapi)
+    r = _post(gapi, sid, {})
+    assert r.status_code == 200
+    assert r.json()["source"] == "fallback"
+
+
+def test_scripted_llm_gives_agent_source_and_its_reasons(gapi):
+    gapi.fakes.llm = FakeLlm(recommend((3, "fresh and light"), (1, "a classic")))
+    sid = _new(gapi)
+    body = _post(gapi, sid).json()
+    assert body["source"] == "agent"
+    assert {s["id"]: s["reason"] for s in body["suggestions"]} == {
+        3: "fresh and light",
+        1: "a classic",
+    }
+    ev = _events(gapi, "suggestions")[0]
+    assert ev.payload == {"dish_ids": [3, 1], "source": "agent"}
+
+
+def test_free_text_persists_tags_and_applies_to_next_request(gapi):
+    gapi.fakes.llm = FakeLlm(intent(required=["weight:light"]))
+    sid = _new(gapi)
+    first = _post(gapi, sid, {"free_text": "something light"}).json()
+    ids = [s["id"] for s in first["suggestions"]]
+    assert set(ids) <= {2, 3, 5, 7}
+    row = _row(gapi, sid)
+    assert row.required_tags == ["weight:light"]
+    assert row.intent_text == "something light"
+    assert [e.payload for e in _events(gapi, "free_text")] == [{"text": "something light"}]
+    second = _post(gapi, sid).json()
+    ids2 = [s["id"] for s in second["suggestions"]]
+    assert ids2 and set(ids2) <= {2, 3, 5, 7} and not set(ids) & set(ids2)
+
+
+def test_blank_free_text_is_ignored(gapi):
+    gapi.fakes.llm = FakeLlm()
+    sid = _new(gapi)
+    r = _post(gapi, sid, {"free_text": "   "})
+    assert r.status_code == 200
+    assert [c.tool for c in gapi.fakes.llm.calls] == ["respond"]  # no set_intent call
+    assert _events(gapi, "free_text") == []
+
+
+def test_unmappable_free_text_is_rephrase_and_writes_nothing(gapi):
+    gapi.fakes.llm = FakeLlm(RuntimeError("no"))
+    sid = _new(gapi)
+    before = _cols(gapi, sid)
+    r = _post(gapi, sid, {"free_text": "gibberish"})
+    body = r.json()
+    assert r.status_code == 200
+    assert body["kind"] == "rephrase"
+    assert body["suggestions"] == [] and body["message"]
+    assert _cols(gapi, sid) == before
+    assert _events(gapi) == []
+
+
+def test_free_text_without_llm_is_rephrase(gapi):
+    sid = _new(gapi)
+    assert _post(gapi, sid, {"free_text": "light please"}).json()["kind"] == "rephrase"
+
+
+def test_ask_returns_question_without_marking_dishes_shown(gapi):
+    gapi.fakes.llm = FakeLlm()
+    sid = _new(gapi)
+    body = _ask(gapi, sid)
+    assert body["kind"] == "question"
+    assert body["suggestions"] == [] and body["exhausted"] is False
+    q = body["question"]
+    assert q["tag"] and q["text"]
+    row = _row(gapi, sid)
+    assert row.pending_question == q["tag"]
+    assert list(row.asked_tags) == [q["tag"]]
+    assert list(row.shown_dish_ids) == []
+    assert row.agent_questions == 0
+    assert gapi.fakes.llm.calls == []
+    assert [e.payload for e in _events(gapi, "question")] == [
+        {"tag": q["tag"], "source": body["source"]}
+    ]
+
+
+def test_free_text_with_ask_parses_then_asks(gapi):
+    gapi.fakes.llm = FakeLlm(intent(required=["weight:light"]))
+    sid = _new(gapi)
+    body = _post(gapi, sid, {"free_text": "light", "ask": True}).json()
+    assert body["kind"] == "question"
+    row = _row(gapi, sid)
+    assert row.required_tags == ["weight:light"]
+    assert row.pending_question == body["question"]["tag"]
+    assert [c.tool for c in gapi.fakes.llm.calls] == ["set_intent"]
+    assert len(_events(gapi, "free_text")) == 1
+
+
+def test_answer_yes_returns_set_and_stores_weight(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    r = _answer(gapi, sid, tag, "yes")
+    body = r.json()
+    assert r.status_code == 200, r.text
+    assert body["kind"] == "suggestions" and body["suggestions"]
+    row = _row(gapi, sid)
+    assert row.pending_question is None
+    assert row.tag_weights == {tag: 1.0}
+    group, _, value = tag.partition(":")
+    assert value in GRAPH_DISH_TAGS_BY_ID[body["suggestions"][0]["id"]].get(group, [])
+    assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "yes"}]
+
+
+def test_answer_no_demotes_the_tagged_dish(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    body = _answer(gapi, sid, tag, "no").json()
+    assert _row(gapi, sid).tag_weights == {tag: -1.0}
+    group, _, value = tag.partition(":")
+    first = body["suggestions"][0]["id"]
+    assert value not in GRAPH_DISH_TAGS_BY_ID[first].get(group, [])
+
+
+def test_answer_for_tag_not_pending_is_400(gapi):
+    sid = _new(gapi)
+    r = _answer(gapi, sid, "weight:light", "yes")
+    assert r.status_code == 400 and r.json()["code"] == "VALIDATION"
+    tag = _ask(gapi, sid)["question"]["tag"]
+    other = "weight:light" if tag != "weight:light" else "weight:heavy"
+    assert _answer(gapi, sid, other, "yes").status_code == 400
+
+
+def test_answering_twice_is_400_the_second_time(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    assert _answer(gapi, sid, tag, "yes").status_code == 200
+    r = _answer(gapi, sid, tag, "yes")
+    assert r.status_code == 400 and r.json()["code"] == "VALIDATION"
+
+
+def test_bad_answer_bodies_are_422(gapi):
+    sid = _new(gapi)
+    assert _answer(gapi, sid, "weight:light", "maybe").status_code == 422
+    assert _answer(gapi, sid, "nonsense", "yes").status_code == 422
+
+
+def test_unknown_session_is_404_on_both_routes(gapi):
+    sid = str(uuid.uuid4())
+    assert _post(gapi, sid).status_code == 404
+    assert _answer(gapi, sid, "weight:light", "yes").status_code == 404
+
+
+def test_profile_down_is_503_and_nothing_is_written(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    before = _cols(gapi, sid)
+    n_events = len(_events(gapi))
+    gapi.fakes.profile_down = True
+    for r in (_post(gapi, sid), _post(gapi, sid, {"ask": True}), _answer(gapi, sid, tag, "yes")):
+        assert r.status_code == 503 and r.json()["code"] == "UNAVAILABLE"
+    assert _cols(gapi, sid) == before
+    assert len(_events(gapi)) == n_events
+    gapi.fakes.profile_down = False
+    assert _answer(gapi, sid, tag, "yes").status_code == 200
+
+
+def test_profile_down_on_fresh_session_is_503(gapi):
+    sid = _new(gapi)
+    gapi.fakes.profile_down = True
+    assert _post(gapi, sid).status_code == 503
+
+
+def test_free_text_over_300_chars_is_422(gapi):
+    sid = _new(gapi)
+    assert _post(gapi, sid, {"free_text": "x" * 301}).status_code == 422
+    assert _post(gapi, sid, {"free_text": "x" * 300}).status_code == 200
+
+
+def test_exhausted_with_ask_makes_no_llm_calls(gapi):
+    gapi.fakes.llm = FakeLlm()
+    gapi.fakes.snapshot = make_snapshot([])
+    sid = _new(gapi)
+    body = _post(gapi, sid, {"ask": True}).json()
+    assert body["exhausted"] is True and body["suggestions"] == []
+    assert body["message"] == "No more dishes match right now."
+    assert gapi.fakes.llm.calls == []
+    assert _events(gapi) == []
+
+
+def test_exhausted_message_is_defined_once():
+    from app import routes
+    from app.agent import graph
+
+    assert routes.EXHAUSTED_MESSAGE is graph.EXHAUSTED_MESSAGE
+
+
+GRAPH_DISH_TAGS_BY_ID = {d["id"]: d["tags"] for d in GRAPH_DISHES}
