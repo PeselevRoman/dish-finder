@@ -4,10 +4,11 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.domain import Context, Exclusions, LongTerm, SessionTags
+from app.domain import Candidate, Context, Exclusions, LongTerm, SessionTags
 from app.index import CatalogIndex
 from app.search import SHORTLIST_SIZE, search
 from app.suggest import pick_suggestions
+from app.validate import validate_picks
 from tests.helpers import make_snapshot
 
 DIM = 8
@@ -159,6 +160,32 @@ def test_constraint_guarantee(scenario):
     # liveness, computed from the raw dishes: one pick per eligible restaurant, up to count
     eligible_restaurants = {d["restaurant_id"] for d in dishes if eligible(d)}
     assert len(result) == min(count, len(eligible_restaurants))
+
+
+@settings(max_examples=200, deadline=None)
+@given(scenarios(min_dishes=1, max_ban=4))
+def test_validator_rechecks_exclusions_on_a_hostile_shortlist(scenario):
+    """validate_picks must not trust its shortlist: feed it the whole catalog."""
+    dishes, ctx, hostile, count = scenario
+    index = CatalogIndex.from_snapshot(make_snapshot(dishes))
+    by_id = {d["id"]: d for d in dishes}
+    shortlist = [Candidate(d["id"], d["restaurant_id"], 1.0) for d in dishes]
+    picks = list(hostile) + [d["id"] for d in dishes]
+    result = validate_picks(index, ctx, shortlist, picks, count)
+    ex, session_tags = ctx.exclusions, ctx.session_tags
+    hated = {f"ingredient:{i}" for i in ex.hated_ingredients}
+    for c in result:
+        tags = _tagset(by_id[c.dish_id])
+        assert c.restaurant_id not in ex.banned_restaurants
+        assert c.dish_id not in ex.banned_dishes
+        assert not hated & tags
+        assert session_tags.required <= tags
+        assert not session_tags.excluded & tags
+    ids = [c.dish_id for c in result]
+    assert not set(ids) & ctx.shown
+    assert len(ids) == len(set(ids)) <= count
+    rests = [c.restaurant_id for c in result]
+    assert len(rests) == len(set(rests))
 
 
 def _reference_eligible(dishes: list[dict], ctx: Context) -> list[int]:

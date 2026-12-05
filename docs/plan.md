@@ -104,6 +104,7 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
 - [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender; today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
 - [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
+- [ ] Refresh backoff in `IndexProvider` when Catalog is down (today every request after the TTL retries, up to the 15 s snapshot timeout each)
 - [ ] E2E smoke against the deployed app
 
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.

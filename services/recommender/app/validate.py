@@ -26,6 +26,7 @@ def validate_picks(
     for pick in picks:
         if len(out) >= count:
             break
+        # JSON picks (M3) are Python ints; numpy ints are dropped here and score order fills in.
         if not isinstance(pick, int) or isinstance(pick, bool):
             continue
         cand = by_id.get(pick)
