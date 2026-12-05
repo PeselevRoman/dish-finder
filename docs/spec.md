@@ -85,7 +85,7 @@ flowchart LR
 
 **Ownership and data flow**
 - Each service reads only its own database schema; cross-service data goes over HTTP.
-- The Recommender loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index at startup and refreshes it periodically. Catalog and Profile remain the sources of truth.
+- The Recommender loads the published dish/tag/embedding snapshot from Catalog into a NumPy in-memory index on first use and refreshes it every 5 minutes (a failed refresh keeps the old index for up to 15 minutes, then requests get `UNAVAILABLE`). Catalog and Profile remain the sources of truth.
 - Mock orders go through the Recommender, which checks the dish was shown and is still eligible, fetches canonical dish data from Catalog, then asks Profile to save the order and update preferences in one transaction.
 
 **Embeddings:** one fixed, versioned embedding model for dishes and user text. The model is Amazon Titan Text Embeddings V2 on Bedrock (1024 dimensions, normalized). The seed stores the model identifier with each vector. A session's want vector starts from the demo user's favorite-dish embeddings and is updated by feedback and free text.
@@ -115,7 +115,7 @@ flowchart LR
 **`search_dishes` in detail**
 1. **Filter (code):** remove dishes matching persistent exclusions (banned restaurant or dish, hated ingredient), session-required/excluded tags, and dishes already shown in this session.
 2. **Score (code):** `score = w1·cos(want_vec, dish_vec) + w2·tag_match(session) + w3·long_term_prefs + w4·novelty`, where novelty is a small bonus for restaurants the user hasn't ordered from.
-3. **Return** the top 10 eligible candidates.
+3. **Return** 10 eligible candidates: the best dish of each restaurant first, filled up to 10 with the next-best dishes.
 
 **Agent node** (one LLM call per user action)
 
@@ -133,7 +133,7 @@ flowchart LR
 - **Not given to the LLM:** the other dishes (too large, already ranked out) and the exclusions (already removed).
 
 **Validate (code)**
-- Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set.
+- Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist.
 - On timeout (2.5 s), invalid JSON or invalid IDs, fall back to score order.
 - **The agent never decides eligibility.**
 - Return 2 suggestions initially and 3–4 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
@@ -229,8 +229,8 @@ erDiagram
 | `hard_pref` | user_id, type (`banned_restaurant` / `banned_dish` / `hated_ingredient`), value, source (`onboarding` / `settings` / `feedback`) | Profile |
 | `preferable` | user_id, type (`dish` / `tag` / `restaurant`), value, weight | Profile |
 | `order` | id, user_id, dish_id, created_at, mock=true | Profile |
-| `session` | id, user_id, want_vec, required/excluded/preferred tags, shown_dish_ids, status | Recommender |
-| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`), payload, created_at | Recommender |
+| `session` | id, user_id, want_vec, required_tags, excluded_tags, preferred_tags (stored as `group:value`), shown_dish_ids, status (starts as `active`) | Recommender |
+| `session_event` | session_id, type (`thumb_up`, `thumb_down`, `answer`, `free_text`, `never_show`, `pick`, `suggestions`), payload, created_at | Recommender |
 
 **M1 HTTP endpoints.** Catalog: `GET /restaurants`, `GET /restaurants/{id}`, `GET /dishes`, `GET /dishes/{id}`, `GET /snapshot` (published dishes with tags and embeddings). Profile: `GET /profile`, `PUT /profile/favorites`, `POST /profile/hard-prefs`, `DELETE /profile/hard-prefs/{id}`, `POST /profile/preferables` (types `tag` and `restaurant` only), `POST /profile/reset`.
 
