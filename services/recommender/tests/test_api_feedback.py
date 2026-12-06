@@ -244,3 +244,27 @@ def test_never_show_never_returns_a_question_even_if_the_agent_asks(gapi):
     assert len(body["suggestions"]) == 3
     assert _row(gapi, sid).agent_questions == before
     assert _row(gapi, sid).pending_question is None
+
+
+def _prompt_answers(call) -> str:
+    return call.user.split("Answers so far:")[1].split("Dishes already shown:")[0]
+
+
+def test_thumb_is_not_shown_to_the_agent_as_an_answer(gapi):
+    sid, first = _started(gapi)
+    llm = FakeLlm(lambda _c: {"action": "recommend", "picks": []})
+    gapi.fakes.llm = llm
+    _fb(gapi, sid, first[0], "down")
+    assert _prompt_answers(llm.calls[0]).strip() == "none"
+
+
+def test_a_real_answer_is_shown_to_the_agent(gapi):
+    sid = _new(gapi)
+    q = gapi.client.post(f"/sessions/{sid}/suggestions", json={"ask": True}).json()
+    assert q["kind"] == "question"
+    tag = q["question"]["tag"]
+    llm = FakeLlm({"action": "recommend", "picks": []})
+    gapi.fakes.llm = llm
+    r = gapi.client.post(f"/sessions/{sid}/answers", json={"tag": tag, "answer": "yes"})
+    assert r.status_code == 200, r.text
+    assert f"yes: {tag}" in _prompt_answers(llm.calls[0])

@@ -416,7 +416,9 @@ def _prompt_inputs(
             lt.restaurant_weights,
         ),
     )
-    answers = _without(session.tag_weights, hated_tags)
+    # Only tags the user was actually asked are answers; thumbs weights are not.
+    asked = set(session.asked_tags)
+    answers = _without({t: w for t, w in session.tag_weights.items() if t in asked}, hated_tags)
     return prompt_ctx, answers, names(session.shown), names(profile.favorites)
 
 
