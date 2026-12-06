@@ -188,7 +188,7 @@ class _FakeProfileClient:
         for type_, value in keys:
             for p in f.profile.preferables:
                 if (p.type, p.value) == (type_, value):
-                    p.weight = min(2.0, p.weight + 0.25)
+                    p.weight = max(p.weight, min(2.0, p.weight + 0.25))
                     break
             else:
                 f.profile.preferables.append(Preferable(type=type_, value=value, weight=0.25))

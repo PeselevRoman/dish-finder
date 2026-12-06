@@ -1,3 +1,4 @@
+from app.clients import Preferable
 from tests.conftest import Fakes, _FakeProfileClient
 
 
@@ -22,3 +23,10 @@ def test_fake_create_order_caps_at_two():
     ids = [client.create_order(7, 3, ["cuisine:thai"]) for _ in range(9)]
     assert ids == list(range(1, 10))
     assert _weights(fakes) == {("tag", "cuisine:thai"): 2.0, ("restaurant", "3"): 2.0}
+
+
+def test_fake_create_order_never_lowers_a_higher_weight():
+    fakes = Fakes()
+    fakes.profile.preferables.append(Preferable(type="tag", value="cuisine:thai", weight=5.0))
+    _FakeProfileClient(fakes).create_order(7, 3, ["cuisine:thai"])
+    assert _weights(fakes)[("tag", "cuisine:thai")] == 5.0

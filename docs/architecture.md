@@ -1,13 +1,13 @@
 # Architecture (as built, through M4)
 
-This document shows the system as the code has it after M4 and lists what differs from `docs/spec.md`. The spec stays the authority for requirements; this file is the picture for showing it. M5 (web UI), M6 (eval) and M7 (AWS deploy) are not built yet and are drawn dashed.
+This document shows the system as the code has it after M4 and lists what differs from `docs/spec.md`. The spec stays the authority for requirements; this file is the picture for showing it. The web proxy is built (M3); M5 (web UI), M6 (eval) and M7 (AWS deploy) are not built yet.
 
 ## 1. Services
 
 ```mermaid
 flowchart LR
     subgraph Client
-        WEB["Web (Next.js 15)<br/>proxy /api/&lt;service&gt;/..."]
+        WEB["Web (Next.js 15)<br/>proxy /api/&lt;service&gt;/... (UI: M5, not built)"]
     end
 
     subgraph Services["FastAPI services (Python 3.12)"]
@@ -43,13 +43,11 @@ flowchart LR
     PROF --- DBP
     CAT --- DBC
 
-    classDef later stroke-dasharray: 5 5,color:#777
-    class WEB later
 ```
 
 Each service reads only its own schema. Cross-service data goes over HTTP, and the Recommender fails closed: a Profile or Catalog error is a 503 `UNAVAILABLE`, never a result built without exclusions.
 
-## 2. Agent graph (one `/suggestions` or `/answers` call)
+## 2. Agent graph (one `/suggestions`, `/answers`, `/feedback` or `/never-show` call)
 
 ```mermaid
 flowchart TD
@@ -69,7 +67,7 @@ flowchart TD
     R --> E([end])
 ```
 
-Any LLM failure inside `agent` or `validate` falls back to score order (`source: "fallback"`).
+Any LLM failure inside `agent` or `validate` falls back to score order (`source: "fallback"`). For `/feedback` and `/never-show` the agent may not ask: an `ask` answer is treated as a score-order recommend.
 
 ## 3. Feedback, Never show, order and relax (M4)
 
@@ -83,12 +81,12 @@ sequenceDiagram
     U->>R: POST /sessions/{id}/feedback (dish, up or down)
     R->>R: Rocchio on want_vec, adjust session tag_weights
     R->>P: GET /profile (fresh exclusions)
-    R-->>U: 3 new suggestions or exhausted
+    R-->>U: 3 new suggestions or exhausted (never a question)
 
     U->>R: POST /sessions/{id}/never-show (dish, scope)
     R->>P: POST /profile/hard-prefs (source feedback; 409 is success)
     R->>P: GET /profile
-    R-->>U: 3 new suggestions without the ban
+    R-->>U: 3 new suggestions without the ban (never a question)
 
     U->>R: POST /sessions/{id}/orders (dish)
     R->>R: dish was shown?
@@ -104,6 +102,8 @@ sequenceDiagram
     R-->>U: session
 ```
 
+Each `/feedback` and `/never-show` call writes a `feedback` or `never_show` event and a `suggestions` event for the returned set.
+
 ## 4. What changed since `docs/spec.md`
 
 | Area | Spec | As built |
@@ -116,7 +116,9 @@ sequenceDiagram
 | API shape | `kind`, `source` | `POST /sessions/{id}/suggestions` (optional `free_text` up to 300, `ask`), `POST .../answers {tag, answer}`; answers are soft ±1.0 session weights |
 | M4 endpoints | "Thumbs, Never show, order" | `/feedback`, `/never-show`, `/orders`, `/relax` on the Recommender; `POST /profile/orders` on Profile |
 | Rocchio | `want_vec ± α/β·dish_vec` | α = β = 0.4, tag step ±0.5, tag weights clamped to [-1, 1] (constants in `app/feedback.py`) |
-| Order learning | "raises weights of the dish's tags and restaurant" | +0.25 per order, capped at 2.0 (constants in Profile `app/orders.py`); favorites untouched |
+| Order learning | "raises weights of the dish's tags and restaurant" | +0.25 per order, capped at 2.0 (constants in Profile `app/orders.py`); an order never lowers a higher existing weight; favorites untouched |
+| Feedback and Never show results | "3-4 new suggestions after feedback" | Always `kind: suggestions` (or exhausted), never a question, even if the agent answers `ask`; each call also records a `suggestions` event |
+| Thumbs in the prompt | not specified | Thumbs weights feed the score but are not shown to the agent as answers; only tags the user was asked appear under "Answers so far" |
 | Relax | "offer to relax session preferences" | Clears required and excluded tags and negative weights; never touches Profile bans |
 | Never show | "persists a ban" | Scope restaurant, dish or ingredient; ingredient must be on the dish; an existing ban counts as success |
 | Timeouts | LLM 2.5 s | Plus embedder 1.0 s, web proxy 10 s for the Recommender and 3 s for the others |
