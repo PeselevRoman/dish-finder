@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import pytest
-from dish_common import UnavailableError
+from dish_common import NotFoundError, UnavailableError
 from dish_common.db import make_engine
 from dish_common.testing import (
     describe_fingerprint_diff,
@@ -27,8 +27,14 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.agent.llm import LlmResult, ToolSpec
-from app.clients import ProfileData
-from app.deps import get_agent_runner, get_db, get_index_provider, get_profile_client
+from app.clients import CanonicalDish, HardPref, Preferable, ProfileData
+from app.deps import (
+    get_agent_runner,
+    get_catalog_client,
+    get_db,
+    get_index_provider,
+    get_profile_client,
+)
 from app.main import app
 from app.models import Base
 from app.provider import IndexProvider
@@ -149,6 +155,9 @@ class Fakes:
     profile_down: bool = False
     catalog_down: bool = False
     snapshot_calls: int = 0
+    hard_pref_calls: list[tuple[str, str, str]] = field(default_factory=list)
+    orders: list[dict] = field(default_factory=list)
+    profile_write_down: bool = False
     llm: FakeLlm | None = None
     embedder: FakeEmbedder | None = None
 
@@ -162,6 +171,29 @@ class _FakeProfileClient:
             raise UnavailableError("profile is unavailable")
         return self._fakes.profile
 
+    def add_hard_pref(self, type: str, value: str, source: str = "feedback") -> None:
+        f = self._fakes
+        if f.profile_write_down:
+            raise UnavailableError("profile is unavailable")
+        f.hard_pref_calls.append((type, value, source))
+        if not any(h.type == type and h.value == value for h in f.profile.hard_prefs):
+            f.profile.hard_prefs.append(HardPref(type=type, value=value))
+
+    def create_order(self, dish_id: int, restaurant_id: int, tags: list[str]) -> int:
+        f = self._fakes
+        if f.profile_write_down:
+            raise UnavailableError("profile is unavailable")
+        f.orders.append({"dish_id": dish_id, "restaurant_id": restaurant_id, "tags": tags})
+        for key in [*tags, f"restaurant:{restaurant_id}"]:
+            type_, _, value = key.partition(":")
+            for p in f.profile.preferables:
+                if (p.type, p.value) == (type_, value):
+                    p.weight = min(2.0, p.weight + 0.25)
+                    break
+            else:
+                f.profile.preferables.append(Preferable(type=type_, value=value, weight=0.25))
+        return len(f.orders)
+
 
 class _FakeCatalogClient:
     def __init__(self, fakes: Fakes) -> None:
@@ -172,6 +204,16 @@ class _FakeCatalogClient:
         if self._fakes.catalog_down:
             raise UnavailableError("catalog is unavailable")
         return self._fakes.snapshot
+
+    def dish(self, dish_id: int) -> CanonicalDish:
+        if self._fakes.catalog_down:
+            raise UnavailableError("catalog is unavailable")
+        for d in self._fakes.snapshot["dishes"]:
+            if d["id"] == dish_id:
+                return CanonicalDish(
+                    id=d["id"], restaurant_id=d["restaurant_id"], tags=d.get("tags", {})
+                )
+        raise NotFoundError("dish not found")
 
 
 def make_provider(fakes: Fakes) -> IndexProvider:
@@ -315,6 +357,7 @@ def api(temp_engine: Engine) -> Iterator[Api]:
     app.dependency_overrides[get_index_provider] = lambda: provider
     app.dependency_overrides[get_profile_client] = lambda: _FakeProfileClient(fakes)
     # Built per request so a test can set fakes.llm / fakes.embedder after the fixture.
+    app.dependency_overrides[get_catalog_client] = lambda: _FakeCatalogClient(fakes)
     app.dependency_overrides[get_agent_runner] = lambda: make_runner(fakes, provider)
     try:
         with TestClient(app) as client:
