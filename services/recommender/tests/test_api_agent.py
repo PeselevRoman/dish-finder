@@ -256,7 +256,9 @@ def test_exhausted_with_ask_makes_no_llm_calls(gapi):
     sid = _new(gapi)
     body = _post(gapi, sid, {"ask": True}).json()
     assert body["exhausted"] is True and body["suggestions"] == []
-    assert body["message"] == "No more dishes match right now."
+    assert body["message"] == (
+        "No more dishes match right now. You can relax this session's preferences to see more."
+    )
     assert gapi.fakes.llm.calls == []
     assert _events(gapi) == []
 

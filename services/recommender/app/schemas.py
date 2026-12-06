@@ -1,6 +1,7 @@
 from typing import Literal, Self
 from uuid import UUID
 
+from dish_common.vocabulary import Ingredient
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.tags import parse_tag
@@ -76,3 +77,25 @@ class AnswerRequest(BaseModel):
     @classmethod
     def _parse_tag(cls, value: str) -> str:
         return parse_tag(value)
+
+
+class FeedbackRequest(BaseModel):
+    dish_id: int
+    rating: Literal["up", "down"]
+
+
+class NeverShowRequest(BaseModel):
+    dish_id: int
+    scope: Literal["restaurant", "dish", "ingredient"]
+    ingredient: str | None = None
+
+    @model_validator(mode="after")
+    def _check_ingredient(self) -> Self:
+        if self.scope == "ingredient":
+            if self.ingredient is None:
+                raise ValueError("ingredient is required for scope ingredient")
+            if self.ingredient not in {m.value for m in Ingredient}:
+                raise ValueError(f"unknown ingredient: {self.ingredient}")
+        elif self.ingredient is not None:
+            raise ValueError("ingredient is only allowed for scope ingredient")
+        return self

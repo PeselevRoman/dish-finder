@@ -49,7 +49,9 @@ log = logging.getLogger(__name__)
 
 REPHRASE_MESSAGE = "I couldn't turn that into filters. Please rephrase."
 NOTHING_TO_ASK_MESSAGE = "Nothing useful to ask right now."
-EXHAUSTED_MESSAGE = "No more dishes match right now."
+EXHAUSTED_MESSAGE = (
+    "No more dishes match right now. You can relax this session's preferences to see more."
+)
 
 FIRST_SET_COUNT = 2
 NEXT_SET_COUNT = 3
