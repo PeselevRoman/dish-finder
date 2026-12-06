@@ -99,3 +99,12 @@ class NeverShowRequest(BaseModel):
         elif self.ingredient is not None:
             raise ValueError("ingredient is only allowed for scope ingredient")
         return self
+
+
+class OrderRequest(BaseModel):
+    dish_id: int
+
+
+class OrderOut(BaseModel):
+    order_id: int
+    dish_id: int
