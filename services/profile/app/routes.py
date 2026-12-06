@@ -9,10 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_session
 from app.models import DemoUser, HardPref, Order, Preferable
+from app.orders import record_order
 from app.schemas import (
     FavoritesIn,
     HardPrefIn,
     HardPrefOut,
+    OrderIn,
+    OrderOut,
     PreferableIn,
     PreferableOut,
     ProfileOut,
@@ -107,3 +110,14 @@ def reset_profile(session: SessionDep) -> Response:
     _ensure_user(session)
     session.commit()
     return Response(status_code=204)
+
+
+@router.post("/profile/orders", response_model=OrderOut, status_code=201)
+def create_order(body: OrderIn, session: SessionDep) -> Order:
+    try:
+        order = record_order(session, body.dish_id, body.restaurant_id, body.tags)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return order

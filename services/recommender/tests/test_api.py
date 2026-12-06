@@ -134,7 +134,9 @@ def test_no_dish_repeats_across_calls_until_exhausted(api):
         body = _suggest(api, sid)
         if body["exhausted"]:
             assert body["suggestions"] == []
-            assert body["message"] == "No more dishes match right now."
+            assert body["message"] == (
+                "No more dishes match right now. You can relax this session's preferences to see more."
+            )
             break
         seen += [s["id"] for s in body["suggestions"]]
     else:

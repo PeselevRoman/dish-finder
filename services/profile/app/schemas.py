@@ -1,9 +1,17 @@
 import re
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
 from dish_common.vocabulary import GROUP_ENUMS, Ingredient, TagGroup
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 
 class HardPrefType(StrEnum):
@@ -59,6 +67,15 @@ class HardPrefOut(BaseModel):
     source: str
 
 
+def validate_tag(value: str) -> str:
+    group, sep, tag_value = value.partition(":")
+    if not sep or group not in set(TagGroup):
+        raise ValueError("tag value must look like 'group:value' with a known group")
+    if tag_value not in {m.value for m in GROUP_ENUMS[TagGroup(group)]}:
+        raise ValueError(f"invalid value {tag_value!r} for tag group {group!r}")
+    return value
+
+
 class PreferableIn(BaseModel):
     type: CreatablePreferableType
     value: Value
@@ -70,12 +87,27 @@ class PreferableIn(BaseModel):
             if not _ID_RE.fullmatch(self.value):
                 raise ValueError("restaurant value must be an integer id (digits only)")
         else:
-            group, sep, value = self.value.partition(":")
-            if not sep or group not in set(TagGroup):
-                raise ValueError("tag value must look like 'group:value' with a known group")
-            if value not in {m.value for m in GROUP_ENUMS[TagGroup(group)]}:
-                raise ValueError(f"invalid value {value!r} for tag group {group!r}")
+            validate_tag(self.value)
         return self
+
+
+class OrderIn(BaseModel):
+    dish_id: int = Field(ge=1)
+    restaurant_id: int = Field(ge=1)
+    tags: list[Value]
+
+    @field_validator("tags")
+    @classmethod
+    def _check_tags(cls, tags: list[str]) -> list[str]:
+        return [validate_tag(t) for t in dict.fromkeys(tags)]
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    dish_id: int
+    created_at: datetime
 
 
 class PreferableOut(BaseModel):

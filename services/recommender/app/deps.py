@@ -36,6 +36,12 @@ def get_index_provider() -> IndexProvider:
 
 
 @lru_cache(maxsize=1)
+def get_catalog_client() -> CatalogClient:
+    s = get_settings()
+    return CatalogClient(s.catalog_url, s.http_timeout)
+
+
+@lru_cache(maxsize=1)
 def get_profile_client() -> ProfileClient:
     s = get_settings()
     return ProfileClient(s.profile_url, s.http_timeout)

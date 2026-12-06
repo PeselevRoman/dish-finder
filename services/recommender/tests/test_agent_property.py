@@ -4,14 +4,17 @@ Every assertion is computed from the raw dish dicts and the scenario's own exclu
 through `search` or `filter_mask`.
 """
 
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from app.agent.graph import FIRST_SET_COUNT, NEXT_SET_COUNT
 from app.agent.state import AgentRequest
 from app.clients import HardPref, ProfileData
+from app.deps import get_index_provider
+from app.domain import Exclusions
+from app.main import app
 from app.search import SHORTLIST_SIZE
-from tests.conftest import FakeEmbedder, FakeLlm, Fakes, make_runner, session_state
+from tests.conftest import Api, FakeEmbedder, FakeLlm, Fakes, make_runner, session_state
 from tests.helpers import make_snapshot
 from tests.test_property import (
     DIM,
@@ -191,3 +194,64 @@ def _eligible_raw_with(d, ex, required, excluded, shown) -> bool:
         and required <= t
         and not excluded & t
     )
+
+
+@settings(
+    max_examples=40, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(scenarios(min_dishes=3), st.data())
+def test_never_show_ban_holds_for_the_rest_of_the_session(api: Api, scenario, data):
+    """After Never show (each scope) on a shown dish, nothing returned later violates the ban."""
+    dishes, ctx, _hostile, _count = scenario
+    ex = ctx.exclusions
+    prefs = [HardPref(type="banned_restaurant", value=str(r)) for r in ex.banned_restaurants]
+    prefs += [HardPref(type="banned_dish", value=str(i)) for i in ex.banned_dishes]
+    prefs += [HardPref(type="hated_ingredient", value=i) for i in ex.hated_ingredients]
+    api.fakes.profile = ProfileData(favorites=[], hard_prefs=prefs, preferables=[])
+    api.fakes.snapshot = make_snapshot(dishes, model="test-model")
+    api.fakes.llm = None  # score order, fully deterministic
+    api.fakes.hard_pref_calls.clear()
+    app.dependency_overrides[get_index_provider]()._state = None  # fixture provider caches
+    by_id = {d["id"]: d for d in dishes}
+
+    sid = api.client.post("/sessions", json={}).json()["id"]
+    shown: set[int] = set()
+    banned = ex
+
+    def call(path: str, body: dict) -> list[int]:
+        r = api.client.post(f"/sessions/{sid}/{path}", json=body)
+        assert r.status_code == 200, r.text
+        ids = [s["id"] for s in r.json()["suggestions"]]
+        for dish_id in ids:  # the M3 oracle, with the ban added to the exclusions
+            assert _eligible_raw_with(by_id[dish_id], banned, frozenset(), frozenset(), shown)
+        shown.update(ids)
+        return ids
+
+    call("suggestions", {})
+    for scope in data.draw(st.permutations(["restaurant", "dish", "ingredient"])):
+        if not shown:
+            break
+        dish_id = data.draw(st.sampled_from(sorted(shown)))
+        body = {"dish_id": dish_id, "scope": scope}
+        if scope == "ingredient":
+            options = by_id[dish_id]["tags"].get("ingredient", [])
+            if not options:
+                continue
+            body["ingredient"] = data.draw(st.sampled_from(options))
+        # the ban is in force from the moment Profile has it, including in this very response
+        d = by_id[dish_id]
+        banned = Exclusions(
+            banned_restaurants=banned.banned_restaurants
+            | ({d["restaurant_id"]} if scope == "restaurant" else set()),
+            banned_dishes=banned.banned_dishes | ({dish_id} if scope == "dish" else set()),
+            hated_ingredients=banned.hated_ingredients
+            | ({body["ingredient"]} if scope == "ingredient" else set()),
+        )
+        call("never-show", body)
+        for _ in range(data.draw(st.integers(0, 3))):
+            if data.draw(st.booleans()) or not shown:
+                call("suggestions", {})
+            else:
+                rating = data.draw(st.sampled_from(["up", "down"]))
+                call("feedback", {"dish_id": data.draw(st.sampled_from(sorted(shown))),
+                                  "rating": rating})  # fmt: skip

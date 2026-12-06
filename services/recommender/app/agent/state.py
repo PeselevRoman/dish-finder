@@ -30,6 +30,7 @@ class SessionState:
 class AgentRequest:
     free_text: str | None = None
     ask: bool = False
+    allow_question: bool = True  # False: the agent may not answer with a question
 
 
 @dataclass(frozen=True)

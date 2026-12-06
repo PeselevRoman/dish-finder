@@ -74,12 +74,14 @@ Built, reviewed and tested with a fake LLM, fake embedder and fake tracer (CI ne
 
 **Done when:** the helper works end to end through the API on your machine with the real LLM, and CI passes with the LLM mocked.
 
-## M4: Feedback, Never show and orders ⬜
+## M4: Feedback, Never show and orders ✅
 Branch: `feat/m4-feedback-orders`
-- [ ] Thumbs: Rocchio update (`want_vec ± α/β·dish_vec`, normalize) + tag weights; session only
-- [ ] Never show: optional after 👎; persists a restaurant/dish ban or hated ingredient in Profile; applies on the next request
-- [ ] Mock order through the Recommender: check the dish was shown and is eligible → Catalog canonical data → Profile saves the order and updates preferences in one transaction
-- [ ] No dish repeated within a session; "no candidates left" message with an option to relax preferences
+- [x] Thumbs: Rocchio update (`want_vec ± α/β·dish_vec`, normalize) + tag weights; session only
+- [x] Never show: optional after 👎; persists a restaurant/dish ban or hated ingredient in Profile; applies on the next request
+- [x] Mock order through the Recommender: check the dish was shown and is eligible → Catalog canonical data → Profile saves the order and updates preferences in one transaction
+- [x] No dish repeated within a session; "no candidates left" message with an option to relax preferences
+
+Covered by tests with fake Profile and Catalog (`services/recommender/tests/test_loop.py`, NFR1 property in `test_agent_property.py`); no hand test against the real database has been done yet.
 
 **Done when:** the full loop (suggest → feedback → new suggestions → order → preferences changed) passes an integration test.
 

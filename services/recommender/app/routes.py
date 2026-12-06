@@ -9,14 +9,25 @@ from sqlalchemy.orm import Session
 
 from app.agent.graph import EXHAUSTED_MESSAGE, AgentRunner
 from app.agent.state import AgentRequest, AgentResult, SessionState
-from app.clients import ProfileClient
+from app.clients import CatalogClient, ProfileClient
 from app.context import want_vector
-from app.deps import get_agent_runner, get_db, get_index_provider, get_profile_client
+from app.deps import (
+    get_agent_runner,
+    get_catalog_client,
+    get_db,
+    get_index_provider,
+    get_profile_client,
+)
+from app.feedback import adjust_tag_weights, dish_tag_list, is_eligible, relax, rocchio
 from app.models import SessionEvent, SessionRow
 from app.provider import IndexProvider
 from app.reason import reason_for
 from app.schemas import (
     AnswerRequest,
+    FeedbackRequest,
+    NeverShowRequest,
+    OrderOut,
+    OrderRequest,
     QuestionOut,
     SessionCreate,
     SessionOut,
@@ -29,6 +40,7 @@ router = APIRouter()
 DbDep = Annotated[Session, Depends(get_db)]
 ProviderDep = Annotated[IndexProvider, Depends(get_index_provider)]
 ProfileDep = Annotated[ProfileClient, Depends(get_profile_client)]
+CatalogDep = Annotated[CatalogClient, Depends(get_catalog_client)]
 RunnerDep = Annotated[AgentRunner, Depends(get_agent_runner)]
 USER_ID = 1
 
@@ -208,3 +220,117 @@ def answers(session_id: UUID, body: AnswerRequest, db: DbDep, runner: RunnerDep)
     )
     result = runner.run(_state_from_row(row), AgentRequest())
     return _finish(db, row, result, None, answered=True)
+
+
+def _shown_dish(row: SessionRow, dish_id: int) -> None:
+    if dish_id not in row.shown_dish_ids:
+        raise DomainError("dish was not shown in this session")
+
+
+@router.post("/sessions/{session_id}/feedback", response_model=SuggestionsOut)
+def feedback(
+    session_id: UUID,
+    body: FeedbackRequest,
+    db: DbDep,
+    provider: ProviderDep,
+    runner: RunnerDep,
+) -> SuggestionsOut:
+    row = _lock_session(db, session_id)
+    _shown_dish(row, body.dish_id)
+    index = provider.get()
+    pos = index.row_of(body.dish_id)
+    if pos is None:
+        raise DomainError("dish is not in the catalog")
+    want = np.asarray(row.want_vec, dtype=np.float32) if row.want_vec is not None else None
+    new_want = rocchio(want, index.embeddings[pos], body.rating)
+    row.want_vec = [float(x) for x in new_want] if new_want is not None else None
+    row.tag_weights = adjust_tag_weights(
+        row.tag_weights, dish_tag_list(index.meta[body.dish_id].tags), body.rating
+    )
+    db.add(
+        SessionEvent(
+            session_id=row.id,
+            type="feedback",
+            payload={"dish_id": body.dish_id, "rating": body.rating},
+        )
+    )
+    result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
+    return _finish(db, row, result, None, answered=True)
+
+
+@router.post("/sessions/{session_id}/never-show", response_model=SuggestionsOut)
+def never_show(
+    session_id: UUID,
+    body: NeverShowRequest,
+    db: DbDep,
+    provider: ProviderDep,
+    profile_client: ProfileDep,
+    runner: RunnerDep,
+) -> SuggestionsOut:
+    row = _lock_session(db, session_id)
+    _shown_dish(row, body.dish_id)
+    index = provider.get()
+    pos = index.row_of(body.dish_id)
+    if pos is None:
+        raise DomainError("dish is not in the catalog")
+    if body.scope == "restaurant":
+        pref_type, value = "banned_restaurant", str(index.restaurant_ids[pos])
+    elif body.scope == "dish":
+        pref_type, value = "banned_dish", str(body.dish_id)
+    else:
+        assert body.ingredient is not None
+        if body.ingredient not in index.meta[body.dish_id].tags.get("ingredient", []):
+            raise DomainError("ingredient is not on this dish")
+        pref_type, value = "hated_ingredient", body.ingredient
+    # Profile first: if it fails nothing has been written to the session.
+    profile_client.add_hard_pref(pref_type, value)
+    db.add(
+        SessionEvent(
+            session_id=row.id,
+            type="never_show",
+            payload={"dish_id": body.dish_id, "scope": body.scope},
+        )
+    )
+    result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
+    return _finish(db, row, result, None, answered=True)
+
+
+@router.post("/sessions/{session_id}/orders", status_code=201, response_model=OrderOut)
+def create_order(
+    session_id: UUID,
+    body: OrderRequest,
+    db: DbDep,
+    provider: ProviderDep,
+    profile_client: ProfileDep,
+    catalog_client: CatalogDep,
+) -> OrderOut:
+    row = _lock_session(db, session_id)
+    _shown_dish(row, body.dish_id)
+    profile = profile_client.profile()
+    # Re-check Profile bans at order time; `shown` and session tags are ignored by design.
+    if not is_eligible(provider.get(), profile, body.dish_id):
+        raise DomainError("dish is no longer available")
+    # Restaurant and tags come from Catalog, never from the request.
+    dish = catalog_client.dish(body.dish_id)
+    order_id = profile_client.create_order(dish.id, dish.restaurant_id, dish_tag_list(dish.tags))
+    db.add(
+        SessionEvent(
+            session_id=row.id,
+            type="order",
+            payload={"dish_id": body.dish_id, "order_id": order_id},
+        )
+    )
+    db.commit()
+    return OrderOut(order_id=order_id, dish_id=body.dish_id)
+
+
+@router.post("/sessions/{session_id}/relax", response_model=SessionOut)
+def relax_session(session_id: UUID, db: DbDep) -> SessionOut:
+    row = _lock_session(db, session_id)
+    required, excluded, weights = relax(row.required_tags, row.excluded_tags, row.tag_weights)
+    row.required_tags = sorted(required)
+    row.excluded_tags = sorted(excluded)
+    row.tag_weights = weights
+    db.add(SessionEvent(session_id=row.id, type="relax", payload={}))
+    db.commit()
+    return _session_out(row)
