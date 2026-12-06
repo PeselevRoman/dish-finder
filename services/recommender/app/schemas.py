@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
@@ -108,3 +109,25 @@ class OrderRequest(BaseModel):
 class OrderOut(BaseModel):
     order_id: int
     dish_id: int
+
+
+class EventOut(BaseModel):
+    id: int
+    type: str
+    payload: dict
+    created_at: datetime
+
+
+class DebugOut(BaseModel):
+    session_id: UUID
+    status: str
+    required_tags: list[str]
+    excluded_tags: list[str]
+    preferred_tags: list[str]
+    tag_weights: dict[str, float]
+    shown_count: int
+    asked_tags: list[str]
+    pending_question: str | None
+    intent_text: str | None
+    agent_questions: int
+    events: list[EventOut]

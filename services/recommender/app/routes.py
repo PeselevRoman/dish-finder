@@ -24,6 +24,8 @@ from app.provider import IndexProvider
 from app.reason import reason_for
 from app.schemas import (
     AnswerRequest,
+    DebugOut,
+    EventOut,
     FeedbackRequest,
     NeverShowRequest,
     OrderOut,
@@ -334,3 +336,34 @@ def relax_session(session_id: UUID, db: DbDep) -> SessionOut:
     db.add(SessionEvent(session_id=row.id, type="relax", payload={}))
     db.commit()
     return _session_out(row)
+
+
+@router.get("/sessions/{session_id}/debug", response_model=DebugOut)
+def debug(session_id: UUID, db: DbDep) -> DebugOut:
+    """Read-only view of the session state for the UI: no lock, no writes, no commit."""
+    row = db.get(SessionRow, session_id)
+    if row is None:
+        raise NotFoundError("session not found")
+    events = db.scalars(
+        select(SessionEvent)
+        .where(SessionEvent.session_id == session_id)
+        .order_by(SessionEvent.id.desc())
+        .limit(20)
+    ).all()
+    return DebugOut(
+        session_id=row.id,
+        status=row.status,
+        required_tags=list(row.required_tags),
+        excluded_tags=list(row.excluded_tags),
+        preferred_tags=list(row.preferred_tags),
+        tag_weights=dict(row.tag_weights),
+        shown_count=len(row.shown_dish_ids),
+        asked_tags=list(row.asked_tags),
+        pending_question=row.pending_question,
+        intent_text=row.intent_text,
+        agent_questions=row.agent_questions,
+        events=[
+            EventOut(id=e.id, type=e.type, payload=e.payload, created_at=e.created_at)
+            for e in reversed(events)
+        ],
+    )
