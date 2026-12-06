@@ -66,6 +66,19 @@ def test_repeat_orders_increase_and_cap(client: TestClient, engine: Engine) -> N
     assert _count(engine, Order) == 9
 
 
+def test_order_never_lowers_weight_above_cap(client: TestClient) -> None:
+    created = client.post(
+        "/profile/preferables", json={"type": "tag", "value": "cuisine:thai", "weight": 5.0}
+    )
+    assert created.status_code in (200, 201)
+    assert client.post("/profile/orders", json=BODY).status_code == 201
+    weights = {
+        (p["type"], p["value"]): p["weight"] for p in client.get("/profile").json()["preferables"]
+    }
+    assert weights[("tag", "cuisine:thai")] == 5.0
+    assert weights[("tag", "weight:light")] == 0.25
+
+
 def test_duplicate_tags_collapsed(client: TestClient) -> None:
     body = {**BODY, "tags": ["cuisine:thai", "cuisine:thai"]}
     assert client.post("/profile/orders", json=body).status_code == 201

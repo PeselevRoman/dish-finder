@@ -16,7 +16,11 @@ def _raise_weight(session: Session, type_: str, value: str) -> None:
     session.execute(
         stmt.on_conflict_do_update(
             index_elements=["user_id", "type", "value"],
-            set_={"weight": func.least(Preferable.weight + ORDER_STEP, ORDER_CAP)},
+            set_={
+                "weight": func.greatest(
+                    Preferable.weight, func.least(Preferable.weight + ORDER_STEP, ORDER_CAP)
+                )
+            },
         )
     )
 
