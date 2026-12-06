@@ -184,8 +184,8 @@ class _FakeProfileClient:
         if f.profile_write_down:
             raise UnavailableError("profile is unavailable")
         f.orders.append({"dish_id": dish_id, "restaurant_id": restaurant_id, "tags": tags})
-        for key in [*tags, f"restaurant:{restaurant_id}"]:
-            type_, _, value = key.partition(":")
+        keys = [("tag", t) for t in dict.fromkeys(tags)] + [("restaurant", str(restaurant_id))]
+        for type_, value in keys:
             for p in f.profile.preferables:
                 if (p.type, p.value) == (type_, value):
                     p.weight = min(2.0, p.weight + 0.25)
