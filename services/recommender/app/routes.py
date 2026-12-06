@@ -254,7 +254,7 @@ def feedback(
             payload={"dish_id": body.dish_id, "rating": body.rating},
         )
     )
-    result = runner.run(_state_from_row(row), AgentRequest())
+    result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
     return _finish(db, row, result, None, answered=True)
 
 
@@ -291,7 +291,7 @@ def never_show(
             payload={"dish_id": body.dish_id, "scope": body.scope},
         )
     )
-    result = runner.run(_state_from_row(row), AgentRequest())
+    result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
     return _finish(db, row, result, None, answered=True)
 
 

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import HardPref
 from app.models import SessionEvent, SessionRow
-from tests.conftest import GRAPH_DISHES, Api, dish
+from tests.conftest import GRAPH_DISHES, Api, FakeLlm, dish
 from tests.helpers import make_snapshot
 
 COLUMNS = (
@@ -220,3 +220,27 @@ def test_schema_ingredient_validation(gapi):
         {"dish_id": first[0], "scope": "ingredient", "ingredient": "not-an-ingredient"},
     ):
         assert gapi.client.post(f"/sessions/{sid}/never-show", json=body).status_code == 422
+
+
+def test_feedback_never_returns_a_question_even_if_the_agent_asks(gapi):
+    sid, first = _started(gapi)
+    before = _row(gapi, sid).agent_questions
+    gapi.fakes.llm = FakeLlm({"action": "ask"})
+    body = _fb(gapi, sid, first[0], "down").json()
+    assert body["kind"] == "suggestions"
+    assert body["question"] is None
+    assert len(body["suggestions"]) == 3
+    assert _row(gapi, sid).agent_questions == before
+    assert _row(gapi, sid).pending_question is None
+
+
+def test_never_show_never_returns_a_question_even_if_the_agent_asks(gapi):
+    sid, first = _started(gapi)
+    before = _row(gapi, sid).agent_questions
+    gapi.fakes.llm = FakeLlm({"action": "ask"})
+    body = _never(gapi, sid, first[0], "dish").json()
+    assert body["kind"] == "suggestions"
+    assert body["question"] is None
+    assert len(body["suggestions"]) == 3
+    assert _row(gapi, sid).agent_questions == before
+    assert _row(gapi, sid).pending_question is None

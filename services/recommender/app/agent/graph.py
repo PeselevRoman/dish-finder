@@ -237,6 +237,10 @@ class AgentRunner:
                 log.warning("agent output unusable: %s", exc)
                 return fallback
             if decision.action == "ask":
+                if not s["request"].allow_question:
+                    # Feedback / never-show must return dishes: an "ask" carries no picks,
+                    # so this is a score-order recommend.
+                    return fallback
                 return {"action": "ask", "agent_ok": True}
             return {
                 "action": "recommend",
