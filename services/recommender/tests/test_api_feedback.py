@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.clients import HardPref
 from app.models import SessionEvent, SessionRow
-from tests.conftest import GRAPH_DISHES, Api
+from tests.conftest import GRAPH_DISHES, Api, dish
 from tests.helpers import make_snapshot
 
 COLUMNS = (
@@ -132,34 +132,60 @@ def test_feedback_exhausted_still_saves_feedback(gapi):
     assert len(_events(gapi, "feedback")) == 1
 
 
-def test_never_show_restaurant_bans_and_applies_next(gapi):
-    sid, first = _started(gapi)
-    dish_id = first[0]
-    rid = next(d["restaurant_id"] for d in GRAPH_DISHES if d["id"] == dish_id)
-    r = _never(gapi, sid, dish_id, "restaurant")
+# Dishes 1 and 2 are shown first (score order). Dish 3 shares restaurant 1 and the garlic
+# ingredient with dish 1, so it would be picked next unless a ban removes it.
+BAN_DISHES = [
+    dish(1, 1, [1.0, 0.0], tags={"cuisine": ["italian"], "ingredient": ["garlic"]}),
+    dish(2, 2, [0.9, 0.1], tags={"cuisine": ["thai"]}),
+    dish(3, 1, [0.0, 1.0], tags={"cuisine": ["italian"], "ingredient": ["garlic"]}),
+    dish(4, 4, [0.1, 0.9], tags={"cuisine": ["thai"]}),
+    dish(5, 5, [0.5, 0.5], tags={"cuisine": ["italian"]}),
+]
+
+
+@pytest.fixture
+def bapi(api: Api) -> Api:
+    api.fakes.snapshot = make_snapshot(BAN_DISHES)
+    return api
+
+
+def _started_ban(api: Api) -> str:
+    sid, first = _started(api)
+    assert first == [1, 2]
+    return sid
+
+
+def test_never_show_restaurant_bans_and_applies_next(bapi):
+    sid = _started_ban(bapi)
+    r = _never(bapi, sid, 1, "restaurant")
     assert r.status_code == 200, r.text
-    assert gapi.fakes.hard_pref_calls == [("banned_restaurant", str(rid), "feedback")]
-    banned = {d["id"] for d in GRAPH_DISHES if d["restaurant_id"] == rid}
-    assert not banned & {s["id"] for s in r.json()["suggestions"]}
-    assert not banned & {s["id"] for s in _suggest(gapi, sid)["suggestions"]}
-    assert [e.payload for e in _events(gapi, "never_show")] == [
-        {"dish_id": dish_id, "scope": "restaurant"}
+    assert bapi.fakes.hard_pref_calls == [("banned_restaurant", "1", "feedback")]
+    # Dish 3 (same restaurant, unshown) would be next without the ban.
+    assert [s["id"] for s in r.json()["suggestions"]] == [4, 5]
+    assert 3 not in [s["id"] for s in _suggest(bapi, sid)["suggestions"]]
+    assert [e.payload for e in _events(bapi, "never_show")] == [
+        {"dish_id": 1, "scope": "restaurant"}
     ]
 
 
-def test_never_show_dish_and_ingredient(gapi):
-    sid, first = _started(gapi)
-    assert _never(gapi, sid, first[0], "dish").status_code == 200
-    assert gapi.fakes.hard_pref_calls[-1] == ("banned_dish", str(first[0]), "feedback")
-    garlic = next(
-        d["id"]
-        for d in GRAPH_DISHES
-        if d["id"] in first and "garlic" in d["tags"].get("ingredient", [])
-    )
-    r = _never(gapi, sid, garlic, "ingredient", "garlic")
+def test_never_show_dish_is_recorded_and_not_repeated(bapi):
+    # A dish-scope ban needs a shown dish, which the session already excludes, so the
+    # exclusion itself cannot be shown here; assert the ban reaches Profile and sticks.
+    sid = _started_ban(bapi)
+    assert _never(bapi, sid, 2, "dish").status_code == 200
+    assert bapi.fakes.hard_pref_calls == [("banned_dish", "2", "feedback")]
+    assert [(h.type, h.value) for h in bapi.fakes.profile.hard_prefs] == [("banned_dish", "2")]
+    assert 2 not in [s["id"] for s in _suggest(bapi, sid)["suggestions"]]
+
+
+def test_never_show_ingredient_bans_unshown_dish_with_it(bapi):
+    sid = _started_ban(bapi)
+    r = _never(bapi, sid, 1, "ingredient", "garlic")
     assert r.status_code == 200, r.text
-    assert gapi.fakes.hard_pref_calls[-1] == ("hated_ingredient", "garlic", "feedback")
-    assert not {1, 4} & {s["id"] for s in r.json()["suggestions"]}
+    assert bapi.fakes.hard_pref_calls == [("hated_ingredient", "garlic", "feedback")]
+    # Dish 3 has garlic and would be next without the ban.
+    assert [s["id"] for s in r.json()["suggestions"]] == [4, 5]
+    assert 3 not in [s["id"] for s in _suggest(bapi, sid)["suggestions"]]
 
 
 def test_never_show_ingredient_not_on_dish_rejected(gapi):
