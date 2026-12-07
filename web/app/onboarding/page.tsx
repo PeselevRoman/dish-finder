@@ -1,16 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Photo } from "../../components/Photo";
 import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
+import { cuisineLabel, tileAsDish, toggleCuisine } from "../../lib/cuisines";
 import { saveSessionId } from "../../lib/session-store";
-import { pickTiles } from "../../lib/tiles";
-import type { Dish } from "../../lib/types";
+import type { CuisineTile } from "../../lib/types";
 
 type BannerProblem = { title: string; detail: string; code: string };
+
+const DEMO_CUISINES = ["italian", "japanese", "mexican"];
 
 const DEMO_CHIPS = ["peanut", "shrimp"].every((c) => COMMON_DISLIKES.includes(c))
   ? ["peanut", "shrimp"]
@@ -19,19 +21,17 @@ const DEMO_CHIPS = ["peanut", "shrimp"].every((c) => COMMON_DISLIKES.includes(c)
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
-  const [dishes, setDishes] = useState<Dish[] | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [tiles, setTiles] = useState<CuisineTile[] | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   const [chips, setChips] = useState<string[]>([]);
   const [problem, setProblem] = useState<BannerProblem | null>(null);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<() => void>(() => () => {});
 
-  const tiles = useMemo(() => (dishes ? pickTiles(dishes, 12) : []), [dishes]);
-
   const load = useCallback(async () => {
     setProblem(null);
     try {
-      setDishes(await api.catalog.dishes(200));
+      setTiles(await api.catalog.cuisines());
     } catch (e) {
       setProblem(toProblem(e));
       setRetry(() => load);
@@ -42,8 +42,7 @@ export default function OnboardingPage() {
     void load();
   }, [load]);
 
-  const toggleTile = (id: number) =>
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleTile = (c: string) => setSelected((s) => toggleCuisine(s, c));
   const toggleChip = (c: string) =>
     setChips((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
 
@@ -51,7 +50,7 @@ export default function OnboardingPage() {
     setBusy(true);
     setProblem(null);
     try {
-      await api.profile.putFavorites(selected);
+      await api.profile.putFavoriteCuisines(selected);
       setStep(2);
     } catch (e) {
       setProblem(toProblem(e));
@@ -72,7 +71,7 @@ export default function OnboardingPage() {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
       }
-      // New favorites apply to the next session: forget the session and its stored view.
+      // New picks apply to the next session: forget the session and its stored view.
       saveSessionId(null);
       router.push("/");
     } catch (e) {
@@ -83,13 +82,14 @@ export default function OnboardingPage() {
   }, [chips, router]);
 
   const useDemo = useCallback(async () => {
-    const ids = tiles.slice(0, 3).map((d) => d.id);
-    setSelected(ids);
+    const present = new Set((tiles ?? []).map((t) => t.cuisine));
+    const picks = DEMO_CUISINES.filter((c) => present.has(c));
+    setSelected(picks);
     setChips(DEMO_CHIPS);
     setBusy(true);
     setProblem(null);
     try {
-      await api.profile.putFavorites(ids);
+      await api.profile.putFavoriteCuisines(picks);
     } catch (e) {
       setProblem(toProblem(e));
       setRetry(() => useDemo);
@@ -106,31 +106,30 @@ export default function OnboardingPage() {
       {step === 1 ? (
         <>
           <div>
-            <h2 className="m-0 text-xl">Pick dishes you love</h2>
-            <p className="m-0 mt-1 text-muted">Choose at least one. We use them to find similar dishes.</p>
+            <h2 className="m-0 text-xl">Pick cuisines you love</h2>
+            <p className="m-0 mt-1 text-muted">Choose at least one. We use them to pick dishes you will like.</p>
           </div>
           {problem && <ProblemBanner problem={problem} onRetry={retry} />}
-          {dishes === null && !problem && <p className="text-muted">Loading dishes…</p>}
-          {dishes !== null && tiles.length === 0 && (
-            <p className="text-muted">No dishes are available yet. Try again later.</p>
-          )}
-          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
-            {tiles.map((d) => {
-              const on = selected.includes(d.id);
+          {tiles === null && !problem && <p className="text-muted">Loading cuisines…</p>}
+          {tiles !== null && tiles.length === 0 && <p className="text-muted">No cuisines are available yet.</p>}
+          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-4 xl:grid-cols-5">
+            {(tiles ?? []).map((t) => {
+              const on = selected.includes(t.cuisine);
+              const label = cuisineLabel(t.cuisine);
               return (
                 <li
-                  key={d.id}
+                  key={t.cuisine}
                   className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 [&_a:focus-visible]:outline-offset-[-2px] ${
                     on ? "ring-saffron" : "ring-transparent"
                   }`}
                 >
-                  <Photo dish={d} />
-                  <span className="block px-2 pt-1 text-sm font-bold">{d.name}</span>
+                  <Photo dish={tileAsDish(t)} />
+                  <span className="block px-2 pt-1 text-sm font-bold">{label}</span>
                   <button
                     type="button"
                     aria-pressed={on}
-                    aria-label={d.name}
-                    onClick={() => toggleTile(d.id)}
+                    aria-label={label}
+                    onClick={() => toggleTile(t.cuisine)}
                     className="absolute inset-0 rounded-card focus-visible:outline-offset-[-4px]"
                   />
                 </li>
