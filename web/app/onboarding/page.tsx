@@ -1,0 +1,192 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Photo } from "../../components/Photo";
+import { ProblemBanner } from "../../components/ProblemBanner";
+import { api, ApiError } from "../../lib/api";
+import { COMMON_DISLIKES } from "../../lib/ingredients";
+import { pickTiles } from "../../lib/tiles";
+import type { Dish } from "../../lib/types";
+
+type BannerProblem = { title: string; detail: string; code: string };
+
+function toProblem(e: unknown): BannerProblem {
+  if (e instanceof ApiError) {
+    return {
+      title: e.problem?.title ?? "Something went wrong",
+      detail: e.problem?.detail || e.message,
+      code: e.code,
+    };
+  }
+  return { title: "Something went wrong", detail: "Try again.", code: "UNKNOWN" };
+}
+
+const DEMO_CHIPS = ["peanut", "shrimp"].every((c) => COMMON_DISLIKES.includes(c))
+  ? ["peanut", "shrimp"]
+  : COMMON_DISLIKES.slice(0, 2);
+
+export default function OnboardingPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [dishes, setDishes] = useState<Dish[] | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [chips, setChips] = useState<string[]>([]);
+  const [problem, setProblem] = useState<BannerProblem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [retry, setRetry] = useState<() => void>(() => () => {});
+
+  const tiles = useMemo(() => (dishes ? pickTiles(dishes, 12) : []), [dishes]);
+
+  const load = useCallback(async () => {
+    setProblem(null);
+    try {
+      setDishes(await api.catalog.dishes(200));
+    } catch (e) {
+      setProblem(toProblem(e));
+      setRetry(() => load);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const toggleTile = (id: number) =>
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleChip = (c: string) =>
+    setChips((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+
+  const saveFavorites = useCallback(async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api.profile.putFavorites(selected);
+      setStep(2);
+    } catch (e) {
+      setProblem(toProblem(e));
+      setRetry(() => saveFavorites);
+    } finally {
+      setBusy(false);
+    }
+  }, [selected]);
+
+  const finish = useCallback(async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      for (const name of chips) {
+        try {
+          await api.profile.addHardPref("hated_ingredient", name, "onboarding");
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 409)) throw e;
+        }
+      }
+      router.push("/");
+    } catch (e) {
+      setProblem(toProblem(e));
+      setRetry(() => finish);
+      setBusy(false);
+    }
+  }, [chips, router]);
+
+  const useDemo = useCallback(async () => {
+    const ids = tiles.slice(0, 3).map((d) => d.id);
+    setSelected(ids);
+    setChips(DEMO_CHIPS);
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api.profile.putFavorites(ids);
+    } catch (e) {
+      setProblem(toProblem(e));
+      setRetry(() => useDemo);
+    } finally {
+      setBusy(false);
+    }
+  }, [tiles]);
+
+  const primary =
+    "rounded-button bg-saffron px-5 py-3 font-bold text-ink disabled:opacity-50 disabled:cursor-not-allowed";
+
+  return (
+    <section className="flex flex-col gap-4 pb-4">
+      {step === 1 ? (
+        <>
+          <div>
+            <h2 className="m-0 text-xl">Pick dishes you love</h2>
+            <p className="m-0 mt-1 text-muted">Choose at least one. We use them to find similar dishes.</p>
+          </div>
+          {problem && <ProblemBanner problem={problem} onRetry={retry} />}
+          {dishes === null && !problem && <p className="text-muted">Loading dishes…</p>}
+          {dishes !== null && tiles.length === 0 && (
+            <p className="text-muted">No dishes are available yet. Try again later.</p>
+          )}
+          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+            {tiles.map((d) => {
+              const on = selected.includes(d.id);
+              return (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleTile(d.id)}
+                    className={`block w-full overflow-hidden rounded-card bg-surface pb-2 text-left ring-2 ${
+                      on ? "ring-saffron" : "ring-transparent"
+                    }`}
+                  >
+                    <Photo dish={d} />
+                    <span className="block px-2 pt-1 text-sm font-bold">{d.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className={primary} disabled={selected.length === 0 || busy} onClick={saveFavorites}>
+            Continue
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            <h2 className="m-0 text-xl">Anything to leave out?</h2>
+            <p className="m-0 mt-1 text-muted">Pick ingredients you never want to see. You can change this later.</p>
+          </div>
+          {problem && <ProblemBanner problem={problem} onRetry={retry} />}
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {COMMON_DISLIKES.map((c) => {
+              const on = chips.includes(c);
+              return (
+                <li key={c}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleChip(c)}
+                    className={`rounded-full px-4 py-2 text-sm ring-2 ${
+                      on ? "bg-surface font-bold ring-saffron" : "bg-surface ring-transparent"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex gap-3">
+            <button type="button" className={primary} disabled={busy} onClick={finish}>
+              Finish
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={useDemo}
+              className="rounded-button bg-surface px-5 py-3 font-bold text-ink"
+            >
+              Use demo profile
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
