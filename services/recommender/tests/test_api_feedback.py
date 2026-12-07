@@ -268,3 +268,36 @@ def test_a_real_answer_is_shown_to_the_agent(gapi):
     r = gapi.client.post(f"/sessions/{sid}/answers", json={"tag": tag, "answer": "yes"})
     assert r.status_code == 200, r.text
     assert f"yes: {tag}" in _prompt_answers(llm.calls[0])
+
+
+def test_feedback_nudges_profile_and_reports_saved(gapi):
+    sid, first = _started(gapi)
+    assert gapi.fakes.nudge_calls == []
+    r = _fb(gapi, sid, first[0], "up")
+    assert r.status_code == 200, r.text
+    assert r.json()["learning"] == "saved"
+    meta = next(d for d in GRAPH_DISHES if d["id"] == first[0])["tags"]
+    expected = []
+    for group, step in (("cuisine", 0.06), ("dish_type", 0.04), ("ingredient", 0.02)):
+        expected += [(f"{group}:{v}", step) for v in meta.get(group, [])]
+    assert gapi.fakes.nudge_calls == [sorted(expected)]
+
+
+def test_nudge_failure_does_not_break_feedback(gapi):
+    sid, first = _started(gapi)
+    gapi.fakes.profile_write_down = True
+    r = _fb(gapi, sid, first[0], "down")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["learning"] == "failed"
+    assert body["suggestions"]
+    assert gapi.fakes.nudge_calls == []
+    assert _row(gapi, sid).tag_weights["cuisine:italian"] == -0.5
+
+
+def test_other_routes_report_learning_none(gapi):
+    sid, _first = _started(gapi)
+    assert _suggest(gapi, sid)["learning"] == "none"
+    r = _never(gapi, sid, _row(gapi, sid).shown_dish_ids[0], "dish")
+    assert r.status_code == 200, r.text
+    assert r.json()["learning"] == "none"

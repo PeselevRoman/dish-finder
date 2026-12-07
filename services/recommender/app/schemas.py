@@ -58,6 +58,7 @@ class SuggestionsOut(BaseModel):
     kind: Literal["suggestions", "question", "rephrase"] = "suggestions"
     source: Literal["agent", "fallback"] = "fallback"
     question: QuestionOut | None = None
+    learning: Literal["saved", "failed", "none"] = "none"
 
 
 class SuggestionsRequest(BaseModel):

@@ -19,6 +19,9 @@ TAG_WEIGHT_LIMIT = 1.0
 
 Rating = Literal["up", "down"]
 
+# Long-term nudge per thumb, by tag group. Other groups are never learned from a thumb.
+THUMB_STEP: dict[str, float] = {"cuisine": 0.06, "dish_type": 0.04, "ingredient": 0.02}
+
 
 def rocchio(want: np.ndarray | None, dish_vec: np.ndarray, rating: Rating) -> np.ndarray | None:
     """Move the want vector toward (up) or away from (down) a dish; result is L2-normalized."""
@@ -49,6 +52,16 @@ def adjust_tag_weights(
         value = out.get(t, 0.0) + step
         out[t] = max(-TAG_WEIGHT_LIMIT, min(TAG_WEIGHT_LIMIT, value))
     return out
+
+
+def thumb_nudges(dish_tags: Iterable[str], rating: Rating) -> list[tuple[str, float]]:
+    sign = 1.0 if rating == "up" else -1.0
+    out = []
+    for t in dish_tags:
+        step = THUMB_STEP.get(t.split(":", 1)[0])
+        if step is not None:
+            out.append((t, sign * step))
+    return sorted(out)
 
 
 def dish_tag_list(tags: Mapping[str, list[str]]) -> list[str]:

@@ -1,4 +1,5 @@
-from typing import Annotated
+import logging
+from typing import Annotated, Literal
 from uuid import UUID
 
 import numpy as np
@@ -18,7 +19,14 @@ from app.deps import (
     get_index_provider,
     get_profile_client,
 )
-from app.feedback import adjust_tag_weights, dish_tag_list, is_eligible, relax, rocchio
+from app.feedback import (
+    adjust_tag_weights,
+    dish_tag_list,
+    is_eligible,
+    relax,
+    rocchio,
+    thumb_nudges,
+)
 from app.models import SessionEvent, SessionRow
 from app.provider import IndexProvider
 from app.reason import reason_for
@@ -38,6 +46,7 @@ from app.schemas import (
     SuggestionsRequest,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 DbDep = Annotated[Session, Depends(get_db)]
 ProviderDep = Annotated[IndexProvider, Depends(get_index_provider)]
@@ -235,6 +244,7 @@ def feedback(
     body: FeedbackRequest,
     db: DbDep,
     provider: ProviderDep,
+    profile_client: ProfileDep,
     runner: RunnerDep,
 ) -> SuggestionsOut:
     row = _lock_session(db, session_id)
@@ -256,8 +266,20 @@ def feedback(
             payload={"dish_id": body.dish_id, "rating": body.rating},
         )
     )
+    # Long-term learning is best effort: a Profile failure never fails the thumb, no retry.
+    learning: Literal["saved", "failed", "none"] = "none"
+    nudges = thumb_nudges(dish_tag_list(index.meta[body.dish_id].tags), body.rating)
+    if nudges:  # Profile rejects an empty list
+        try:
+            profile_client.nudge(nudges)
+            learning = "saved"
+        except DomainError:
+            logger.warning("thumb long-term nudge failed")
+            learning = "failed"
     result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
-    return _finish(db, row, result, None, answered=True)
+    out = _finish(db, row, result, None, answered=True)
+    out.learning = learning
+    return out
 
 
 @router.post("/sessions/{session_id}/never-show", response_model=SuggestionsOut)

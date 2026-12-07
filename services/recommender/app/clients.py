@@ -122,6 +122,18 @@ class ProfileClient:
             ok_statuses=(409,),
         )
 
+    def nudge(self, nudges: list[tuple[str, float]]) -> None:
+        _request_json(
+            "POST",
+            self._base_url,
+            "/profile/nudges",
+            self._timeout,
+            self._transport,
+            "profile",
+            json={"tags": [{"tag": t, "delta": d} for t, d in nudges]},
+            ok_statuses=(204,),
+        )
+
     def create_order(self, dish_id: int, restaurant_id: int, tags: list[str]) -> int:
         _, body = _request_json(
             "POST",

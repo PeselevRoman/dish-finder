@@ -163,3 +163,28 @@ def test_create_order_returns_id():
 def test_create_order_failures(handler):
     with pytest.raises(UnavailableError):
         _client(ProfileClient, handler).create_order(7, 3, [])
+
+
+def test_client_nudge_posts_expected_body():
+    seen = {}
+
+    def handler(request):
+        seen["method"], seen["path"] = request.method, request.url.path
+        seen["json"] = json.loads(request.content)
+        return httpx.Response(204)
+
+    nudges = [("cuisine:italian", -0.06), ("ingredient:garlic", -0.02)]
+    assert _client(ProfileClient, handler).nudge(nudges) is None
+    assert (seen["method"], seen["path"]) == ("POST", "/profile/nudges")
+    assert seen["json"] == {
+        "tags": [
+            {"tag": "cuisine:italian", "delta": -0.06},
+            {"tag": "ingredient:garlic", "delta": -0.02},
+        ]
+    }
+
+
+@pytest.mark.parametrize("handler", [lambda r: httpx.Response(500, json={}), _timeout])
+def test_client_nudge_failure_raises_unavailable(handler):
+    with pytest.raises(UnavailableError):
+        _client(ProfileClient, handler).nudge([("cuisine:italian", 0.06)])
