@@ -23,6 +23,7 @@ export type Action =
   | { type: "request_started" }
   | { type: "response"; out: SuggestionsOut }
   | { type: "failed"; problem: Problem }
+  | { type: "session_failed"; problem: Problem }
   | { type: "session_lost" }
   | { type: "relaxed" }
   | { type: "notice_dismissed" };
@@ -83,6 +84,8 @@ export function reduce(state: HelperState, action: Action): HelperState {
     }
     case "failed":
       if (state.sessionId === null) return state;
+      return { ...state, inFlight: false, problem: action.problem };
+    case "session_failed":
       return { ...state, inFlight: false, problem: action.problem };
     case "session_lost":
       return {

@@ -117,6 +117,13 @@ describe("helper reducer", () => {
     expect(reduce(b, { type: "response", out: out({ suggestions: [dish(5)] }) }).problem).toBeNull();
   });
 
+  test("session_failed sets problem and clears inFlight even without a session", () => {
+    const s = reduce({ ...initialState, inFlight: true }, { type: "session_failed", problem });
+    expect(s.problem).toBe(problem);
+    expect(s.inFlight).toBe(false);
+    expect(s.sessionId).toBeNull();
+  });
+
   test("test_session_lost_resets_with_notice", () => {
     const a = reduce(ready, { type: "response", out: out({ suggestions: [dish(1)] }) });
     const b = reduce(a, { type: "session_lost" });
