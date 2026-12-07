@@ -24,7 +24,7 @@ services/
                   #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, one Unsplash photo per dish type (optional)
   profile/        # demo user, favorites, exclusions, soft prefs, mock orders
   recommender/    # LangGraph agent, tools, NumPy index, sessions
-web/              # UI
+web/              # UI (Next.js, Tailwind v4)
 infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
@@ -119,6 +119,14 @@ uv run --env-file ../../.env pytest
 cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tests/test_benchmark.py --benchmark-only -q
 ```
 
+### Web app (local)
+
+After the three services are running, open http://localhost:3000. Screens: `/onboarding` (favorite dishes from photo tiles, hated ingredients, or "Use demo profile"), `/` (the helper: 2 dishes first, then 3, with 👍/👎, "Never show...", a question card, free text, "Ask me a question" and Order), `/dish/[id]`, `/order/[orderId]` (mock order confirmation) and `/settings` (favorites, exclusions, learned preferences, reset). The user id is still hard-coded (`USER_ID=1`).
+
+The header has a Tech view toggle (on by default, stored in `localStorage` as `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
+
+Web tests cover the client logic in `web/lib/`; components have no unit tests and there is no Playwright yet (M6).
+
 ### Recommender (local)
 
 `POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`). `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and migrations `0001` and `0002` applied.
@@ -134,6 +142,7 @@ Feedback and orders (all return the next set of dishes, except `orders` and `rel
 - `POST /sessions/{id}/feedback` takes `{"dish_id": 1, "rating": "up"}` (or `"down"`) for a dish shown in the session. It changes the session only (want vector and tag weights, constants in `app/feedback.py`) and returns the next set (always dishes or exhausted, never a question).
 - `POST /sessions/{id}/never-show` takes `{"dish_id": 1, "scope": "restaurant"}` (or `"dish"`, or `"ingredient"` with `"ingredient": "garlic"`). The ban is saved in Profile first and applies from the returned set on (also dishes or exhausted, never a question).
 - `POST /sessions/{id}/orders` takes `{"dish_id": 1}` and returns 201 `{"order_id", "dish_id"}`. The dish must have been shown and must still pass the Profile exclusions; restaurant and tags come from Catalog.
+- `GET /sessions/{id}/debug` (read-only, no lock, unauthenticated like every demo route) returns the session's tag weights, tags, shown count, asked tags, pending question, intent text, agent questions and the last 20 events. The web Tech view reads it.
 - `POST /sessions/{id}/relax` clears the session's required tags, excluded tags and negative tag weights (Profile bans stay) and returns the session.
 - Profile: `POST /profile/orders` takes `{"dish_id", "restaurant_id", "tags"}`, saves a mock order and raises the tag and restaurant weights by 0.25 (cap 2.0, never lowering a higher weight).
 

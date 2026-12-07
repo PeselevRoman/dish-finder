@@ -85,12 +85,16 @@ Covered by tests with fake Profile and Catalog (`services/recommender/tests/test
 
 **Done when:** the full loop (suggest → feedback → new suggestions → order → preferences changed) passes an integration test.
 
-## M5: UI ⬜
+## M5: UI 🟨
 Branch: `feat/m5-ui`
-- [ ] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
-- [ ] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
-- [ ] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
-- [ ] Clear `UNAVAILABLE` and "no candidates" states
+
+Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested and there is no Playwright (M6). Decisions and known gaps are in D53. The click-through hand test with the real stack has NOT been done yet.
+- [x] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
+- [x] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
+- [x] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
+- [x] Clear `UNAVAILABLE` and "no candidates" states
+- [x] Tech view toggle, reasoning slip and session strip, fed by the new read-only `GET /sessions/{id}/debug` (D53)
+- [ ] Click-through hand test (pending): onboarding with the demo profile, helper shows 2 dishes with photo, credit and reason, open the reasoning slip, 👎 shows 3 new dishes and the strip shows weight changes, Never show an ingredient, "Ask me a question" and an answer, free text, Order and confirmation, Settings shows the changed weights and the ban, Reset. Also: stop Profile and press an action (banner, nothing changed), restart the Recommender and press an action (new session notice). The final review and hand test should also check: Retry after a failed write (order not idempotent, D52), the "Nothing was changed" banner text after a timeout, photo credit links, and the placeholder for a dish without a photo
 
 **Done when:** the demo flow works by clicking through the app on `localhost`.
 
