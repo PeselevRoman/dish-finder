@@ -99,6 +99,25 @@ Status: built and covered by unit tests of the client logic (`web/lib/`); compon
 
 **Done when:** the demo flow works by clicking through the app on `localhost`.
 
+## M5b: Desktop layout, cuisine onboarding, thumb learning 🟨
+Branch: `feat/m5-ui`
+
+Status: built and covered by unit and API tests; the browser hand test is pending. Design: `docs/superpowers/specs/2026-12-08-m5b-desktop-cuisines-thumbs-design.md`. Decisions and known gaps are in D54.
+- [x] Profile: `POST /profile/nudges` (steps 0.06 / 0.04 / 0.02, clamp ±2) and favorite cuisines (`PUT /profile/favorite-cuisines`)
+- [x] Recommender: symmetric long-term squash (`W_LONG_TERM = 0.3`), thumbs nudge long-term weights with the `learning` field on feedback responses, want vector from favorite cuisines
+- [x] Catalog: `cuisine_photo` table (migration 0003), `GET /cuisines`, seed step `apply_cuisine_photos`
+- [x] Web: cuisine api and tiles, onboarding picks cuisines, Settings shows favorite cuisines and signed learned weights, layout flag and toggle, desktop layout with cards in a row (phone layout kept)
+- [ ] Hand test (pending, needs the user's confirmation before anything starts):
+  1. Apply migration 0003 (`alembic upgrade head` from `services/catalog`).
+  2. From `services/catalog`: `uv run --env-file ../../.env python -m app.seed.apply_cuisine_photos --dry-run`, then the real run with `UNSPLASH_ACCESS_KEY` in the environment.
+  3. Start the stack (Catalog, Profile, Recommender, web).
+  4. Onboarding shows the 20 cuisine tiles, each with its photo credit; pick some and finish.
+  5. The helper in both layouts (Desktop and Phone toggle): cards, photos, 👍/👎, question card, free text, Order.
+  6. Give a series of 👎 on one cuisine and check its weight falling in Settings (shown with a minus sign).
+  7. "Reset demo profile" clears the cuisine picks.
+
+**Done when:** the hand test passes in a browser.
+
 ## M6: Evaluation and hardening ⬜
 Branch: `feat/m6-eval`
 - [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
