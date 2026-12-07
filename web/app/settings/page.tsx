@@ -8,7 +8,7 @@ import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
 import { saveSessionId } from "../../lib/session-store";
-import { hardPrefLabel, learnedLabel, learnedPreferences, restaurantIdsToResolve } from "../../lib/settings";
+import { favoriteCuisineLabels, formatWeight, hardPrefLabel, learnedLabel, learnedPreferences, restaurantIdsToResolve } from "../../lib/settings";
 import type { Dish, Problem, Profile } from "../../lib/types";
 
 type FavDish = { id: number; dish: Dish | null };
@@ -110,6 +110,11 @@ export default function SettingsPage() {
       await api.profile.putFavorites((profile?.favorites ?? []).filter((x) => x !== id));
     });
 
+  const removeCuisine = (cuisine: string) =>
+    write(async () => {
+      await api.profile.putFavoriteCuisines((profile?.favorite_cuisines ?? []).filter((x) => x !== cuisine));
+    });
+
   const deletePref = (id: number) =>
     write(async () => {
       await api.profile.deleteHardPref(id);
@@ -162,6 +167,7 @@ export default function SettingsPage() {
 
   const banned = new Set(profile.hard_prefs.filter((h) => h.type === "hated_ingredient").map((h) => h.value));
   const learned = learnedPreferences(profile.preferables);
+  const cuisineLabels = favoriteCuisineLabels(profile);
   const secondary = "rounded-button bg-surface px-4 py-2 text-sm font-bold text-ink ring-1 ring-muted/40 disabled:cursor-not-allowed disabled:opacity-50";
   const destructive = "rounded-button bg-chili px-4 py-2 text-sm font-bold text-surface disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -200,6 +206,30 @@ export default function SettingsPage() {
         <Link href="/onboarding" className="font-bold underline">
           Choose again
         </Link>
+      </section>
+
+      <section aria-labelledby="cuisine-h" className="flex flex-col gap-3">
+        <h2 id="cuisine-h" className="m-0 text-xl">Favorite cuisines</h2>
+        {profile.favorite_cuisines.length === 0 ? (
+          <p className="m-0 text-muted">No favorite cuisines yet.</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {profile.favorite_cuisines.map((c, i) => (
+              <li key={c} className="flex items-center justify-between gap-3 rounded-card bg-surface p-3">
+                <span className="text-sm font-bold">{cuisineLabels[i]}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Remove ${cuisineLabels[i]} from favorite cuisines`}
+                  onClick={() => removeCuisine(c)}
+                  className={destructive}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="excl-h" className="flex flex-col gap-3">
@@ -268,11 +298,12 @@ export default function SettingsPage() {
                   <span className="text-muted">{p.type === "tag" ? "Tag" : "Restaurant"}: </span>
                   <span className="font-bold">{learnedLabel(p, restaurantNames)}</span>
                 </span>
-                <span className="font-bold">{p.weight.toFixed(2)}</span>
+                <span className="font-bold">{formatWeight(p.weight)}</span>
               </li>
             ))}
           </ul>
         )}
+        <p className="m-0 text-sm text-muted">Orders and 👍/👎 change these slowly.</p>
       </section>
 
       <section aria-labelledby="reset-h" className="flex flex-col gap-3">

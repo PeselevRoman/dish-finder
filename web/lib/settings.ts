@@ -1,10 +1,11 @@
+import { cuisineLabel } from "./cuisines";
 import type { HardPref, Preferable, Profile } from "./types";
 
-/** Learned preferences shown in settings: tags and restaurants, heaviest first (ties by value). */
+/** Learned preferences shown in settings: tags and restaurants, largest absolute weight first (ties by value). */
 export function learnedPreferences(items: Preferable[]): Preferable[] {
   return items
     .filter((p) => p.type === "tag" || p.type === "restaurant")
-    .sort((a, b) => b.weight - a.weight || a.value.localeCompare(b.value));
+    .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight) || a.value.localeCompare(b.value));
 }
 
 /** Human label for an exclusion; `name` is an optionally resolved dish or restaurant name. */
@@ -38,4 +39,16 @@ export function restaurantIdsToResolve(p: Profile, known: Record<string, string>
     out.push(id);
   }
   return out;
+}
+
+/** Labels of the profile's favorite cuisines. */
+export function favoriteCuisineLabels(profile: Profile): string[] {
+  return profile.favorite_cuisines.map(cuisineLabel);
+}
+
+/** Signed weight with two decimals: +0.25, −0.18 (U+2212), 0.00. */
+export function formatWeight(w: number): string {
+  const s = Math.abs(w).toFixed(2);
+  if (Number(s) === 0) return "0.00";
+  return `${w > 0 ? "+" : "\u2212"}${s}`;
 }

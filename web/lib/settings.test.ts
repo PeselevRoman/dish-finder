@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hardPrefLabel, learnedPreferences, learnedLabel, restaurantIdsToResolve } from "./settings";
+import { cuisineLabel } from "./cuisines";
+import { favoriteCuisineLabels, formatWeight, hardPrefLabel, learnedPreferences, learnedLabel, restaurantIdsToResolve } from "./settings";
 
 describe("learnedPreferences", () => {
   it("keeps tag and restaurant only, sorted by weight desc then value", () => {
@@ -13,6 +14,30 @@ describe("learnedPreferences", () => {
   });
   it("returns empty for no data", () => {
     expect(learnedPreferences([])).toEqual([]);
+  });
+  it("sorts by absolute weight so strong dislikes come first, ties by value", () => {
+    const out = learnedPreferences([
+      { id: 1, type: "tag", value: "b", weight: 0.5 },
+      { id: 2, type: "tag", value: "sweet", weight: -1.2 },
+      { id: 3, type: "tag", value: "a", weight: -0.5 },
+      { id: 4, type: "favorite_cuisine", value: "thai", weight: 2 },
+    ]);
+    expect(out.map((p) => p.id)).toEqual([2, 3, 1]);
+  });
+});
+
+describe("favoriteCuisineLabels", () => {
+  it("maps favorite cuisines to labels", () => {
+    const profile = { favorites: [], hard_prefs: [], preferables: [], favorite_cuisines: ["thai", "italian"] };
+    expect(favoriteCuisineLabels(profile)).toEqual(["thai", "italian"].map(cuisineLabel));
+  });
+});
+
+describe("formatWeight", () => {
+  it("signs weights", () => {
+    expect(formatWeight(0.25)).toBe("+0.25");
+    expect(formatWeight(-0.18)).toBe("\u22120.18");
+    expect(formatWeight(0)).toBe("0.00");
   });
 });
 
