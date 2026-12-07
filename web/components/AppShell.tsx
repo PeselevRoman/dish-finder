@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { LayoutToggle } from "./LayoutToggle";
 import { TechToggle } from "./TechToggle";
 
 const TABS = [
@@ -16,7 +17,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-steam">
       <header className="flex items-center justify-between px-4 py-3">
         <h1 className="text-xl">Dish finder</h1>
-        <TechToggle />
+        <div className="flex items-center gap-2">
+          <LayoutToggle />
+          <TechToggle />
+        </div>
       </header>
       <main className="flex-1 px-4 pb-4">{children}</main>
       <nav aria-label="Main" className="sticky bottom-0 flex border-t border-ink/10 bg-surface">
