@@ -1,0 +1,63 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+
+@theme {
+  --color-steam: #eaf0ee;
+  --color-surface: #ffffff;
+  --color-ink: #17212b;
+  --color-muted: #5b6b76;
+  --color-saffron: #f2b518;
+  --color-basil: #1e6b52;
+  --color-chili: #b8321f;
+  --color-slip: #f6f8f7;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 17px;
+  --text-xl: 22px;
+  --text-3xl: 30px;
+
+  --radius-card: 18px;
+  --radius-button: 12px;
+}
+
+html {
+  background: var(--color-steam);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 500;
+  background: var(--color-steam);
+  color: var(--color-ink);
+}
+
+h1, h2, h3 {
+  font-weight: 700;
+}
+
+/* Condensed width with tabular numbers: reasoning slip and session strip. */
+.font-condensed {
+  font-variation-settings: "wdth" 75;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
