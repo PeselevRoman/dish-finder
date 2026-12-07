@@ -13,8 +13,8 @@ export interface Dish {
   restaurant_name: string;
   name: string;
   description: string | null;
-  price: number | null;
-  cuisine: string | null;
+  price: number;
+  cuisine: string;
   tags: Record<string, string[]>;
   photo_url: string | null;
   photo_credit: string | null;
@@ -26,7 +26,7 @@ export interface Suggestion {
   name: string;
   restaurant_id: number;
   restaurant_name: string;
-  price: number | null;
+  price: number;
   description: string | null;
   tags: Record<string, string[]>;
   reason: string;
