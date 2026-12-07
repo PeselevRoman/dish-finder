@@ -4,23 +4,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Photo } from "../../components/Photo";
 import { ProblemBanner } from "../../components/ProblemBanner";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
 import { pickTiles } from "../../lib/tiles";
 import type { Dish } from "../../lib/types";
 
 type BannerProblem = { title: string; detail: string; code: string };
-
-function toProblem(e: unknown): BannerProblem {
-  if (e instanceof ApiError) {
-    return {
-      title: e.problem?.title ?? "Something went wrong",
-      detail: e.problem?.detail || e.message,
-      code: e.code,
-    };
-  }
-  return { title: "Something went wrong", detail: "Try again.", code: "UNKNOWN" };
-}
 
 const DEMO_CHIPS = ["peanut", "shrimp"].every((c) => COMMON_DISLIKES.includes(c))
   ? ["peanut", "shrimp"]

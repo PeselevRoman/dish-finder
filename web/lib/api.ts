@@ -30,6 +30,29 @@ export function isNotFound(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 404 || e.code === "NOT_FOUND");
 }
 
+export function toProblem(e: unknown): Problem {
+  if (e instanceof ApiError) {
+    return (
+      e.problem ?? {
+        type: "about:blank",
+        title: "Something went wrong",
+        status: e.status,
+        detail: e.message,
+        instance: "",
+        code: e.code,
+      }
+    );
+  }
+  return {
+    type: "about:blank",
+    title: "Something went wrong",
+    status: 500,
+    detail: "Try again.",
+    instance: "",
+    code: "UNKNOWN",
+  };
+}
+
 type Service = "catalog" | "profile" | "recommender";
 
 export function createApi(fetchImpl?: typeof fetch) {

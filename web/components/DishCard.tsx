@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Dish, Suggestion } from "../lib/types";
 import { NeverShowMenu, type NeverScope } from "./NeverShowMenu";
@@ -26,7 +27,14 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
       <div className="flex flex-col gap-3 p-4">
         <div>
           <div className="flex items-start justify-between gap-2">
-            <h3 className="m-0 text-base">{s.name}</h3>
+            <h3 className="m-0 text-base">
+              <Link
+                href={`/dish/${s.id}`}
+                className="rounded-button underline decoration-transparent hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {s.name}
+              </Link>
+            </h3>
             {isNew && (
               <span className="new-chip shrink-0 rounded-full bg-saffron px-2 py-0.5 text-xs font-bold text-ink">
                 New

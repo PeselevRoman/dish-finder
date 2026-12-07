@@ -8,34 +8,11 @@ import { ProblemBanner } from "../components/ProblemBanner";
 import { QuestionCard } from "../components/QuestionCard";
 import { ReasoningSlip } from "../components/ReasoningSlip";
 import { SessionStrip } from "../components/SessionStrip";
-import { api, ApiError, isNotFound } from "../lib/api";
+import { api, ApiError, isNotFound, toProblem } from "../lib/api";
 import { canAct, initialState, reduce } from "../lib/helper-state";
 import { loadSessionId, saveSessionId } from "../lib/session-store";
 import { useTechView } from "../lib/tech-view";
-import type { DebugOut, Dish, Problem, SuggestionsOut } from "../lib/types";
-
-function toProblem(e: unknown): Problem {
-  if (e instanceof ApiError) {
-    return (
-      e.problem ?? {
-        type: "about:blank",
-        title: "Something went wrong",
-        status: e.status,
-        detail: e.message,
-        instance: "",
-        code: e.code,
-      }
-    );
-  }
-  return {
-    type: "about:blank",
-    title: "Something went wrong",
-    status: 500,
-    detail: "Try again.",
-    instance: "",
-    code: "UNKNOWN",
-  };
-}
+import type { DebugOut, Dish, SuggestionsOut } from "../lib/types";
 
 type Call = (sessionId: string) => Promise<SuggestionsOut>;
 

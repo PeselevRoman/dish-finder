@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApi, isNotFound, isUnavailable } from "./api";
+import { ApiError, createApi, isNotFound, isUnavailable, toProblem } from "./api";
 
 type Call = { url: string; init: RequestInit | undefined };
 
@@ -104,5 +104,19 @@ describe("api paths and bodies", () => {
     const api = createApi(f);
     expect(await api.profile.deleteHardPref(3)).toBeUndefined();
     expect(await api.profile.reset()).toBeUndefined();
+  });
+});
+
+describe("toProblem", () => {
+  it("test_toproblem_uses_api_problem", () => {
+    const p = { type: "about:blank", title: "t", status: 400, detail: "d", instance: "/x", code: "DomainError" };
+    expect(toProblem(new ApiError(400, "DomainError", "d", p))).toBe(p);
+  });
+  it("test_toproblem_builds_from_api_error_without_problem", () => {
+    const p = toProblem(new ApiError(503, "UNAVAILABLE", "down"));
+    expect(p).toMatchObject({ title: "Something went wrong", status: 503, detail: "down", code: "UNAVAILABLE" });
+  });
+  it("test_toproblem_unknown_error", () => {
+    expect(toProblem(new Error("x"))).toMatchObject({ status: 500, detail: "Try again.", code: "UNKNOWN" });
   });
 });
