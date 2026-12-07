@@ -15,18 +15,24 @@ export interface HelperState {
   view: View;
   setNumber: number;
   problem: Problem | null;
+  /** What the failed call was: reads can be retried, writes and orders only dismissed. */
+  failedCall: FailedCall | null;
   notice: string | null;
 }
+
+export type FailedCall = "read" | "write" | "order";
 
 export type Action =
   | { type: "session_started"; sessionId: string }
   | { type: "request_started" }
   | { type: "response"; out: SuggestionsOut }
-  | { type: "failed"; problem: Problem }
+  | { type: "view_restored"; sessionId: string; view: Exclude<View, null>; setNumber: number }
+  | { type: "failed"; problem: Problem; call: FailedCall }
   | { type: "session_failed"; problem: Problem }
   | { type: "session_lost" }
   | { type: "relaxed" }
-  | { type: "notice_dismissed" };
+  | { type: "notice_dismissed" }
+  | { type: "problem_dismissed" };
 
 export const initialState: HelperState = {
   sessionId: null,
@@ -34,6 +40,7 @@ export const initialState: HelperState = {
   view: null,
   setNumber: 0,
   problem: null,
+  failedCall: null,
   notice: null,
 };
 
@@ -63,13 +70,18 @@ function toView(out: SuggestionsOut, prev: View): View {
   };
 }
 
+/** Free text is cleared only when the helper understood it (anything but a rephrase). */
+export function clearsFreeText(out: SuggestionsOut): boolean {
+  return toView(out, null)?.kind !== "rephrase";
+}
+
 export function reduce(state: HelperState, action: Action): HelperState {
   switch (action.type) {
     case "session_started":
       return { ...state, sessionId: action.sessionId };
     case "request_started":
       if (state.inFlight) return state;
-      return { ...state, inFlight: true, problem: null };
+      return { ...state, inFlight: true, problem: null, failedCall: null };
     case "response": {
       if (state.sessionId === null) return state;
       const view = toView(action.out, state.view);
@@ -78,15 +90,26 @@ export function reduce(state: HelperState, action: Action): HelperState {
         ...state,
         inFlight: false,
         problem: null,
+        failedCall: null,
         view,
         setNumber: gotDishes ? state.setNumber + 1 : state.setNumber,
       };
     }
     case "failed":
       if (state.sessionId === null) return state;
-      return { ...state, inFlight: false, problem: action.problem };
+      return { ...state, inFlight: false, problem: action.problem, failedCall: action.call };
     case "session_failed":
-      return { ...state, inFlight: false, problem: action.problem };
+      return { ...state, inFlight: false, problem: action.problem, failedCall: "read" };
+    case "view_restored":
+      return {
+        ...state,
+        sessionId: action.sessionId,
+        inFlight: false,
+        view: action.view,
+        setNumber: action.setNumber,
+        problem: null,
+        failedCall: null,
+      };
     case "session_lost":
       return {
         ...state,
@@ -95,11 +118,14 @@ export function reduce(state: HelperState, action: Action): HelperState {
         view: null,
         setNumber: 0,
         problem: null,
+        failedCall: null,
         notice: "The session expired, so a new one was started.",
       };
     case "relaxed":
       return { ...state, view: null, notice: "Session preferences relaxed." };
     case "notice_dismissed":
       return { ...state, notice: null };
+    case "problem_dismissed":
+      return { ...state, problem: null, failedCall: null };
   }
 }

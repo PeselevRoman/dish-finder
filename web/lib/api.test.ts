@@ -30,6 +30,7 @@ describe("api paths and bodies", () => {
     const api = createApi(f);
     await api.catalog.dishes(10, 20);
     await api.catalog.dish(5);
+    await api.catalog.restaurant(3);
     await api.profile.get();
     await api.profile.putFavorites([1, 2]);
     await api.profile.addHardPref("banned_dish", "x", "settings");
@@ -52,6 +53,7 @@ describe("api paths and bodies", () => {
     expect(sum).toEqual([
       ["GET", "/api/catalog/dishes?limit=10&offset=20", undefined],
       ["GET", "/api/catalog/dishes/5", undefined],
+      ["GET", "/api/catalog/restaurants/3", undefined],
       ["GET", "/api/profile/profile", undefined],
       ["PUT", "/api/profile/profile/favorites", { dish_ids: [1, 2] }],
       ["POST", "/api/profile/profile/hard-prefs", { type: "banned_dish", value: "x", source: "settings" }],

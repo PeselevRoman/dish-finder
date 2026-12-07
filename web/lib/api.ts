@@ -4,6 +4,7 @@ import type {
   HardPref,
   Problem,
   Profile,
+  Restaurant,
   SessionOut,
   SuggestionsOut,
 } from "./types";
@@ -108,6 +109,7 @@ export function createApi(fetchImpl?: typeof fetch) {
         return request<Dish[]>("catalog", `/dishes${qs ? `?${qs}` : ""}`);
       },
       dish: (id: number) => request<Dish>("catalog", `/dishes/${id}`),
+      restaurant: (id: number) => request<Restaurant>("catalog", `/restaurants/${id}`),
     },
     profile: {
       get: () => request<Profile>("profile", "/profile"),

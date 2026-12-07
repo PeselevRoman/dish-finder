@@ -21,6 +21,12 @@ export interface Dish {
   photo_credit_url: string | null;
 }
 
+export interface Restaurant {
+  id: number;
+  name: string;
+  cuisine: string;
+}
+
 export interface Suggestion {
   id: number;
   name: string;
@@ -54,7 +60,7 @@ export interface HardPref {
   id: number;
   type: "banned_restaurant" | "banned_dish" | "hated_ingredient";
   value: string;
-  source: "onboarding" | "settings";
+  source: "onboarding" | "settings" | "feedback";
 }
 
 export interface Preferable {
@@ -86,7 +92,8 @@ export interface DebugOut {
   tag_weights: Record<string, number>;
   shown_count: number;
   asked_tags: string[];
-  pending_question: { tag: string; text: string } | null;
+  /** The tag of the question waiting for an answer. */
+  pending_question: string | null;
   intent_text: string | null;
   agent_questions: number;
   events: EventOut[];

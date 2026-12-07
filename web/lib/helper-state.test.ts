@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { canAct, initialState, reduce, type HelperState } from "./helper-state";
+import { canAct, clearsFreeText, initialState, reduce, type HelperState } from "./helper-state";
 import type { Problem, Suggestion, SuggestionsOut } from "./types";
 
 const dish = (id: number): Suggestion => ({
@@ -105,12 +105,12 @@ describe("helper reducer", () => {
   test("stale response and failed are ignored without a session", () => {
     const lost = reduce(ready, { type: "session_lost" });
     expect(reduce(lost, { type: "response", out: out({ suggestions: [dish(1)] }) })).toBe(lost);
-    expect(reduce(lost, { type: "failed", problem })).toBe(lost);
+    expect(reduce(lost, { type: "failed", problem, call: "read" })).toBe(lost);
   });
 
   test("test_failed_keeps_previous_view_and_sets_problem", () => {
     const a = reduce(ready, { type: "response", out: out({ suggestions: [dish(1)] }) });
-    const b = reduce(reduce(a, { type: "request_started" }), { type: "failed", problem });
+    const b = reduce(reduce(a, { type: "request_started" }), { type: "failed", problem, call: "read" });
     expect(b.view).toBe(a.view);
     expect(b.problem).toBe(problem);
     expect(b.inFlight).toBe(false);
@@ -149,5 +149,54 @@ describe("helper reducer", () => {
     expect(canAct(ready)).toBe(true);
     expect(canAct(reduce(ready, { type: "request_started" }))).toBe(false);
     expect(canAct(initialState)).toBe(false);
+  });
+  test("view_restored sets session, view and set number, no request in flight", () => {
+    const view = { kind: "suggestions" as const, dishes: [dish(1)], source: "agent" as const, newIds: [] };
+    const s = reduce(
+      reduce(initialState, { type: "request_started" }),
+      { type: "view_restored", sessionId: "s9", view, setNumber: 4 },
+    );
+    expect(s.sessionId).toBe("s9");
+    expect(s.view).toEqual(view);
+    expect(s.setNumber).toBe(4);
+    expect(s.inFlight).toBe(false);
+    expect(s.problem).toBeNull();
+    expect(canAct(s)).toBe(true);
+  });
+
+  test("failed remembers whether the call was a read, a write or an order", () => {
+    for (const call of ["read", "write", "order"] as const) {
+      const s = reduce(reduce(ready, { type: "request_started" }), { type: "failed", problem, call });
+      expect(s.failedCall).toBe(call);
+    }
+    expect(reduce(initialState, { type: "session_failed", problem }).failedCall).toBe("read");
+  });
+
+  test("problem_dismissed clears the problem and keeps the cards", () => {
+    const a = reduce(ready, { type: "response", out: out({ suggestions: [dish(1)] }) });
+    const b = reduce(reduce(a, { type: "request_started" }), { type: "failed", problem, call: "write" });
+    const c = reduce(b, { type: "problem_dismissed" });
+    expect(c.problem).toBeNull();
+    expect(c.failedCall).toBeNull();
+    expect(c.view).toBe(a.view);
+    expect(c.setNumber).toBe(1);
+    expect(canAct(c)).toBe(true);
+  });
+
+  test("request_started and response clear the failed call", () => {
+    const b = reduce(ready, { type: "failed", problem, call: "write" });
+    expect(reduce(b, { type: "request_started" }).failedCall).toBeNull();
+    expect(reduce(b, { type: "response", out: out({ suggestions: [dish(1)] }) }).failedCall).toBeNull();
+  });
+});
+
+describe("clearsFreeText", () => {
+  test("only a non-rephrase response clears the free text", () => {
+    expect(clearsFreeText(out({ suggestions: [dish(1)] }))).toBe(true);
+    expect(clearsFreeText(out({ kind: "question", question: { tag: "t", text: "q" } }))).toBe(true);
+    expect(clearsFreeText(out({ exhausted: true }))).toBe(true);
+    expect(clearsFreeText(out({ kind: "rephrase", message: "m" }))).toBe(false);
+    expect(clearsFreeText(out({}))).toBe(false);
+    expect(clearsFreeText(out({ kind: "question" }))).toBe(false);
   });
 });

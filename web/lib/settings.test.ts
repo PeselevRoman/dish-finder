@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardPrefLabel, learnedPreferences } from "./settings";
+import { hardPrefLabel, learnedPreferences, learnedLabel, restaurantIdsToResolve } from "./settings";
 
 describe("learnedPreferences", () => {
   it("keeps tag and restaurant only, sorted by weight desc then value", () => {
@@ -22,5 +22,36 @@ describe("hardPrefLabel", () => {
     expect(hardPrefLabel({ type: "banned_restaurant", value: "3" })).toBe("Restaurant 3");
     expect(hardPrefLabel({ type: "banned_dish", value: "8" })).toBe("Dish 8");
     expect(hardPrefLabel({ type: "banned_dish", value: "8" }, "Pad thai")).toBe("Dish: Pad thai");
+  });
+});
+
+describe("restaurant names", () => {
+  it("labels a banned restaurant by name when known", () => {
+    expect(hardPrefLabel({ type: "banned_restaurant", value: "3" }, "Thai House")).toBe("Restaurant: Thai House");
+  });
+  it("labels learned preferences", () => {
+    expect(learnedLabel({ type: "tag", value: "spicy" }, {})).toBe("spicy");
+    expect(learnedLabel({ type: "restaurant", value: "7" }, {})).toBe("Restaurant 7");
+    expect(learnedLabel({ type: "restaurant", value: "7" }, { "7": "Noodle Bar" })).toBe("Noodle Bar");
+  });
+  it("collects banned and learned restaurant ids not yet known, once each", () => {
+    const ids = restaurantIdsToResolve(
+      {
+        favorites: [],
+        hard_prefs: [
+          { id: 1, type: "banned_restaurant", value: "3", source: "feedback" },
+          { id: 2, type: "banned_dish", value: "9", source: "settings" },
+          { id: 3, type: "banned_restaurant", value: "x", source: "settings" },
+        ],
+        preferables: [
+          { id: 4, type: "restaurant", value: "7", weight: 1 },
+          { id: 5, type: "restaurant", value: "3", weight: 1 },
+          { id: 6, type: "tag", value: "5", weight: 1 },
+          { id: 7, type: "restaurant", value: "8", weight: 1 },
+        ],
+      },
+      { "8": "Known" },
+    );
+    expect(ids).toEqual([3, 7]);
   });
 });
