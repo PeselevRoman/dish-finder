@@ -37,8 +37,10 @@ body {
   color: var(--color-ink);
 }
 
-h1, h2, h3 {
-  font-weight: 700;
+@layer base {
+  h1, h2, h3 {
+    font-weight: 700;
+  }
 }
 
 /* Condensed width with tabular numbers: reasoning slip and session strip. */
@@ -48,9 +50,11 @@ h1, h2, h3 {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
