@@ -47,15 +47,31 @@ export function SessionStrip({ debug, previous, setNumber, source }: Props) {
   return (
     <section
       aria-label="Session details"
-      className="font-condensed rounded-button bg-slip px-3 py-2 text-xs text-ink"
+      className="font-condensed rounded-button bg-slip px-3 py-2 text-[13px] text-ink"
     >
       <p className="m-0 flex flex-wrap gap-x-3">
         <span>set {setNumber}</span>
         <span>source {source ?? "–"}</span>
         <span>shown {debug.shown_count}</span>
         <span>last event {event ?? "–"}</span>
+        <span>agent questions {debug.agent_questions}</span>
       </p>
       <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+        {debug.intent_text && (
+          <li className="m-0 flex min-w-0 items-baseline gap-1">
+            <span className="shrink-0 text-muted">intent</span>
+            <span className="truncate" title={debug.intent_text}>
+              {debug.intent_text}
+            </span>
+          </li>
+        )}
+        {debug.pending_question && (
+          <li className="m-0 flex flex-wrap items-center gap-1">
+            <span className="text-muted">pending question</span>
+            <span className={chip}>{debug.pending_question}</span>
+          </li>
+        )}
+        <Tags label="asked" tags={debug.asked_tags} />
         <Tags label="required" tags={debug.required_tags} />
         <Tags label="excluded" tags={debug.excluded_tags} />
         <Tags label="preferred" tags={debug.preferred_tags} />

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Photo } from "../../../components/Photo";
-import { ProblemBanner } from "../../../components/ProblemBanner";
+import { ORDER_UNCERTAIN, ProblemBanner } from "../../../components/ProblemBanner";
 import { api, ApiError, isNotFound, toProblem } from "../../../lib/api";
 import { loadSessionId } from "../../../lib/session-store";
 import type { Dish, Problem } from "../../../lib/types";
@@ -85,7 +85,7 @@ export default function DishPage() {
         if (mounted.current) {
           if (isNotFound(e)) {
             setOrderError("The session expired. Open the helper to start a new one.");
-          } else if (e instanceof ApiError && (e.status === 400 || e.code === "DomainError")) {
+          } else if (e instanceof ApiError && e.status === 400) {
             setOrderError(e.problem?.detail || e.message);
           } else {
             setOrderProblem(toProblem(e));
@@ -161,7 +161,13 @@ export default function DishPage() {
         </div>
       </article>
 
-      {orderProblem && <ProblemBanner problem={orderProblem} onRetry={order} />}
+      {orderProblem && (
+        <ProblemBanner
+          problem={orderProblem}
+          message={ORDER_UNCERTAIN}
+          onDismiss={() => setOrderProblem(null)}
+        />
+      )}
       {orderError && (
         <p role="alert" className="m-0 text-sm text-chili">
           {orderError}

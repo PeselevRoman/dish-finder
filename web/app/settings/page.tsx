@@ -8,7 +8,7 @@ import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
 import { saveSessionId } from "../../lib/session-store";
-import { hardPrefLabel, learnedPreferences } from "../../lib/settings";
+import { hardPrefLabel, learnedLabel, learnedPreferences, restaurantIdsToResolve } from "../../lib/settings";
 import type { Dish, Problem, Profile } from "../../lib/types";
 
 type FavDish = { id: number; dish: Dish | null };
@@ -18,6 +18,8 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [favs, setFavs] = useState<FavDish[]>([]);
   const [dishNames, setDishNames] = useState<Record<string, string>>({});
+  const [restaurantNames, setRestaurantNames] = useState<Record<string, string>>({});
+  const knownRestaurants = useRef<Record<string, string>>({});
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -38,16 +40,30 @@ export default function SettingsPage() {
       if (!mounted.current) return false;
       const bannedDishIds = p.hard_prefs.filter((h) => h.type === "banned_dish").map((h) => Number(h.value));
       const ids = Array.from(new Set([...p.favorites, ...bannedDishIds])).filter((n) => Number.isInteger(n));
-      const fetched = await Promise.all(
-        ids.map(async (id) => {
-          try {
-            return [id, await api.catalog.dish(id)] as const;
-          } catch {
-            return [id, null] as const;
-          }
-        }),
-      );
+      const [fetched, restaurants] = await Promise.all([
+        Promise.all(
+          ids.map(async (id) => {
+            try {
+              return [id, await api.catalog.dish(id)] as const;
+            } catch {
+              return [id, null] as const;
+            }
+          }),
+        ),
+        // Names already known are not fetched again; failures fall back to "Restaurant {id}".
+        Promise.all(
+          restaurantIdsToResolve(p, knownRestaurants.current).map(async (id) => {
+            try {
+              return [id, (await api.catalog.restaurant(id)).name] as const;
+            } catch {
+              return [id, null] as const;
+            }
+          }),
+        ),
+      ]);
       if (!mounted.current) return false;
+      for (const [id, name] of restaurants) if (name) knownRestaurants.current[String(id)] = name;
+      setRestaurantNames({ ...knownRestaurants.current });
       const byId = new Map(fetched);
       const names: Record<string, string> = {};
       for (const [id, d] of fetched) if (d) names[String(id)] = d.name;
@@ -193,7 +209,10 @@ export default function SettingsPage() {
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {profile.hard_prefs.map((h) => {
-              const label = hardPrefLabel(h, dishNames[h.value]);
+              const label = hardPrefLabel(
+                h,
+                h.type === "banned_restaurant" ? restaurantNames[h.value] : dishNames[h.value],
+              );
               return (
                 <li key={h.id} className="flex items-center justify-between gap-3 rounded-card bg-surface p-3">
                   <span className="text-sm">
@@ -247,7 +266,7 @@ export default function SettingsPage() {
               <li key={p.id} className="flex items-center justify-between gap-3 rounded-card bg-surface p-3 text-sm">
                 <span>
                   <span className="text-muted">{p.type === "tag" ? "Tag" : "Restaurant"}: </span>
-                  <span className="font-bold">{p.type === "restaurant" ? `Restaurant ${p.value}` : p.value}</span>
+                  <span className="font-bold">{learnedLabel(p, restaurantNames)}</span>
                 </span>
                 <span className="font-bold">{p.weight.toFixed(2)}</span>
               </li>

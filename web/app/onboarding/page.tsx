@@ -6,6 +6,7 @@ import { Photo } from "../../components/Photo";
 import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
+import { saveSessionId } from "../../lib/session-store";
 import { pickTiles } from "../../lib/tiles";
 import type { Dish } from "../../lib/types";
 
@@ -71,6 +72,8 @@ export default function OnboardingPage() {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
       }
+      // New favorites apply to the next session: forget the session and its stored view.
+      saveSessionId(null);
       router.push("/");
     } catch (e) {
       setProblem(toProblem(e));

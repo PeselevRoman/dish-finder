@@ -6,7 +6,8 @@ import { Photo } from "./Photo";
 
 type Props = {
   s: Suggestion;
-  dish: Dish | undefined;
+  /** undefined while loading (skeleton), null after a failed fetch (placeholder). */
+  dish: Dish | null | undefined;
   isNew: boolean;
   disabled: boolean;
   onUp: () => void;
@@ -23,7 +24,14 @@ const secondary =
 export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOrder, error, children }: Props) {
   return (
     <article className="relative rounded-card bg-surface shadow-md">
-      <Photo dish={dish} />
+      {dish === undefined ? (
+        <div aria-hidden="true">
+          <div className="aspect-[4/3] w-full rounded-t-card bg-steam motion-safe:animate-pulse" />
+          <div className="h-5" />
+        </div>
+      ) : (
+        <Photo dish={dish} />
+      )}
       <div className="flex flex-col gap-3 p-4">
         <div>
           <div className="flex items-start justify-between gap-2">
