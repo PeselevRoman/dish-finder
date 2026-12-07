@@ -75,9 +75,37 @@ describe("helper reducer", () => {
     expect(b.setNumber).toBe(2);
   });
 
-  test("suggestions with no dishes does not bump set number", () => {
+  const FB = "I couldn't find a suggestion. Try describing what you want in other words.";
+  test("empty suggestions maps to rephrase, no source, set number unchanged", () => {
     const s = reduce(ready, { type: "response", out: out({}) });
+    expect(s.view).toEqual({ kind: "rephrase", message: FB });
     expect(s.setNumber).toBe(0);
+  });
+
+  test("question with null question maps to rephrase using out.message", () => {
+    const s = reduce(ready, { type: "response", out: out({ kind: "question", message: "Hm", source: "agent" }) });
+    expect(s.view).toEqual({ kind: "rephrase", message: "Hm" });
+    expect(s.setNumber).toBe(0);
+  });
+
+  test("notice survives session_lost -> session_started -> request_started -> response, dismissed clears", () => {
+    let s = reduce(ready, { type: "session_lost" });
+    s = reduce(s, { type: "session_started", sessionId: "s2" });
+    s = reduce(s, { type: "request_started" });
+    s = reduce(s, { type: "response", out: out({ suggestions: [dish(1)] }) });
+    expect(s.notice).toBe("The session expired, so a new one was started.");
+    expect(reduce(s, { type: "notice_dismissed" }).notice).toBeNull();
+  });
+
+  test("relaxed notice survives request_started", () => {
+    const s = reduce(reduce(ready, { type: "relaxed" }), { type: "request_started" });
+    expect(s.notice).toBe("Session preferences relaxed.");
+  });
+
+  test("stale response and failed are ignored without a session", () => {
+    const lost = reduce(ready, { type: "session_lost" });
+    expect(reduce(lost, { type: "response", out: out({ suggestions: [dish(1)] }) })).toBe(lost);
+    expect(reduce(lost, { type: "failed", problem })).toBe(lost);
   });
 
   test("test_failed_keeps_previous_view_and_sets_problem", () => {
