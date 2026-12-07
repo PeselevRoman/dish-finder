@@ -6,10 +6,13 @@ import { DishCard } from "../components/DishCard";
 import { FreeTextBox } from "../components/FreeTextBox";
 import { ProblemBanner } from "../components/ProblemBanner";
 import { QuestionCard } from "../components/QuestionCard";
+import { ReasoningSlip } from "../components/ReasoningSlip";
+import { SessionStrip } from "../components/SessionStrip";
 import { api, ApiError, isNotFound } from "../lib/api";
 import { canAct, initialState, reduce } from "../lib/helper-state";
 import { loadSessionId, saveSessionId } from "../lib/session-store";
-import type { Dish, Problem, SuggestionsOut } from "../lib/types";
+import { useTechView } from "../lib/tech-view";
+import type { DebugOut, Dish, Problem, SuggestionsOut } from "../lib/types";
 
 function toProblem(e: unknown): Problem {
   if (e instanceof ApiError) {
@@ -44,6 +47,20 @@ export default function HelperPage() {
   const dishCache = useRef(new Map<number, Dish>());
   const requested = useRef(new Set<number>());
   const booted = useRef(false);
+  const { on: techOn } = useTechView();
+  const [debug, setDebug] = useState<DebugOut | null>(null);
+  const debugRef = useRef<DebugOut | null>(null);
+  const previousDebug = useRef<DebugOut | null>(null);
+  const debugSeq = useRef(0);
+  const debugSession = useRef<string | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const newSession = useCallback(async (): Promise<string> => {
     const s = await api.recommender.createSession();
@@ -126,6 +143,37 @@ export default function HelperPage() {
     }
   }, [view]);
 
+  // Tech view: fetch the session debug after each response. Failures hide the strip silently.
+  const sessionId = state.sessionId;
+  useEffect(() => {
+    if (sessionId !== debugSession.current) {
+      debugSession.current = sessionId;
+      debugRef.current = null;
+      previousDebug.current = null;
+      debugSeq.current += 1;
+      setDebug(null);
+    }
+    if (!techOn || sessionId === null || view === null) return;
+    const seq = ++debugSeq.current;
+    api.recommender
+      .debug(sessionId)
+      .then((d) => {
+        if (!mounted.current || seq !== debugSeq.current || debugSession.current !== sessionId) return;
+        previousDebug.current = debugRef.current;
+        debugRef.current = d;
+        setDebug(d);
+      })
+      .catch(() => {
+        if (!mounted.current || seq !== debugSeq.current) return;
+        setDebug(null);
+      });
+  }, [view, sessionId, techOn]);
+
+  const stripSource =
+    (view?.kind === "suggestions" && view.dishes.length > 0) || view?.kind === "question"
+      ? view.source
+      : null;
+
   const run = (call: Call) => {
     if (!canAct(state)) return;
     dispatch({ type: "request_started" });
@@ -193,6 +241,13 @@ export default function HelperPage() {
       )}
       {state.problem && !orderError && <ProblemBanner problem={state.problem} onRetry={onRetry} />}
 
+      <SessionStrip
+        debug={debug}
+        previous={previousDebug.current}
+        setNumber={state.setNumber}
+        source={stripSource}
+      />
+
       {loading && (
         <p role="status" className="m-0 text-muted motion-safe:animate-pulse">
           Finding dishes…
@@ -221,7 +276,9 @@ export default function HelperPage() {
                 run((id) => api.recommender.neverShow(id, s.id, scope, ingredient))
               }
               onOrder={() => order(s.id)}
-            />
+            >
+              <ReasoningSlip s={s} source={view.source} />
+            </DishCard>
           ))}
         </div>
       )}

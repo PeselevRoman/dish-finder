@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { diffWeights, slipLines } from "./tech";
+import { diffWeights, formatSigned, lastEventType, slipLines, truncateList } from "./tech";
 import type { Suggestion } from "./types";
 
 describe("diffWeights", () => {
@@ -31,5 +31,29 @@ describe("slipLines", () => {
       "flavor: sweet, sour",
       "zzz: q",
     ]);
+  });
+});
+
+describe("formatSigned", () => {
+  test("signs and trims", () => {
+    expect(formatSigned(0.5)).toBe("+0.5");
+    expect(formatSigned(-1)).toBe("-1");
+    expect(formatSigned(2)).toBe("+2");
+    expect(formatSigned(0.3333)).toBe("+0.33");
+  });
+});
+
+describe("lastEventType", () => {
+  test("highest id wins, null when empty", () => {
+    expect(lastEventType([])).toBeNull();
+    const e = (id: number, type: string) => ({ id, type, payload: {}, created_at: "" });
+    expect(lastEventType([e(2, "b"), e(5, "c"), e(3, "a")])).toBe("c");
+  });
+});
+
+describe("truncateList", () => {
+  test("shows first n and the hidden rest", () => {
+    expect(truncateList(["a", "b", "c"], 2)).toEqual({ shown: ["a", "b"], hidden: ["c"] });
+    expect(truncateList(["a"], 2)).toEqual({ shown: ["a"], hidden: [] });
   });
 });

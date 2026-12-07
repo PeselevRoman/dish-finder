@@ -1,4 +1,4 @@
-import type { Suggestion } from "./types";
+import type { EventOut, Suggestion } from "./types";
 
 export function diffWeights(
   prev: Record<string, number>,
@@ -40,4 +40,19 @@ export function slipLines(s: Suggestion, source: "agent" | "fallback"): string[]
     if (vals && vals.length > 0) lines.push(`${g}: ${vals.join(", ")}`);
   }
   return lines;
+}
+
+export function formatSigned(n: number): string {
+  const r = Math.round(n * 100) / 100;
+  return r > 0 ? `+${r}` : `${r}`;
+}
+
+export function lastEventType(events: EventOut[]): string | null {
+  let last: EventOut | null = null;
+  for (const e of events) if (last === null || e.id > last.id) last = e;
+  return last ? last.type : null;
+}
+
+export function truncateList<T>(items: T[], n: number): { shown: T[]; hidden: T[] } {
+  return { shown: items.slice(0, n), hidden: items.slice(n) };
 }
