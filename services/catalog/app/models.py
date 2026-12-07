@@ -41,3 +41,12 @@ class DishTag(Base):
     dish_id: Mapped[int] = mapped_column(ForeignKey(f"{SCHEMA}.dish.id"), primary_key=True)
     group: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class CuisinePhoto(Base):
+    __tablename__ = "cuisine_photo"
+
+    cuisine: Mapped[str] = mapped_column(Text, primary_key=True)
+    photo_url: Mapped[str] = mapped_column(Text)
+    photo_credit: Mapped[str] = mapped_column(Text)
+    photo_credit_url: Mapped[str] = mapped_column(Text)

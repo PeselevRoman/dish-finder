@@ -37,3 +37,10 @@ class Snapshot(BaseModel):
     embedding_model: str | None
     dimensions: int | None
     dishes: list[SnapshotDish]
+
+
+class CuisineOut(BaseModel):
+    cuisine: str
+    photo_url: str | None
+    photo_credit: str | None
+    photo_credit_url: str | None

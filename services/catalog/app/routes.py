@@ -10,8 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_session
-from app.models import Dish, DishTag, Restaurant
-from app.schemas import DishOut, RestaurantOut, Snapshot, SnapshotDish
+from app.models import CuisinePhoto, Dish, DishTag, Restaurant
+from app.schemas import CuisineOut, DishOut, RestaurantOut, Snapshot, SnapshotDish
 
 router = APIRouter()
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -71,6 +71,20 @@ def get_restaurant(restaurant_id: int, session: SessionDep) -> Restaurant:
     if restaurant is None or not restaurant.active:
         raise NotFoundError(f"Restaurant {restaurant_id} not found")
     return restaurant
+
+
+@router.get("/cuisines", response_model=list[CuisineOut])
+def list_cuisines(session: SessionDep) -> list[CuisineOut]:
+    photos = {p.cuisine: p for p in session.scalars(select(CuisinePhoto))}
+    return [
+        CuisineOut(
+            cuisine=c.value,
+            photo_url=p.photo_url if (p := photos.get(c.value)) else None,
+            photo_credit=p.photo_credit if p else None,
+            photo_credit_url=p.photo_credit_url if p else None,
+        )
+        for c in Cuisine
+    ]
 
 
 @router.get("/dishes", response_model=list[DishOut])
