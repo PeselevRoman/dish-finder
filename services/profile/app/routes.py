@@ -12,6 +12,7 @@ from app.models import DemoUser, HardPref, Order, Preferable
 from app.nudges import apply_nudges
 from app.orders import record_order
 from app.schemas import (
+    FavoriteCuisinesIn,
     FavoritesIn,
     HardPrefIn,
     HardPrefOut,
@@ -41,6 +42,7 @@ def _profile(session: Session) -> ProfileOut:
     ).all()
     return ProfileOut(
         favorites=[int(p.value) for p in prefs if p.type == "dish"],
+        favorite_cuisines=[p.value for p in prefs if p.type == "favorite_cuisine"],
         hard_prefs=[HardPrefOut.model_validate(h) for h in hard],
         preferables=[PreferableOut.model_validate(p) for p in prefs],
     )
@@ -64,6 +66,26 @@ def put_favorites(body: FavoritesIn, session: SessionDep) -> ProfileOut:
     except IntegrityError:
         session.rollback()
         raise ConflictError("Favorites were modified concurrently; retry") from None
+    return _profile(session)
+
+
+@router.put("/profile/favorite-cuisines", response_model=ProfileOut)
+def put_favorite_cuisines(body: FavoriteCuisinesIn, session: SessionDep) -> ProfileOut:
+    _ensure_user(session)
+    session.execute(
+        delete(Preferable).where(
+            Preferable.user_id == USER_ID, Preferable.type == "favorite_cuisine"
+        )
+    )
+    for cuisine in body.cuisines:
+        session.add(
+            Preferable(user_id=USER_ID, type="favorite_cuisine", value=cuisine.value, weight=1.0)
+        )
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise ConflictError("Favorite cuisines were modified concurrently; retry") from None
     return _profile(session)
 
 

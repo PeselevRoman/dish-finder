@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
-from dish_common.vocabulary import GROUP_ENUMS, Ingredient, TagGroup
+from dish_common.vocabulary import GROUP_ENUMS, Cuisine, Ingredient, TagGroup
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -30,6 +30,7 @@ class PreferableType(StrEnum):
     dish = "dish"
     tag = "tag"
     restaurant = "restaurant"
+    favorite_cuisine = "favorite_cuisine"
 
 
 class CreatablePreferableType(StrEnum):
@@ -144,7 +145,18 @@ class FavoritesIn(BaseModel):
     dish_ids: list[int]
 
 
+class FavoriteCuisinesIn(BaseModel):
+    cuisines: list[Cuisine]
+
+    @field_validator("cuisines")
+    @classmethod
+    def _dedupe(cls, cuisines: list[Cuisine]) -> list[Cuisine]:
+        # The vocabulary has 20 cuisines, so distinct values can never exceed 20.
+        return list(dict.fromkeys(cuisines))
+
+
 class ProfileOut(BaseModel):
     favorites: list[int]
+    favorite_cuisines: list[str]
     hard_prefs: list[HardPrefOut]
     preferables: list[PreferableOut]
