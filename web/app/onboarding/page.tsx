@@ -128,7 +128,7 @@ export default function OnboardingPage() {
               return (
                 <li
                   key={d.id}
-                  className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 ${
+                  className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 [&_a:focus-visible]:outline-offset-[-2px] ${
                     on ? "ring-saffron" : "ring-transparent"
                   }`}
                 >
@@ -139,7 +139,7 @@ export default function OnboardingPage() {
                     aria-pressed={on}
                     aria-label={d.name}
                     onClick={() => toggleTile(d.id)}
-                    className="absolute inset-0 rounded-card"
+                    className="absolute inset-0 rounded-card focus-visible:outline-offset-[-4px]"
                   />
                 </li>
               );
