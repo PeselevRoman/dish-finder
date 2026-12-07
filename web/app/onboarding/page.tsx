@@ -126,18 +126,21 @@ export default function OnboardingPage() {
             {tiles.map((d) => {
               const on = selected.includes(d.id);
               return (
-                <li key={d.id}>
+                <li
+                  key={d.id}
+                  className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 ${
+                    on ? "ring-saffron" : "ring-transparent"
+                  }`}
+                >
+                  <Photo dish={d} />
+                  <span className="block px-2 pt-1 text-sm font-bold">{d.name}</span>
                   <button
                     type="button"
                     aria-pressed={on}
+                    aria-label={d.name}
                     onClick={() => toggleTile(d.id)}
-                    className={`block w-full overflow-hidden rounded-card bg-surface pb-2 text-left ring-2 ${
-                      on ? "ring-saffron" : "ring-transparent"
-                    }`}
-                  >
-                    <Photo dish={d} />
-                    <span className="block px-2 pt-1 text-sm font-bold">{d.name}</span>
-                  </button>
+                    className="absolute inset-0 rounded-card"
+                  />
                 </li>
               );
             })}
