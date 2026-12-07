@@ -24,6 +24,7 @@ class ProfileData(BaseModel):
     favorites: list[int]
     hard_prefs: list[HardPref]
     preferables: list[Preferable]
+    favorite_cuisines: list[str] = []
 
 
 def _request_json(

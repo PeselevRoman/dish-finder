@@ -13,14 +13,31 @@ from app.index import CatalogIndex
 logger = logging.getLogger(__name__)
 
 
-def want_vector(index: CatalogIndex, favorite_ids: Iterable[int]) -> np.ndarray | None:
-    """L2-normalized mean of the favorites found in the index, or None."""
+def want_vector(
+    index: CatalogIndex,
+    favorite_ids: Iterable[int],
+    favorite_cuisines: Iterable[str] = (),
+) -> np.ndarray | None:
+    """L2-normalized mean of the parts: favorites mean and one centroid per cuisine, or None.
+
+    Cuisines unknown to the index or without dishes are skipped.
+    """
     if index.size == 0:
         return None
+    parts: list[np.ndarray] = []
     rows = [r for r in (index.row_of(i) for i in favorite_ids) if r is not None]
-    if not rows:
+    if rows:
+        parts.append(index.embeddings[rows].mean(axis=0))
+    for cuisine in favorite_cuisines:
+        col = index.tag_column(f"cuisine:{cuisine}")
+        if col is None:
+            continue
+        mask = index.tags[:, col]
+        if mask.any():
+            parts.append(index.embeddings[mask].mean(axis=0))
+    if not parts:
         return None
-    mean = index.embeddings[rows].mean(axis=0)
+    mean = np.mean(parts, axis=0)
     norm = float(np.linalg.norm(mean))
     if not np.isfinite(norm) or norm <= 1e-9:
         return None

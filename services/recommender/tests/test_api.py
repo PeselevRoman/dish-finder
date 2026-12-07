@@ -81,6 +81,14 @@ def test_favorites_store_want_vec_as_floats(api):
     assert row.want_vec == pytest.approx([1.0, 0.0])
 
 
+def test_favorite_cuisines_only_sets_want_vec(api):
+    api.fakes.profile = ProfileData(
+        favorites=[], hard_prefs=[], preferables=[], favorite_cuisines=["thai"]
+    )
+    row = _row(api, _new(api))
+    assert row.want_vec == pytest.approx([0.5**0.5, 0.5**0.5])
+
+
 def test_tag_outside_vocabulary_is_validation_error(api):
     response = api.client.post("/sessions", json={"required_tags": ["cuisine:martian"]})
     _problem(response, 422, "VALIDATION")

@@ -72,7 +72,7 @@ def create_session(
 ) -> SessionOut:
     profile = profile_client.profile()
     index = provider.get()
-    vec = want_vector(index, profile.favorites)
+    vec = want_vector(index, profile.favorites, profile.favorite_cuisines)
     row = SessionRow(
         user_id=USER_ID,
         want_vec=[float(x) for x in vec] if vec is not None else None,

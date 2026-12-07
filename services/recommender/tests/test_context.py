@@ -58,6 +58,50 @@ def test_empty_index_gives_none():
     assert want_vector(idx, [1]) is None
 
 
+def _cuisine_dish(i, emb, cuisine):
+    return {**_dish(i, emb), "tags": {"cuisine": [cuisine]}}
+
+
+def _cuisine_index():
+    return _index(
+        [
+            _cuisine_dish(1, [1.0, 0.0], "italian"),
+            _cuisine_dish(2, [0.0, 1.0], "thai"),
+            _cuisine_dish(3, [1.0, 0.0], "thai"),
+        ]
+    )
+
+
+def test_cuisines_only_gives_centroid_direction():
+    vec = want_vector(_cuisine_index(), [], ["thai"])
+    assert vec is not None
+    assert np.allclose(vec, np.array([1.0, 1.0]) / np.sqrt(2))
+
+
+def test_favorites_and_cuisines_average_equally_by_part():
+    # favorites part = [1, 0]; thai centroid = [0.5, 0.5]; mean = [0.75, 0.25]
+    vec = want_vector(_cuisine_index(), [1], ["thai"])
+    expected = np.array([0.75, 0.25])
+    assert np.allclose(vec, expected / np.linalg.norm(expected))
+
+
+def test_cuisine_without_dishes_is_skipped():
+    idx = _cuisine_index()
+    assert np.allclose(want_vector(idx, [1], ["french"]), [1.0, 0.0])
+    assert want_vector(idx, [], ["french"]) is None
+
+
+def test_unknown_cuisine_is_skipped():
+    idx = _cuisine_index()
+    assert np.allclose(want_vector(idx, [1], ["not a cuisine!"]), [1.0, 0.0])
+    assert want_vector(idx, [], ["not a cuisine!", ""]) is None
+
+
+def test_no_inputs_returns_none():
+    assert want_vector(_cuisine_index(), [], []) is None
+    assert want_vector(_cuisine_index(), []) is None
+
+
 def test_stored_want_vec_with_wrong_dimension_is_ignored(caplog):
     idx = _index([_dish(1, [1.0, 0.0])])
     with caplog.at_level(logging.WARNING):
