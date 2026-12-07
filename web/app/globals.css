@@ -65,3 +65,17 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* "New" chip on a freshly suggested dish: visible, then fades once. */
+@keyframes new-chip-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+.new-chip {
+  animation: new-chip-fade 4s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-chip {
+    animation: none !important;
+  }
+}
