@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
-from dish_common.vocabulary import DishType
+from dish_common.vocabulary import Cuisine, DishType
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,15 @@ SEARCH_TERMS: dict[DishType, str] = {
 # Dish types pinned to a hand-picked Unsplash photo (the ID is the last part of the photo URL).
 # A pinned photo is used instead of the automatic search; if it cannot be fetched the search runs.
 PINNED_PHOTOS: dict[DishType, str] = {DishType.pizza: "RqciGS0ypi0"}
+
+CUISINE_SEARCH_TERMS: dict[Cuisine, str] = {c: f"{c.value} food" for c in Cuisine}
+CUISINE_SEARCH_TERMS[Cuisine.american] = "american diner food"
+CUISINE_SEARCH_TERMS[Cuisine.israeli] = "israeli food hummus"
+CUISINE_SEARCH_TERMS[Cuisine.georgian] = "georgian khachapuri"
+CUISINE_SEARCH_TERMS[Cuisine.japanese] = "sushi"
+
+# Cuisines pinned to a hand-picked Unsplash photo (same rules as PINNED_PHOTOS).
+PINNED_CUISINE_PHOTOS: dict[Cuisine, str] = {}
 
 PHOTO_URL = "https://api.unsplash.com/photos"
 _PHOTO_ID = re.compile(r"[A-Za-z0-9_-]{6,20}")
@@ -120,7 +129,7 @@ class UnsplashProvider:
         self._fallback_to_search = fallback_to_search
         self._headers = {"Authorization": f"Client-ID {access_key}", "Accept-Version": "v1"}
         self._http = http
-        self._cache: dict[DishType, Photo | None] = {}
+        self._cache: dict[str, Photo | None] = {}
         self.rate_limited = False
         self.unauthorized = False
 
@@ -146,13 +155,19 @@ class UnsplashProvider:
         return response
 
     def photo_for(self, dish_type: DishType) -> Photo | None:
-        if dish_type in self._cache:
-            return self._cache[dish_type]
+        return self.photo_for_query(
+            dish_type.value, SEARCH_TERMS[dish_type], PINNED_PHOTOS.get(dish_type)
+        )
+
+    def photo_for_query(self, key: str, query: str, pinned_id: str | None = None) -> Photo | None:
+        """One photo for ``key`` (cached): the pinned photo if given, else the first search hit."""
+        if key in self._cache:
+            return self._cache[key]
         if self._stopped:
             return None
-        photo = self._fetch(dish_type)
+        photo = self._fetch(key, query, pinned_id)
         if not self._stopped:
-            self._cache[dish_type] = photo
+            self._cache[key] = photo
         return photo
 
     _FAILURES = (
@@ -164,8 +179,7 @@ class UnsplashProvider:
         TypeError,
     )
 
-    def _fetch(self, dish_type: DishType) -> Photo | None:
-        pinned_id = PINNED_PHOTOS.get(dish_type)
+    def _fetch(self, key: str, query: str, pinned_id: str | None) -> Photo | None:
         if pinned_id is not None:
             try:
                 photo, download = _parse_photo(
@@ -177,15 +191,15 @@ class UnsplashProvider:
             except self._FAILURES as exc:
                 log.warning(
                     "pinned photo for %s failed (%s); searching instead",
-                    dish_type.value,
+                    key,
                     type(exc).__name__,
                 )
             else:
-                self._ping(download, dish_type)
+                self._ping(download, key)
                 return photo
             if self._stopped or not self._fallback_to_search:
                 return None
-        params = {"query": SEARCH_TERMS[dish_type], "per_page": "1", "orientation": "squarish"}
+        params = {"query": query, "per_page": "1", "orientation": "squarish"}
         try:
             photo, download = _parse(self._get(SEARCH_URL, params).json())
         except _Stop:
@@ -193,18 +207,18 @@ class UnsplashProvider:
             return None
         except self._FAILURES as exc:
             # only the exception class is logged: messages may echo request details
-            log.warning("no photo for %s (%s)", dish_type.value, type(exc).__name__)
+            log.warning("no photo for %s (%s)", key, type(exc).__name__)
             return None
-        self._ping(download, dish_type)
+        self._ping(download, key)
         return photo
 
-    def _ping(self, download: str, dish_type: DishType) -> None:
+    def _ping(self, download: str, key: str) -> None:
         if not _is_api_url(download):
-            log.warning("skipping download ping for %s: unexpected URL", dish_type.value)
+            log.warning("skipping download ping for %s: unexpected URL", key)
             return
         try:
             self._get(download)  # registers the use, required by the Unsplash guidelines
         except _Stop:
             log.warning("unsplash refused the request; no more photo requests this run")
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
-            log.warning("download ping failed for %s (%s)", dish_type.value, type(exc).__name__)
+            log.warning("download ping failed for %s (%s)", key, type(exc).__name__)
