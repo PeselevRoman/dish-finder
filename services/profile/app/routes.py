@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_session
 from app.models import DemoUser, HardPref, Order, Preferable
+from app.nudges import apply_nudges
 from app.orders import record_order
 from app.schemas import (
     FavoritesIn,
     HardPrefIn,
     HardPrefOut,
+    NudgesIn,
     OrderIn,
     OrderOut,
     PreferableIn,
@@ -121,3 +123,15 @@ def create_order(body: OrderIn, session: SessionDep) -> Order:
         session.rollback()
         raise
     return order
+
+
+@router.post("/profile/nudges", status_code=204)
+def create_nudges(body: NudgesIn, session: SessionDep) -> Response:
+    try:
+        _ensure_user(session)
+        apply_nudges(session, [(n.tag, n.delta) for n in body.tags])
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return Response(status_code=204)

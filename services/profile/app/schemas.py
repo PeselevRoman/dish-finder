@@ -102,6 +102,27 @@ class OrderIn(BaseModel):
         return [validate_tag(t) for t in dict.fromkeys(tags)]
 
 
+class NudgeIn(BaseModel):
+    tag: Value
+    delta: float = Field(allow_inf_nan=False)
+
+    @field_validator("tag")
+    @classmethod
+    def _check_tag(cls, tag: str) -> str:
+        return validate_tag(tag)
+
+    @field_validator("delta")
+    @classmethod
+    def _check_delta(cls, delta: float) -> float:
+        if delta == 0 or abs(delta) > 0.1:
+            raise ValueError("delta must be non-zero with absolute value at most 0.1")
+        return delta
+
+
+class NudgesIn(BaseModel):
+    tags: list[NudgeIn] = Field(min_length=1, max_length=40)
+
+
 class OrderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
