@@ -7,6 +7,8 @@ import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
 import { cuisineLabel, tileAsDish, toggleCuisine } from "../../lib/cuisines";
+import { layoutClass } from "../../lib/layout-classes";
+import { useLayoutView } from "../../lib/layout-view";
 import { saveSessionId } from "../../lib/session-store";
 import type { CuisineTile } from "../../lib/types";
 
@@ -20,6 +22,7 @@ const DEMO_CHIPS = ["peanut", "shrimp"].every((c) => COMMON_DISLIKES.includes(c)
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { layout } = useLayoutView();
   const [step, setStep] = useState<1 | 2>(1);
   const [tiles, setTiles] = useState<CuisineTile[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -112,7 +115,9 @@ export default function OnboardingPage() {
           {problem && <ProblemBanner problem={problem} onRetry={retry} />}
           {tiles === null && !problem && <p className="text-muted">Loading cuisines…</p>}
           {tiles !== null && tiles.length === 0 && <p className="text-muted">No cuisines are available yet.</p>}
-          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-4 xl:grid-cols-5">
+          <ul
+            className={`m-0 grid list-none gap-3 p-0 ${layoutClass(layout, "grid-cols-2", "grid-cols-2 md:grid-cols-4 xl:grid-cols-5")}`}
+          >
             {(tiles ?? []).map((t) => {
               const on = selected.includes(t.cuisine);
               const label = cuisineLabel(t.cuisine);

@@ -11,6 +11,8 @@ import { SessionStrip } from "../components/SessionStrip";
 import { api, ApiError, isNotFound, toProblem } from "../lib/api";
 import { canAct, clearsFreeText, initialState, reduce, type FailedCall } from "../lib/helper-state";
 import { loadSessionId, loadView, saveSessionId, saveView } from "../lib/session-store";
+import { columnsFor, layoutClass } from "../lib/layout-classes";
+import { useLayoutView } from "../lib/layout-view";
 import { useTechView } from "../lib/tech-view";
 import type { DebugOut, Dish, SuggestionsOut } from "../lib/types";
 
@@ -30,6 +32,8 @@ export default function HelperPage() {
   const requested = useRef(new Set<number>());
   const booted = useRef(false);
   const { on: techOn } = useTechView();
+  const { layout } = useLayoutView();
+  const narrow = layoutClass(layout, "", "max-w-xl");
   const [debug, setDebug] = useState<DebugOut | null>(null);
   const debugRef = useRef<DebugOut | null>(null);
   const previousDebug = useRef<DebugOut | null>(null);
@@ -281,7 +285,9 @@ export default function HelperPage() {
       )}
 
       {view?.kind === "suggestions" && (
-        <div className={`flex flex-col gap-4 ${busy ? "opacity-70" : ""}`}>
+        <div
+          className={`${layoutClass(layout, "flex flex-col gap-4", `grid gap-4 ${columnsFor(view.dishes.length)}`)} ${busy ? "opacity-70" : ""}`}
+        >
           {view.dishes.map((s) => (
             <DishCard
               key={s.id}
@@ -304,22 +310,24 @@ export default function HelperPage() {
       )}
 
       {view?.kind === "question" && (
-        <QuestionCard
-          question={view.question}
-          disabled={busy}
-          onAnswer={(a) => void run((id) => api.recommender.answer(id, view.question.tag, a))}
-        />
+        <div className={narrow}>
+          <QuestionCard
+            question={view.question}
+            disabled={busy}
+            onAnswer={(a) => void run((id) => api.recommender.answer(id, view.question.tag, a))}
+          />
+        </div>
       )}
 
       {view?.kind === "rephrase" && (
-        <div className="rounded-card bg-surface p-4 shadow-md">
+        <div className={`rounded-card bg-surface p-4 shadow-md ${narrow}`}>
           <h2 className="m-0 text-xl">Try other words</h2>
           <p className="m-0 mt-1">{view.message}</p>
         </div>
       )}
 
       {view?.kind === "exhausted" && (
-        <div className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-md">
+        <div className={`flex flex-col gap-3 rounded-card bg-surface p-4 shadow-md ${narrow}`}>
           <h2 className="m-0 text-xl">No more dishes</h2>
           <p className="m-0">{view.message}</p>
           <button type="button" className={primary} disabled={busy} onClick={relax}>
