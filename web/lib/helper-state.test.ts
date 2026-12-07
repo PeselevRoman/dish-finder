@@ -20,6 +20,7 @@ const out = (p: Partial<SuggestionsOut>): SuggestionsOut => ({
   kind: "suggestions",
   source: "fallback",
   question: null,
+  learning: "none",
   ...p,
 });
 const ready: HelperState = { ...initialState, sessionId: "s1" };
@@ -198,5 +199,19 @@ describe("clearsFreeText", () => {
     expect(clearsFreeText(out({ kind: "rephrase", message: "m" }))).toBe(false);
     expect(clearsFreeText(out({}))).toBe(false);
     expect(clearsFreeText(out({ kind: "question" }))).toBe(false);
+  });
+
+  test("learning failed sets the notice; saved and none do not", () => {
+    const failed = reduce(ready, { type: "response", out: out({ suggestions: [dish(1)], learning: "failed" }) });
+    expect(failed.notice).toBe("Your preference was not saved.");
+    for (const learning of ["saved", "none"] as const) {
+      expect(reduce(ready, { type: "response", out: out({ suggestions: [dish(1)], learning }) }).notice).toBeNull();
+    }
+  });
+
+  test("learning failed does not overwrite an existing notice", () => {
+    const withNotice = reduce(ready, { type: "relaxed" });
+    const s = reduce(withNotice, { type: "response", out: out({ suggestions: [dish(1)], learning: "failed" }) });
+    expect(s.notice).toBe("Session preferences relaxed.");
   });
 });

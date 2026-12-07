@@ -43,6 +43,7 @@ describe("restaurant names", () => {
           { id: 2, type: "banned_dish", value: "9", source: "settings" },
           { id: 3, type: "banned_restaurant", value: "x", source: "settings" },
         ],
+        favorite_cuisines: [],
         preferables: [
           { id: 4, type: "restaurant", value: "7", weight: 1 },
           { id: 5, type: "restaurant", value: "3", weight: 1 },

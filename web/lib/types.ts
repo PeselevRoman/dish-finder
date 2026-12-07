@@ -21,6 +21,13 @@ export interface Dish {
   photo_credit_url: string | null;
 }
 
+export interface CuisineTile {
+  cuisine: string;
+  photo_url: string | null;
+  photo_credit: string | null;
+  photo_credit_url: string | null;
+}
+
 export interface Restaurant {
   id: number;
   name: string;
@@ -46,6 +53,7 @@ export interface SuggestionsOut {
   kind: "suggestions" | "question" | "rephrase";
   source: "agent" | "fallback";
   question: { tag: string; text: string } | null;
+  learning: "saved" | "failed" | "none";
 }
 
 export interface SessionOut {
@@ -74,6 +82,7 @@ export interface Profile {
   favorites: number[];
   hard_prefs: HardPref[];
   preferables: Preferable[];
+  favorite_cuisines: string[];
 }
 
 export interface EventOut {

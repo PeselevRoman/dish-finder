@@ -93,6 +93,10 @@ export function reduce(state: HelperState, action: Action): HelperState {
         failedCall: null,
         view,
         setNumber: gotDishes ? state.setNumber + 1 : state.setNumber,
+        notice:
+          state.notice === null && action.out.learning === "failed"
+            ? "Your preference was not saved."
+            : state.notice,
       };
     }
     case "failed":

@@ -1,4 +1,5 @@
 import type {
+  CuisineTile,
   DebugOut,
   Dish,
   HardPref,
@@ -110,11 +111,14 @@ export function createApi(fetchImpl?: typeof fetch) {
       },
       dish: (id: number) => request<Dish>("catalog", `/dishes/${id}`),
       restaurant: (id: number) => request<Restaurant>("catalog", `/restaurants/${id}`),
+      cuisines: () => request<CuisineTile[]>("catalog", "/cuisines"),
     },
     profile: {
       get: () => request<Profile>("profile", "/profile"),
       putFavorites: (ids: number[]) =>
         request<Profile>("profile", "/profile/favorites", "PUT", { dish_ids: ids }),
+      putFavoriteCuisines: (cuisines: string[]) =>
+        request<Profile>("profile", "/profile/favorite-cuisines", "PUT", { cuisines }),
       addHardPref: (
         type: "banned_restaurant" | "banned_dish" | "hated_ingredient",
         value: string,
