@@ -1,0 +1,93 @@
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  code: string;
+}
+
+export interface Dish {
+  id: number;
+  restaurant_id: number;
+  restaurant_name: string;
+  name: string;
+  description: string | null;
+  price: number | null;
+  cuisine: string | null;
+  tags: Record<string, string[]>;
+  photo_url: string | null;
+  photo_credit: string | null;
+  photo_credit_url: string | null;
+}
+
+export interface Suggestion {
+  id: number;
+  name: string;
+  restaurant_id: number;
+  restaurant_name: string;
+  price: number | null;
+  description: string | null;
+  tags: Record<string, string[]>;
+  reason: string;
+  score: number;
+}
+
+export interface SuggestionsOut {
+  suggestions: Suggestion[];
+  exhausted: boolean;
+  message: string | null;
+  kind: "suggestions" | "question" | "rephrase";
+  source: "agent" | "fallback";
+  question: { tag: string; text: string } | null;
+}
+
+export interface SessionOut {
+  id: string;
+  required_tags: string[];
+  excluded_tags: string[];
+  preferred_tags: string[];
+  status: string;
+}
+
+export interface HardPref {
+  id: number;
+  type: "banned_restaurant" | "banned_dish" | "hated_ingredient";
+  value: string;
+  source: "onboarding" | "settings";
+}
+
+export interface Preferable {
+  id: number;
+  type: string;
+  value: string;
+  weight: number;
+}
+
+export interface Profile {
+  favorites: number[];
+  hard_prefs: HardPref[];
+  preferables: Preferable[];
+}
+
+export interface EventOut {
+  id: number;
+  type: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DebugOut {
+  session_id: string;
+  status: string;
+  required_tags: string[];
+  excluded_tags: string[];
+  preferred_tags: string[];
+  tag_weights: Record<string, number>;
+  shown_count: number;
+  asked_tags: string[];
+  pending_question: { tag: string; text: string } | null;
+  intent_text: string | null;
+  agent_questions: number;
+  events: EventOut[];
+}
