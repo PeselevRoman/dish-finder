@@ -47,7 +47,8 @@ PINNED_PHOTOS: dict[DishType, str] = {DishType.pizza: "RqciGS0ypi0"}
 CUISINE_SEARCH_TERMS: dict[Cuisine, str] = {c: f"{c.value} food" for c in Cuisine}
 CUISINE_SEARCH_TERMS[Cuisine.american] = "american diner food"
 CUISINE_SEARCH_TERMS[Cuisine.israeli] = "israeli food hummus"
-CUISINE_SEARCH_TERMS[Cuisine.georgian] = "georgian khachapuri"
+CUISINE_SEARCH_TERMS[Cuisine.georgian] = "khachapuri"
+CUISINE_SEARCH_TERMS[Cuisine.lebanese] = "mezze"
 CUISINE_SEARCH_TERMS[Cuisine.japanese] = "sushi"
 
 # Cuisines pinned to a hand-picked Unsplash photo (same rules as PINNED_PHOTOS).
