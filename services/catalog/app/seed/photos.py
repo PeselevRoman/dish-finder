@@ -44,6 +44,7 @@ SEARCH_TERMS: dict[DishType, str] = {
 # A pinned photo is used instead of the automatic search; if it cannot be fetched the search runs.
 PINNED_PHOTOS: dict[DishType, str] = {
     DishType.pizza: "iKm08jvdtxY",
+    DishType.pasta: "WdXC7JrxKzI",
     DishType.salad: "LlvSGfe0oSQ",
     DishType.soup: "A9yU-38cNS8",
     DishType.burger: "uhgJYtrO3fY",
@@ -73,6 +74,7 @@ CUISINE_SEARCH_TERMS[Cuisine.japanese] = "sushi"
 # Cuisines pinned to a hand-picked Unsplash photo (same rules as PINNED_PHOTOS).
 PINNED_CUISINE_PHOTOS: dict[Cuisine, str] = {
     Cuisine.mexican: "5mpht0M5H0E",
+    Cuisine.indian: "sqcH2q7lkvo",
     Cuisine.chinese: "g7ue2JBhDro",
     Cuisine.israeli: "ix3nciw0FsA",
     Cuisine.thai: "EDoy1yjPLV0",
