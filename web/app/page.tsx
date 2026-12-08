@@ -361,14 +361,24 @@ export default function HelperPage() {
 
       {state.sessionId !== null && (
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void run((id) => api.recommender.suggestions(id, { ask: true }))}
-            className="self-start rounded-button bg-surface px-5 py-3 font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Ask me a question
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run((id) => api.recommender.suggestions(id, { ask: true }))}
+              className="rounded-button bg-surface px-5 py-3 font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Ask me a question
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run((id) => api.recommender.suggestions(id))}
+              className="rounded-button bg-surface px-5 py-3 font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Show me other dishes
+            </button>
+          </div>
           <FreeTextBox
             disabled={busy}
             focusSignal={view?.kind === "rephrase"}
