@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPrice } from "../../../lib/price";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -138,7 +139,7 @@ export default function DishPage() {
           <div>
             <h2 className="m-0 text-xl">{dish.name}</h2>
             <p className="m-0 text-sm text-muted">
-              {dish.restaurant_name} · ${dish.price.toFixed(2)}
+              {dish.restaurant_name} · {formatPrice(dish.price)}
             </p>
           </div>
           {dish.description && <p className="m-0">{dish.description}</p>}

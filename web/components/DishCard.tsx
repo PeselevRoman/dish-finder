@@ -1,3 +1,4 @@
+import { formatPrice } from "../lib/price";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Dish, Suggestion } from "../lib/types";
@@ -48,7 +49,7 @@ export function DishCard({ s, dish, disabled, onUp, onDown, onNever, onOrder, er
             </h3>
           </div>
           <p className="m-0 text-sm text-muted">
-            {s.restaurant_name} · ${s.price.toFixed(2)}
+            {s.restaurant_name} · {formatPrice(s.price)}
           </p>
           {s.description && <p className={`m-0 mt-1 text-sm ${d.text}`}>{s.description}</p>}
         </div>
