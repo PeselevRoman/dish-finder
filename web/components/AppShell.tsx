@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { layoutClass, wideRoute } from "../lib/layout-classes";
 import { useLayoutView } from "../lib/layout-view";
-import { LayoutToggle } from "./LayoutToggle";
 
 const TABS = [
   { href: "/", label: "Helper" },
@@ -67,9 +66,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <h1 className="min-w-0 text-xl">Dish finder</h1>
         {desktop && nav}
-        <div className={`flex flex-wrap items-center gap-2 ${desktop ? "ml-auto" : ""}`}>
-          <LayoutToggle />
-        </div>
       </header>
       <main
         className={layoutClass(

@@ -123,7 +123,7 @@ cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tes
 
 After the three services are running, open http://localhost:3000. Screens: `/onboarding` (favorite cuisines from photo tiles, hated ingredients, or "Use demo profile"), `/` (the helper: 2 dishes first, then 3, with 👍/👎, "Never show...", a question card, free text, "Ask me a question" and Order), `/dish/[id]`, `/order/[orderId]` (mock order confirmation) and `/settings` (favorites, exclusions, learned preferences, reset). The user id is still hard-coded (`USER_ID=1`).
 
-The header also has a Desktop/Phone layout toggle (Desktop by default, cards in a row; Phone is the single column; stored in `localStorage` as `df.layout`). Onboarding picks favorite cuisines from photo tiles (and ingredient exclusions); dish favorites from earlier profiles stay editable in Settings.
+The layout is Desktop by default (cards in a row). Open the app with `?phone=1` for the Phone layout (the single column); `?phone=0` returns to Desktop. The choice is remembered for the browser tab (`sessionStorage`, `df.layout`). Onboarding picks favorite cuisines from photo tiles (and ingredient exclusions); dish favorites from earlier profiles stay editable in Settings.
 
 Tech view is off by default. Open the app with `?tech=1` (for example `http://localhost:3000/?tech=1`) to turn it on; `?tech=0` turns it off. The choice is remembered for the browser tab (`sessionStorage`, `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
 
