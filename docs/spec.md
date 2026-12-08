@@ -53,7 +53,7 @@ flowchart TD
 
 | Signal | Scope | Effect |
 |---|---|---|
-| 👍 / 👎 | Session | "More / less like this": moves the want vector and tag weights; never bans |
+| 👍 / 👎 | Session + long-term (small) | "More / less like this": moves the want vector and session tag weights, and nudges the long-term weights of the dish's cuisine, dish type and ingredients by small bounded steps (D54); a plain 👎 never bans anything |
 | Yes / no answer | Session | Raises or lowers the asked tag's weight |
 | Free text | Session | Required, excluded and preferred tags, plus a text embedding for retrieval |
 | Mock order | Long-term | Raises weights of the dish's tags and restaurant |
@@ -189,10 +189,10 @@ A missing ingredient tag does not mean a dish is free of that ingredient.
 
 | ID | Requirement |
 |---|---|
-| FR1 | Complete onboarding for the demo profile: favorite dishes and persistent exclusions |
+| FR1 | Complete onboarding for the demo profile: favorite cuisines and persistent exclusions (dish favorites from earlier profiles stay editable in Settings) |
 | FR2 | View and edit favorites, soft preferences and exclusions in settings |
 | FR3 | Return 2 initial dish suggestions with reasons and photos, when eligible dishes exist |
-| FR4 | 👍/👎 update session intent and return 3–4 new suggestions; thumbs alone never create bans |
+| FR4 | 👍/👎 update session intent and also nudge long-term weights slightly (cuisine, dish type, ingredients, bounded); thumbs alone never create bans; return 3–4 new suggestions |
 | FR5 | Refinement repeats without limit; the user can mix thumbs, questions and free text in any order |
 | FR6 | The agent asks a yes/no question when candidates are too spread; the user can also request one. Answers change session preferences only |
 | FR7 | Free text is parsed into validated required, excluded and preferred tags and embedded for retrieval |

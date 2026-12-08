@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+
+@theme {
+  --color-steam: #eaf0ee;
+  --color-surface: #ffffff;
+  --color-ink: #17212b;
+  --color-muted: #5b6b76;
+  --color-saffron: #f2b518;
+  --color-basil: #1e6b52;
+  --color-chili: #b8321f;
+  --color-slip: #f6f8f7;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 17px;
+  --text-xl: 22px;
+  --text-3xl: 30px;
+
+  --radius-card: 18px;
+  --radius-button: 12px;
+}
+
+html {
+  background: var(--color-steam);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 500;
+  background: var(--color-steam);
+  color: var(--color-ink);
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-weight: 700;
+  }
+}
+
+/* Condensed width with tabular numbers: reasoning slip and session strip. */
+.font-condensed {
+  font-variation-settings: "wdth" 75;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Hover feedback for every enabled button: a slightly darker fill, whatever its color. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+    transition: filter 120ms ease;
+  }
+  button:not(:disabled):hover {
+    filter: brightness(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reasoning slip: paper strip with a perforated bottom edge, printed line by line. */
+.slip-paper {
+  padding-bottom: 14px;
+  -webkit-mask: radial-gradient(circle 4px at 50% 100%, #0000 96%, #000) 0 0 / 12px 100% repeat-x;
+  mask: radial-gradient(circle 4px at 50% 100%, #0000 96%, #000) 0 0 / 12px 100% repeat-x;
+}
+@keyframes slip-print {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.slip-line {
+  opacity: 0;
+  animation: slip-print 220ms ease-out forwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slip-line {
+    animation: none !important;
+    opacity: 1;
+  }
+}

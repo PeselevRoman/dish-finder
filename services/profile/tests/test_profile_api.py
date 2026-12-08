@@ -35,7 +35,12 @@ def client(engine: Engine) -> Iterator[TestClient]:
 def test_get_profile_returns_empty_demo_user(client: TestClient) -> None:
     response = client.get("/profile")
     assert response.status_code == 200
-    assert response.json() == {"favorites": [], "hard_prefs": [], "preferables": []}
+    assert response.json() == {
+        "favorites": [],
+        "favorite_cuisines": [],
+        "hard_prefs": [],
+        "preferables": [],
+    }
 
 
 def test_put_favorites_replaces_previous_favorites(client: TestClient) -> None:
@@ -119,7 +124,12 @@ def test_reset_clears_everything_and_is_idempotent(client: TestClient) -> None:
     )
     assert client.post("/profile/reset").status_code == 204
     assert client.post("/profile/reset").status_code == 204
-    assert client.get("/profile").json() == {"favorites": [], "hard_prefs": [], "preferables": []}
+    assert client.get("/profile").json() == {
+        "favorites": [],
+        "favorite_cuisines": [],
+        "hard_prefs": [],
+        "preferables": [],
+    }
 
 
 def test_reset_recreates_demo_user_if_missing(client: TestClient, engine: Engine) -> None:
@@ -132,7 +142,7 @@ def test_reset_recreates_demo_user_if_missing(client: TestClient, engine: Engine
         assert s.get(DemoUser, 1) is not None
 
 
-EMPTY = {"favorites": [], "hard_prefs": [], "preferables": []}
+EMPTY = {"favorites": [], "favorite_cuisines": [], "hard_prefs": [], "preferables": []}
 
 
 def _assert_422(response) -> None:

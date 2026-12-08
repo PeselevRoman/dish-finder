@@ -65,8 +65,7 @@ def _long_term(index: CatalogIndex, ctx: Context) -> np.ndarray:
         ids, ws = ids[order], ws[order]
         pos = np.clip(np.searchsorted(ids, index.restaurant_ids), 0, len(ids) - 1)
         x += np.where(ids[pos] == index.restaurant_ids, ws[pos], 0.0)
-    x = np.maximum(x, 0.0)
-    return x / (1.0 + x)
+    return x / (1.0 + np.abs(x))
 
 
 def score_all(index: CatalogIndex, ctx: Context) -> np.ndarray:

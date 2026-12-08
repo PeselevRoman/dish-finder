@@ -24,7 +24,7 @@ services/
                   #   app/seed/: MenuVision → ~1,000 dishes, vocabulary mapping, embeddings, one Unsplash photo per dish type (optional)
   profile/        # demo user, favorites, exclusions, soft prefs, mock orders
   recommender/    # LangGraph agent, tools, NumPy index, sessions
-web/              # UI
+web/              # UI (Next.js, Tailwind v4)
 infra/            # docker-compose.yml, Postgres schema init, deploy scripts
 contracts/openapi/  # optional per-service OpenAPI JSON
 .github/workflows/  # ci.yml (every PR), cd.yml (merge to main → EC2)
@@ -119,6 +119,16 @@ uv run --env-file ../../.env pytest
 cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tests/test_benchmark.py --benchmark-only -q
 ```
 
+### Web app (local)
+
+After the three services are running, open http://localhost:3000. Screens: `/onboarding` (favorite cuisines from photo tiles, hated ingredients, or "Use demo profile"), `/` (the helper: 2 dishes first, then 3, with 👍/👎, "Never show...", a question card, free text, "Ask me a question" and Order), `/dish/[id]`, `/order/[orderId]` (mock order confirmation) and `/settings` (favorites, exclusions, learned preferences, reset). The user id is still hard-coded (`USER_ID=1`).
+
+The layout is Desktop by default (cards in a row). Open the app with `?phone=1` for the Phone layout (the single column); `?phone=0` returns to Desktop. The choice is remembered for the browser tab (`sessionStorage`, `df.layout`). Onboarding picks favorite cuisines from photo tiles (and ingredient exclusions); dish favorites from earlier profiles stay editable in Settings.
+
+Tech view is off by default. Open the app with `?tech=1` (for example `http://localhost:3000/?tech=1`) to turn it on; `?tech=0` turns it off. The choice is remembered for the browser tab (`sessionStorage`, `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
+
+Web tests cover the client logic in `web/lib/`; components have no unit tests and there is no Playwright yet (M6).
+
 ### Recommender (local)
 
 `POST /sessions` creates a session (optional `required_tags`, `excluded_tags`, `preferred_tags`, each `"group:value"`). `POST /sessions/{id}/suggestions` returns 2 dishes the first time and 3 after that; `exhausted` is `true` when nothing is left. Needs Catalog (seeded), Profile and the Recommender running, and migrations `0001` and `0002` applied.
@@ -128,13 +138,15 @@ The body of `suggestions` is optional: `{"free_text": "something light", "ask": 
 - `ask: true`: returns a yes/no question. It makes no LLM call and is not capped. If there is no useful question left, it returns score-order dishes with the message "Nothing useful to ask right now."
 - Without a body, the agent either recommends or asks (at most 3 agent questions per session).
 
-`POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}`. The tag must be the pending question. Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. Once the tag is accepted, the answer is recorded (weight, cleared pending question, answer event) even if no dishes are left. If the request fails with 503 (Profile or Catalog down), nothing is written and the answer stays pending. The next set comes back in the response.
+`POST /sessions/{id}/answers` takes `{"tag": "weight:light", "answer": "yes"}` (answers: `yes`, `no`, `skip`). The tag must be the pending question. `skip` stores no weight, never asks that tag again and returns dishes; the web offers it only for a question the agent chose to ask (`question.skippable`). Yes is +1.0 and no is -1.0 for that tag in this session. It only moves the score a little (`W_SESSION_TAGS=0.5`) and never makes a dish eligible or ineligible. Once the tag is accepted, the answer is recorded (weight, cleared pending question, answer event) even if no dishes are left. If the request fails with 503 (Profile or Catalog down), nothing is written and the answer stays pending. The next set comes back in the response.
 
 Feedback and orders (all return the next set of dishes, except `orders` and `relax`):
-- `POST /sessions/{id}/feedback` takes `{"dish_id": 1, "rating": "up"}` (or `"down"`) for a dish shown in the session. It changes the session only (want vector and tag weights, constants in `app/feedback.py`) and returns the next set (always dishes or exhausted, never a question).
+- `POST /sessions/{id}/feedback` takes `{"dish_id": 1, "rating": "up"}` (or `"down"`) for a dish shown in the session. It changes the session (want vector and tag weights, constants in `app/feedback.py`) and also nudges the long-term weights of the dish's cuisine, dish type and ingredients in Profile (best effort, D54). The response has `learning`: `saved`, `failed` (Profile call failed; the thumb still counts) or `none`. It returns the next set (always dishes or exhausted, never a question).
 - `POST /sessions/{id}/never-show` takes `{"dish_id": 1, "scope": "restaurant"}` (or `"dish"`, or `"ingredient"` with `"ingredient": "garlic"`). The ban is saved in Profile first and applies from the returned set on (also dishes or exhausted, never a question).
 - `POST /sessions/{id}/orders` takes `{"dish_id": 1}` and returns 201 `{"order_id", "dish_id"}`. The dish must have been shown and must still pass the Profile exclusions; restaurant and tags come from Catalog.
+- `GET /sessions/{id}/debug` (read-only, no lock, unauthenticated like every demo route) returns the session's tag weights, tags, shown count, asked tags, pending question, intent text, agent questions and the last 20 events. The web Tech view reads it.
 - `POST /sessions/{id}/relax` clears the session's required tags, excluded tags and negative tag weights (Profile bans stay) and returns the session.
+- Profile: `POST /profile/nudges` takes a list of `{tag, delta}` and adds each delta to that tag's long-term weight (clamped to ±2; 204). `PUT /profile/favorite-cuisines` replaces the favorite cuisines. Catalog: `GET /cuisines` lists the cuisines with their photo and credit.
 - Profile: `POST /profile/orders` takes `{"dish_id", "restaurant_id", "tags"}`, saves a mock order and raises the tag and restaurant weights by 0.25 (cap 2.0, never lowering a higher weight).
 
 Every response has `kind` (`suggestions`, `question` or `rephrase`) and `source` (`agent` or `fallback`). `source` is meaningful only for a `suggestions` response that contains dishes (`agent`: the LLM chose at least one of them; `fallback`: score order, because the LLM failed, was off, or none of its picks passed validation) and for a question the agent asked. A `rephrase` or exhausted response carries the default `"fallback"`, and the UI must not read it. A question the user asked for (`ask: true`) involves no LLM decision, although it also reports `source: "agent"`.
@@ -172,6 +184,17 @@ With `BEDROCK_LLM_MODEL_ID` empty the seed uses keyword rules only for temperatu
 The dataset is pinned (D46). The first run downloads the pinned MenuVision file to `data/raw/menuvision.parquet` and checks its SHA-256; an existing file there is verified too. On a mismatch the seed stops and tells you to delete the file (to download it again) or to pass `--source PATH` (a file you pass is trusted).
 
 The seed prints a `photos:` line in its summary (dish types and dishes with a photo). Photos need `UNSPLASH_ACCESS_KEY` (see below); without it, and with `--dry-run`, they stay empty.
+
+### Cuisine photos (Catalog)
+
+Onboarding cuisine tiles use the `cuisine_photo` table. Apply migration `0003` first (`uv run --env-file ../../.env alembic upgrade head` from `services/catalog`), then from `services/catalog`:
+
+```
+uv run --env-file ../../.env python -m app.seed.apply_cuisine_photos --dry-run   # no Unsplash request, no write
+uv run --env-file ../../.env python -m app.seed.apply_cuisine_photos             # needs UNSPLASH_ACCESS_KEY and DATABASE_URL
+```
+
+It fetches one photo per cuisine and skips cuisines that already have one (`--refresh` replaces them). The real run needs `UNSPLASH_ACCESS_KEY` in the environment.
 
 ### Pinning a photo
 

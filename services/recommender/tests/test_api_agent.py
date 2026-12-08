@@ -112,6 +112,21 @@ def test_free_text_persists_tags_and_applies_to_next_request(gapi):
     assert ids2 and set(ids2) <= {2, 3, 5, 7} and not set(ids) & set(ids2)
 
 
+def test_response_reports_how_many_dishes_match_the_requirements(gapi):
+    gapi.fakes.llm = FakeLlm(intent(required=["weight:light"]))
+    sid = _new(gapi)
+    first = _post(gapi, sid, {"free_text": "something light"}).json()
+    assert (first["matching"], first["required_tags"]) == (4, ["weight:light"])
+    # Shown dishes still count as matching: the count describes the requirements.
+    second = _post(gapi, sid).json()
+    assert second["matching"] == 4
+
+
+def test_no_requirements_means_no_required_tags(gapi):
+    body = _post(gapi, _new(gapi)).json()
+    assert body["required_tags"] == [] and body["matching"] == len(GRAPH_DISHES)
+
+
 def test_blank_free_text_is_ignored(gapi):
     gapi.fakes.llm = FakeLlm()
     sid = _new(gapi)
@@ -284,6 +299,30 @@ def test_answer_then_agent_question_records_answer_and_question(gapi):
     assert row.pending_question == body["question"]["tag"] != tag
     assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "yes"}]
     assert len(_events(gapi, "question")) == 2
+
+
+def test_only_a_question_the_agent_chose_is_skippable(gapi):
+    sid = _new(gapi)
+    asked = _ask(gapi, sid)["question"]
+    assert asked["skippable"] is False  # the user pressed "Ask me a question"
+    gapi.fakes.llm = FakeLlm({"action": "ask"})
+    chosen = _post(gapi, _new(gapi)).json()
+    assert chosen["kind"] == "question" and chosen["question"]["skippable"] is True
+
+
+def test_skipping_a_question_records_no_weight_and_returns_dishes(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    gapi.fakes.llm = FakeLlm({"action": "ask"})  # even if the agent wants to ask again
+    r = _answer(gapi, sid, tag, "skip")
+    body = r.json()
+    assert r.status_code == 200, r.text
+    assert body["kind"] == "suggestions" and body["suggestions"]
+    row = _row(gapi, sid)
+    assert row.pending_question is None
+    assert row.tag_weights == {}
+    assert tag in row.asked_tags  # never asked again
+    assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "skip"}]
 
 
 def test_answer_with_nothing_left_is_exhausted_but_recorded(gapi):

@@ -143,6 +143,27 @@ def test_long_term_weights_raise_score_and_stay_bounded():
     assert huge.max() < W_LONG_TERM
 
 
+def test_negative_long_term_weight_lowers_score():
+    idx = _index([_dish(1, 1, tags={"cuisine": ["thai"]}), _dish(2, 2)])
+    s = score_all(idx, _ctx(tag_weights={"cuisine:thai": -2.0}))
+    assert s[idx.row_of(2)] - s[idx.row_of(1)] == pytest.approx(W_LONG_TERM * 2 / 3, abs=1e-9)
+
+
+def test_long_term_effect_is_bounded():
+    idx = _index([_dish(1, 1, tags={"cuisine": ["thai"]}), _dish(2, 2)])
+    base = score_all(idx, _ctx())
+    for w in (1e12, -1e12):
+        s = score_all(idx, _ctx(tag_weights={"cuisine:thai": w}, rest_weights={1: w}))
+        assert np.all(np.abs(s - base) <= W_LONG_TERM)
+
+
+def test_disliked_cuisine_stays_eligible():
+    idx = _index([_dish(i, i, tags={"cuisine": ["thai"]}) for i in (1, 2, 3)])
+    ctx = _ctx(tag_weights={"cuisine:thai": -2.0})
+    assert filter_mask(idx, ctx).all()
+    assert sorted(c.dish_id for c in search(idx, ctx)) == [1, 2, 3]
+
+
 def test_ties_break_by_dish_id():
     idx = _index([_dish(9, 1), _dish(3, 2), _dish(5, 3)])
     assert [c.dish_id for c in search(idx, _ctx())] == [3, 5, 9]

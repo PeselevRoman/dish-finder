@@ -41,6 +41,20 @@ def blend_want(
     return _normalized(combined)
 
 
+def failure_reason(exc: BaseException) -> str:
+    """Exception class names (and a boto error code if present), never a message: messages can
+    echo request details."""
+    names = [type(exc).__name__]
+    cause = exc.__cause__
+    if cause is not None:
+        names.append(type(cause).__name__)
+        response = getattr(cause, "response", None)
+        code = response.get("Error", {}).get("Code") if isinstance(response, dict) else None
+        if isinstance(code, str) and code.isidentifier():
+            names.append(code)
+    return " <- ".join(names)
+
+
 def embed_text(
     embedder: EmbeddingProvider | None, index: CatalogIndex, text: str
 ) -> np.ndarray | None:
@@ -55,7 +69,7 @@ def embed_text(
             return None
         vec = np.asarray(embedder.embed_query(text), dtype=np.float32)
     except Exception as exc:  # noqa: BLE001 - embed_text must never raise
-        logger.warning("free-text embedding failed: %s", type(exc).__name__)
+        logger.warning("free-text embedding failed: %s", failure_reason(exc))
         return None
     if vec.ndim != 1 or vec.shape[0] != dimensions or not np.all(np.isfinite(vec)):
         logger.warning("free-text embedding unusable (bad shape or non-finite values)")

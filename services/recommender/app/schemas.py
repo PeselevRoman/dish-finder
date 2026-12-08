@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
@@ -48,6 +49,8 @@ class SuggestionOut(BaseModel):
 class QuestionOut(BaseModel):
     tag: str
     text: str
+    # True when the agent asked on its own: the user did not press "Ask me a question".
+    skippable: bool = False
 
 
 class SuggestionsOut(BaseModel):
@@ -57,6 +60,10 @@ class SuggestionsOut(BaseModel):
     kind: Literal["suggestions", "question", "rephrase"] = "suggestions"
     source: Literal["agent", "fallback"] = "fallback"
     question: QuestionOut | None = None
+    learning: Literal["saved", "failed", "none"] = "none"
+    # Dishes meeting the session requirements (shown or not) and those requirements.
+    matching: int | None = None
+    required_tags: list[str] = []
 
 
 class SuggestionsRequest(BaseModel):
@@ -71,7 +78,7 @@ class SuggestionsRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     tag: str
-    answer: Literal["yes", "no"]
+    answer: Literal["yes", "no", "skip"]
 
     @field_validator("tag")
     @classmethod
@@ -108,3 +115,25 @@ class OrderRequest(BaseModel):
 class OrderOut(BaseModel):
     order_id: int
     dish_id: int
+
+
+class EventOut(BaseModel):
+    id: int
+    type: str
+    payload: dict
+    created_at: datetime
+
+
+class DebugOut(BaseModel):
+    session_id: UUID
+    status: str
+    required_tags: list[str]
+    excluded_tags: list[str]
+    preferred_tags: list[str]
+    tag_weights: dict[str, float]
+    shown_count: int
+    asked_tags: list[str]
+    pending_question: str | None
+    intent_text: str | None
+    agent_questions: int
+    events: list[EventOut]

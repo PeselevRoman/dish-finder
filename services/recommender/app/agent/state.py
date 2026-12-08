@@ -45,3 +45,5 @@ class AgentResult:
     state: SessionState
     ctx: Context
     index: CatalogIndex
+    agent_asked: bool = False  # a question the agent chose to ask, not the user
+    matching: int | None = None  # dishes meeting the requirements, shown or not

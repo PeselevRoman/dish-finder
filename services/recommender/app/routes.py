@@ -1,4 +1,5 @@
-from typing import Annotated
+import logging
+from typing import Annotated, Literal
 from uuid import UUID
 
 import numpy as np
@@ -18,12 +19,21 @@ from app.deps import (
     get_index_provider,
     get_profile_client,
 )
-from app.feedback import adjust_tag_weights, dish_tag_list, is_eligible, relax, rocchio
+from app.feedback import (
+    adjust_tag_weights,
+    dish_tag_list,
+    is_eligible,
+    relax,
+    rocchio,
+    thumb_nudges,
+)
 from app.models import SessionEvent, SessionRow
 from app.provider import IndexProvider
 from app.reason import reason_for
 from app.schemas import (
     AnswerRequest,
+    DebugOut,
+    EventOut,
     FeedbackRequest,
     NeverShowRequest,
     OrderOut,
@@ -36,6 +46,7 @@ from app.schemas import (
     SuggestionsRequest,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 DbDep = Annotated[Session, Depends(get_db)]
 ProviderDep = Annotated[IndexProvider, Depends(get_index_provider)]
@@ -61,7 +72,7 @@ def create_session(
 ) -> SessionOut:
     profile = profile_client.profile()
     index = provider.get()
-    vec = want_vector(index, profile.favorites)
+    vec = want_vector(index, profile.favorites, profile.favorite_cuisines)
     row = SessionRow(
         user_id=USER_ID,
         want_vec=[float(x) for x in vec] if vec is not None else None,
@@ -152,7 +163,7 @@ def _finish(
             message=None,
             kind="question",
             source=result.source,  # type: ignore[arg-type]
-            question=QuestionOut(tag=q.tag, text=q.text),
+            question=QuestionOut(tag=q.tag, text=q.text, skippable=result.agent_asked),
         )
 
     has_want = result.ctx.want_vec is not None
@@ -187,6 +198,8 @@ def _finish(
         exhausted=False,
         message=result.message,
         source=result.source,  # type: ignore[arg-type]
+        matching=result.matching,
+        required_tags=sorted(st.required),
     )
 
 
@@ -209,16 +222,18 @@ def answers(session_id: UUID, body: AnswerRequest, db: DbDep, runner: RunnerDep)
     row = _lock_session(db, session_id)
     if row.pending_question is None or body.tag != row.pending_question:
         raise DomainError("no such question is pending")
-    weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
     # Record the answer first; any exception from the graph leaves it all uncommitted.
-    row.tag_weights = weights
+    # A skip records no weight: the tag stays asked (never asked again) and the user gets dishes.
+    if body.answer != "skip":
+        row.tag_weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
     row.pending_question = None
     db.add(
         SessionEvent(
             session_id=row.id, type="answer", payload={"tag": body.tag, "answer": body.answer}
         )
     )
-    result = runner.run(_state_from_row(row), AgentRequest())
+    request = AgentRequest(allow_question=body.answer != "skip")
+    result = runner.run(_state_from_row(row), request)
     return _finish(db, row, result, None, answered=True)
 
 
@@ -233,6 +248,7 @@ def feedback(
     body: FeedbackRequest,
     db: DbDep,
     provider: ProviderDep,
+    profile_client: ProfileDep,
     runner: RunnerDep,
 ) -> SuggestionsOut:
     row = _lock_session(db, session_id)
@@ -254,8 +270,20 @@ def feedback(
             payload={"dish_id": body.dish_id, "rating": body.rating},
         )
     )
+    # Long-term learning is best effort: a Profile failure never fails the thumb, no retry.
+    learning: Literal["saved", "failed", "none"] = "none"
+    nudges = thumb_nudges(dish_tag_list(index.meta[body.dish_id].tags), body.rating)
+    if nudges:  # Profile rejects an empty list
+        try:
+            profile_client.nudge(nudges)
+            learning = "saved"
+        except DomainError:
+            logger.warning("thumb long-term nudge failed")
+            learning = "failed"
     result = runner.run(_state_from_row(row), AgentRequest(allow_question=False))
-    return _finish(db, row, result, None, answered=True)
+    out = _finish(db, row, result, None, answered=True)
+    out.learning = learning
+    return out
 
 
 @router.post("/sessions/{session_id}/never-show", response_model=SuggestionsOut)
@@ -334,3 +362,34 @@ def relax_session(session_id: UUID, db: DbDep) -> SessionOut:
     db.add(SessionEvent(session_id=row.id, type="relax", payload={}))
     db.commit()
     return _session_out(row)
+
+
+@router.get("/sessions/{session_id}/debug", response_model=DebugOut)
+def debug(session_id: UUID, db: DbDep) -> DebugOut:
+    """Read-only view of the session state for the UI: no lock, no writes, no commit."""
+    row = db.get(SessionRow, session_id)
+    if row is None:
+        raise NotFoundError("session not found")
+    events = db.scalars(
+        select(SessionEvent)
+        .where(SessionEvent.session_id == session_id)
+        .order_by(SessionEvent.id.desc())
+        .limit(20)
+    ).all()
+    return DebugOut(
+        session_id=row.id,
+        status=row.status,
+        required_tags=list(row.required_tags),
+        excluded_tags=list(row.excluded_tags),
+        preferred_tags=list(row.preferred_tags),
+        tag_weights=dict(row.tag_weights),
+        shown_count=len(row.shown_dish_ids),
+        asked_tags=list(row.asked_tags),
+        pending_question=row.pending_question,
+        intent_text=row.intent_text,
+        agent_questions=row.agent_questions,
+        events=[
+            EventOut(id=e.id, type=e.type, payload=e.payload, created_at=e.created_at)
+            for e in reversed(events)
+        ],
+    )

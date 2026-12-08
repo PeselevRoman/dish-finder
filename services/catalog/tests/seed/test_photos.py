@@ -435,8 +435,16 @@ def _pinned_ok(request: httpx.Request) -> httpx.Response:
 
 
 def test_pizza_is_pinned_to_the_chosen_photo_id():
-    assert SHIPPED_PINS == {DishType("pizza"): "RqciGS0ypi0"}
-    assert validate_photo_id(SHIPPED_PINS[DishType("pizza")]) == "RqciGS0ypi0"
+    assert SHIPPED_PINS[DishType("pizza")] == "iKm08jvdtxY"
+
+
+def test_no_photo_is_pinned_twice_across_dish_types_and_cuisines():
+    from app.seed.photos import PINNED_CUISINE_PHOTOS
+
+    ids = [*SHIPPED_PINS.values(), *PINNED_CUISINE_PHOTOS.values()]
+    assert len(ids) == len(set(ids))
+    for photo_id in PINNED_CUISINE_PHOTOS.values():
+        assert validate_photo_id(photo_id) == photo_id
 
 
 def test_every_shipped_pin_is_a_valid_photo_id():

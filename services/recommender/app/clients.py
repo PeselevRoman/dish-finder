@@ -24,6 +24,7 @@ class ProfileData(BaseModel):
     favorites: list[int]
     hard_prefs: list[HardPref]
     preferables: list[Preferable]
+    favorite_cuisines: list[str] = []
 
 
 def _request_json(
@@ -120,6 +121,18 @@ class ProfileClient:
             "profile",
             json={"type": type, "value": value, "source": source},
             ok_statuses=(409,),
+        )
+
+    def nudge(self, nudges: list[tuple[str, float]]) -> None:
+        _request_json(
+            "POST",
+            self._base_url,
+            "/profile/nudges",
+            self._timeout,
+            self._transport,
+            "profile",
+            json={"tags": [{"tag": t, "delta": d} for t, d in nudges]},
+            ok_statuses=(204,),
         )
 
     def create_order(self, dish_id: int, restaurant_id: int, tags: list[str]) -> int:

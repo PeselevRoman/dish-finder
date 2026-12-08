@@ -158,6 +158,7 @@ class Fakes:
     hard_pref_calls: list[tuple[str, str, str]] = field(default_factory=list)
     orders: list[dict] = field(default_factory=list)
     profile_write_down: bool = False
+    nudge_calls: list[list[tuple[str, float]]] = field(default_factory=list)
     llm: FakeLlm | None = None
     embedder: FakeEmbedder | None = None
 
@@ -178,6 +179,12 @@ class _FakeProfileClient:
         f.hard_pref_calls.append((type, value, source))
         if not any(h.type == type and h.value == value for h in f.profile.hard_prefs):
             f.profile.hard_prefs.append(HardPref(type=type, value=value))
+
+    def nudge(self, nudges: list[tuple[str, float]]) -> None:
+        f = self._fakes
+        if f.profile_write_down:
+            raise UnavailableError("profile is unavailable")
+        f.nudge_calls.append(list(nudges))
 
     def create_order(self, dish_id: int, restaurant_id: int, tags: list[str]) -> int:
         f = self._fakes

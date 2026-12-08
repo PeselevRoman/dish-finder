@@ -6,11 +6,13 @@ from app.clients import ProfileData
 from app.feedback import (
     ALPHA,
     BETA,
+    THUMB_STEP,
     adjust_tag_weights,
     dish_tag_list,
     is_eligible,
     relax,
     rocchio,
+    thumb_nudges,
 )
 from app.index import CatalogIndex
 from tests.helpers import make_snapshot
@@ -162,3 +164,51 @@ def test_rocchio_property(args):
         assert np.all(np.isfinite(out))
         norm = np.linalg.norm(out)
         assert np.isclose(norm, 1.0) or (w is not None and np.array_equal(out, w))
+
+
+_THUMB_TAGS = [
+    "cuisine:italian",
+    "dish_type:pasta",
+    "ingredient:garlic",
+    "ingredient:basil",
+    "diet:vegan",
+    "price:cheap",
+]
+
+
+def test_thumb_nudges_steps_and_signs():
+    assert THUMB_STEP == {"cuisine": 0.06, "dish_type": 0.04, "ingredient": 0.02}
+    up = thumb_nudges(_THUMB_TAGS, "up")
+    assert up == [
+        ("cuisine:italian", 0.06),
+        ("dish_type:pasta", 0.04),
+        ("ingredient:basil", 0.02),
+        ("ingredient:garlic", 0.02),
+    ]
+    assert thumb_nudges(_THUMB_TAGS, "down") == [(t, -d) for t, d in up]
+
+
+def test_thumb_nudges_cap_is_deterministic():
+    tags = ["diet:vegan", "price:cheap", "dish_type:pasta", "cuisine:italian"]
+    tags += [f"ingredient:i{n:02d}" for n in range(50)]
+    out = thumb_nudges(reversed(tags), "up")
+    assert len(out) == 40
+    assert [t for t, _ in out[:2]] == ["cuisine:italian", "dish_type:pasta"]
+    assert [t for t, _ in out[2:]] == [f"ingredient:i{n:02d}" for n in range(38)]
+
+
+def test_thumb_nudges_under_cap_is_unchanged():
+    tags = ["cuisine:italian", "dish_type:pasta"] + [f"ingredient:i{n:02d}" for n in range(38)]
+    assert len(thumb_nudges(tags, "down")) == 40
+    assert thumb_nudges(tags[:5], "down") == [
+        ("cuisine:italian", -0.06),
+        ("dish_type:pasta", -0.04),
+        ("ingredient:i00", -0.02),
+        ("ingredient:i01", -0.02),
+        ("ingredient:i02", -0.02),
+    ]
+
+
+def test_rocchio_normalizes_a_tiny_vector():
+    out = rocchio(None, np.array([2.0639082900313585e-162]), "up")
+    assert out is not None and np.isclose(np.linalg.norm(out), 1.0)
