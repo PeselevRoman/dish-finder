@@ -186,3 +186,24 @@ def test_thumb_nudges_steps_and_signs():
         ("ingredient:garlic", 0.02),
     ]
     assert thumb_nudges(_THUMB_TAGS, "down") == [(t, -d) for t, d in up]
+
+
+def test_thumb_nudges_cap_is_deterministic():
+    tags = ["diet:vegan", "price:cheap", "dish_type:pasta", "cuisine:italian"]
+    tags += [f"ingredient:i{n:02d}" for n in range(50)]
+    out = thumb_nudges(reversed(tags), "up")
+    assert len(out) == 40
+    assert [t for t, _ in out[:2]] == ["cuisine:italian", "dish_type:pasta"]
+    assert [t for t, _ in out[2:]] == [f"ingredient:i{n:02d}" for n in range(38)]
+
+
+def test_thumb_nudges_under_cap_is_unchanged():
+    tags = ["cuisine:italian", "dish_type:pasta"] + [f"ingredient:i{n:02d}" for n in range(38)]
+    assert len(thumb_nudges(tags, "down")) == 40
+    assert thumb_nudges(tags[:5], "down") == [
+        ("cuisine:italian", -0.06),
+        ("dish_type:pasta", -0.04),
+        ("ingredient:i00", -0.02),
+        ("ingredient:i01", -0.02),
+        ("ingredient:i02", -0.02),
+    ]

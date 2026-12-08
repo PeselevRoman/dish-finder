@@ -1,5 +1,6 @@
 "use client";
 
+import { needsOnboarding } from "../lib/onboarding";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { DishCard } from "../components/DishCard";
@@ -94,7 +95,7 @@ export default function HelperPage() {
     let id: string | null;
     try {
       const profile = await api.profile.get();
-      if (profile.favorites.length === 0 && profile.hard_prefs.length === 0) {
+      if (needsOnboarding(profile)) {
         router.replace("/onboarding");
         return;
       }

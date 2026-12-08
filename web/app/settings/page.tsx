@@ -203,9 +203,6 @@ export default function SettingsPage() {
             })}
           </ul>
         )}
-        <Link href="/onboarding" className="font-bold underline">
-          Choose again
-        </Link>
       </section>
 
       <section aria-labelledby="cuisine-h" className="flex flex-col gap-3">
@@ -230,6 +227,9 @@ export default function SettingsPage() {
             ))}
           </ul>
         )}
+        <Link href="/onboarding" className="font-bold underline">
+          Choose again
+        </Link>
       </section>
 
       <section aria-labelledby="excl-h" className="flex flex-col gap-3">

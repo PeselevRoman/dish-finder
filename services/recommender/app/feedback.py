@@ -54,14 +54,20 @@ def adjust_tag_weights(
     return out
 
 
+MAX_THUMB_NUDGES = 40  # Profile accepts at most 40 tags per call
+
+
 def thumb_nudges(dish_tags: Iterable[str], rating: Rating) -> list[tuple[str, float]]:
+    """Cuisine first, then dish_type, then ingredients (sorted); at most MAX_THUMB_NUDGES."""
     sign = 1.0 if rating == "up" else -1.0
     out = []
     for t in dish_tags:
         step = THUMB_STEP.get(t.split(":", 1)[0])
         if step is not None:
             out.append((t, sign * step))
-    return sorted(out)
+    order = {group: i for i, group in enumerate(THUMB_STEP)}
+    out.sort(key=lambda n: (order[n[0].split(":", 1)[0]], n[0]))
+    return out[:MAX_THUMB_NUDGES]
 
 
 def dish_tag_list(tags: Mapping[str, list[str]]) -> list[str]:

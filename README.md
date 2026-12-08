@@ -121,9 +121,9 @@ cd services/recommender && uv run --env-file ../../.env pytest -o addopts="" tes
 
 ### Web app (local)
 
-After the three services are running, open http://localhost:3000. Screens: `/onboarding` (favorite dishes from photo tiles, hated ingredients, or "Use demo profile"), `/` (the helper: 2 dishes first, then 3, with 👍/👎, "Never show...", a question card, free text, "Ask me a question" and Order), `/dish/[id]`, `/order/[orderId]` (mock order confirmation) and `/settings` (favorites, exclusions, learned preferences, reset). The user id is still hard-coded (`USER_ID=1`).
+After the three services are running, open http://localhost:3000. Screens: `/onboarding` (favorite cuisines from photo tiles, hated ingredients, or "Use demo profile"), `/` (the helper: 2 dishes first, then 3, with 👍/👎, "Never show...", a question card, free text, "Ask me a question" and Order), `/dish/[id]`, `/order/[orderId]` (mock order confirmation) and `/settings` (favorites, exclusions, learned preferences, reset). The user id is still hard-coded (`USER_ID=1`).
 
-The header also has a Desktop/Phone layout toggle (Desktop by default, cards in a row; Phone is the single column; stored in `localStorage` as `df.layout`). Onboarding offers cuisine tiles as well as dishes.
+The header also has a Desktop/Phone layout toggle (Desktop by default, cards in a row; Phone is the single column; stored in `localStorage` as `df.layout`). Onboarding picks favorite cuisines from photo tiles (and ingredient exclusions); dish favorites from earlier profiles stay editable in Settings.
 
 The header has a Tech view toggle (on by default, stored in `localStorage` as `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
 

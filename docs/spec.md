@@ -189,7 +189,7 @@ A missing ingredient tag does not mean a dish is free of that ingredient.
 
 | ID | Requirement |
 |---|---|
-| FR1 | Complete onboarding for the demo profile: favorite dishes, favorite cuisines and persistent exclusions |
+| FR1 | Complete onboarding for the demo profile: favorite cuisines and persistent exclusions (dish favorites from earlier profiles stay editable in Settings) |
 | FR2 | View and edit favorites, soft preferences and exclusions in settings |
 | FR3 | Return 2 initial dish suggestions with reasons and photos, when eligible dishes exist |
 | FR4 | 👍/👎 update session intent and also nudge long-term weights slightly (cuisine, dish type, ingredients, bounded); thumbs alone never create bans; return 3–4 new suggestions |

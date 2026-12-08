@@ -301,3 +301,17 @@ def test_other_routes_report_learning_none(gapi):
     r = _never(gapi, sid, _row(gapi, sid).shown_dish_ids[0], "dish")
     assert r.status_code == 200, r.text
     assert r.json()["learning"] == "none"
+
+
+def test_feedback_without_learnable_tags_makes_no_nudge_call(api):
+    api.fakes.snapshot = make_snapshot(
+        [
+            dish(i, i, [1.0 - i / 10, i / 10], tags={"diet": ["vegan"], "price": ["cheap"]})
+            for i in range(1, 6)
+        ]
+    )
+    sid, first = _started(api)
+    r = _fb(api, sid, first[0], "up")
+    assert r.status_code == 200, r.text
+    assert r.json()["learning"] == "none"
+    assert api.fakes.nudge_calls == []

@@ -15,7 +15,8 @@ describe("columnsFor", () => {
     for (const n of [0, 1, 2, 3, 4, 7]) expect(columnsFor(n).startsWith("grid-cols-1")).toBe(true);
   });
   it("has one column for one card", () => {
-    expect(columnsFor(1)).toBe("grid-cols-1");
+    expect(columnsFor(1)).toBe("grid-cols-1 md:max-w-md");
+    expect(columnsFor(0)).toBe("grid-cols-1 md:max-w-md");
   });
   it("has two columns from md for two cards", () => {
     expect(columnsFor(2)).toBe("grid-cols-1 md:grid-cols-2");
