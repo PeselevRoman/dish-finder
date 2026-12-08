@@ -56,7 +56,6 @@ describe("stored view", () => {
   const suggestions: View = {
     kind: "suggestions",
     source: "agent",
-    newIds: [1, 2],
     dishes: [
       {
         id: 1, name: "d1", restaurant_id: 1, restaurant_name: "r", price: 10,
@@ -65,11 +64,11 @@ describe("stored view", () => {
     ],
   };
 
-  test("round trip restores view with no new ids and the set number", () => {
+  test("round trip restores the view and the set number", () => {
     const st = fake();
     saveView(SID, suggestions, 3, st);
     expect(st.m.has("df.view")).toBe(true);
-    expect(loadView(SID, st)).toEqual({ view: { ...suggestions, newIds: [] }, setNumber: 3 });
+    expect(loadView(SID, st)).toEqual({ view: suggestions, setNumber: 3 });
   });
 
   test("question, exhausted and rephrase round trip", () => {
@@ -122,5 +121,16 @@ describe("stored view", () => {
     saveSessionId(null, local, sess);
     expect(local.m.has("df.session")).toBe(false);
     expect(sess.m.has("df.view")).toBe(false);
+  });
+
+  test("a skippable question keeps its flag across a reload", () => {
+    const st = fake();
+    const q: View = {
+      kind: "question",
+      source: "agent",
+      question: { tag: "spice:hot", text: "Spicy?", skippable: true },
+    };
+    saveView(SID, q, 1, st);
+    expect(loadView(SID, st)?.view).toEqual(q);
   });
 });

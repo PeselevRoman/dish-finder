@@ -52,7 +52,7 @@ export interface SuggestionsOut {
   message: string | null;
   kind: "suggestions" | "question" | "rephrase";
   source: "agent" | "fallback";
-  question: { tag: string; text: string } | null;
+  question: { tag: string; text: string; skippable?: boolean } | null;
   learning: "saved" | "failed" | "none";
   /** Dishes meeting the session requirements (shown or not) and those requirements. */
   matching?: number | null;

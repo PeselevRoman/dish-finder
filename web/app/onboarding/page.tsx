@@ -9,6 +9,7 @@ import { COMMON_DISLIKES } from "../../lib/ingredients";
 import { cuisineLabel, tileAsDish, toggleCuisine } from "../../lib/cuisines";
 import { layoutClass } from "../../lib/layout-classes";
 import { useLayoutView } from "../../lib/layout-view";
+import { setOnboardingSkipped } from "../../lib/onboarding";
 import { saveSessionId } from "../../lib/session-store";
 import type { CuisineTile } from "../../lib/types";
 
@@ -101,6 +102,18 @@ export default function OnboardingPage() {
     }
   }, [tiles]);
 
+  const skip = () => {
+    setOnboardingSkipped(true);
+    saveSessionId(null);
+    router.push("/");
+  };
+
+  const skipButton = (
+    <button type="button" disabled={busy} onClick={skip} className="self-start text-muted underline">
+      Skip for now
+    </button>
+  );
+
   const primary =
     "rounded-button bg-saffron px-5 py-3 font-bold text-ink disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -144,6 +157,7 @@ export default function OnboardingPage() {
           <button type="button" className={primary} disabled={selected.length === 0 || busy} onClick={saveFavorites}>
             Continue
           </button>
+          {skipButton}
         </>
       ) : (
         <>
@@ -184,6 +198,7 @@ export default function OnboardingPage() {
               Use demo profile
             </button>
           </div>
+          {skipButton}
         </>
       )}
     </section>

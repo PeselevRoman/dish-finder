@@ -132,7 +132,7 @@ export function createApi(fetchImpl?: typeof fetch) {
       createSession: () => request<SessionOut>("recommender", "/sessions", "POST", {}),
       suggestions: (id: string, body: { free_text?: string; ask?: boolean } = {}) =>
         request<SuggestionsOut>("recommender", `${sid(id)}/suggestions`, "POST", body),
-      answer: (id: string, tag: string, answer: "yes" | "no") =>
+      answer: (id: string, tag: string, answer: "yes" | "no" | "skip") =>
         request<SuggestionsOut>("recommender", `${sid(id)}/answers`, "POST", { tag, answer }),
       feedback: (id: string, dishId: number, rating: "up" | "down") =>
         request<SuggestionsOut>("recommender", `${sid(id)}/feedback`, "POST", {

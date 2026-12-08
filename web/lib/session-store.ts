@@ -52,11 +52,11 @@ function parseView(v: unknown): Exclude<View, null> | null {
   switch (v.kind) {
     case "suggestions":
       if (!Array.isArray(v.dishes) || !isSource(v.source)) return null;
-      return { kind: "suggestions", dishes: v.dishes, source: v.source as "agent" | "fallback", newIds: [] };
+      return { kind: "suggestions", dishes: v.dishes, source: v.source as "agent" | "fallback" };
     case "question": {
       const q = v.question;
       if (!isObj(q) || typeof q.tag !== "string" || typeof q.text !== "string" || !isSource(v.source)) return null;
-      return { kind: "question", question: { tag: q.tag, text: q.text }, source: v.source as "agent" | "fallback" };
+      return { kind: "question", question: { tag: q.tag, text: q.text, ...(q.skippable === true ? { skippable: true } : {}) }, source: v.source as "agent" | "fallback" };
     }
     case "rephrase":
     case "exhausted":

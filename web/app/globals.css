@@ -77,20 +77,6 @@ body {
   }
 }
 
-/* "New" chip on a freshly suggested dish: visible, then fades once. */
-@keyframes new-chip-fade {
-  0%, 70% { opacity: 1; }
-  100% { opacity: 0.35; }
-}
-.new-chip {
-  animation: new-chip-fade 4s ease-out forwards;
-}
-@media (prefers-reduced-motion: reduce) {
-  .new-chip {
-    animation: none !important;
-  }
-}
-
 /* Reasoning slip: paper strip with a perforated bottom edge, printed line by line. */
 .slip-paper {
   padding-bottom: 14px;

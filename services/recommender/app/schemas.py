@@ -49,6 +49,8 @@ class SuggestionOut(BaseModel):
 class QuestionOut(BaseModel):
     tag: str
     text: str
+    # True when the agent asked on its own: the user did not press "Ask me a question".
+    skippable: bool = False
 
 
 class SuggestionsOut(BaseModel):
@@ -76,7 +78,7 @@ class SuggestionsRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     tag: str
-    answer: Literal["yes", "no"]
+    answer: Literal["yes", "no", "skip"]
 
     @field_validator("tag")
     @classmethod

@@ -7,6 +7,7 @@ import { Photo } from "../../components/Photo";
 import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
+import { setOnboardingSkipped } from "../../lib/onboarding";
 import { useTechView } from "../../lib/tech-view";
 import { saveSessionId } from "../../lib/session-store";
 import { favoriteCuisineLabels, formatWeight, hardPrefLabel, learnedLabel, learnedPreferences, restaurantIdsToResolve } from "../../lib/settings";
@@ -139,6 +140,7 @@ export default function SettingsPage() {
     void (async () => {
       try {
         await api.profile.reset();
+        setOnboardingSkipped(false);
         saveSessionId(null);
         router.push("/onboarding");
         return; // keep the lock while navigating

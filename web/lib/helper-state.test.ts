@@ -76,11 +76,11 @@ describe("helper reducer", () => {
     expect(s.setNumber).toBe(0);
   });
 
-  test("test_first_set_marks_all_new_second_marks_only_new_ids", () => {
+  test("test_each_response_replaces_the_set_and_counts_it", () => {
     const a = reduce(ready, { type: "response", out: out({ suggestions: [dish(1), dish(2)], source: "agent" }) });
-    expect(a.view).toMatchObject({ kind: "suggestions", newIds: [1, 2], source: "agent" });
+    expect(a.view).toMatchObject({ kind: "suggestions", source: "agent" });
     const b = reduce(a, { type: "response", out: out({ suggestions: [dish(2), dish(3), dish(4)] }) });
-    expect(b.view).toMatchObject({ kind: "suggestions", newIds: [3, 4] });
+    expect(b.view).toMatchObject({ kind: "suggestions" });
     expect(b.setNumber).toBe(2);
   });
 
@@ -160,7 +160,7 @@ describe("helper reducer", () => {
     expect(canAct(initialState)).toBe(false);
   });
   test("view_restored sets session, view and set number, no request in flight", () => {
-    const view = { kind: "suggestions" as const, dishes: [dish(1)], source: "agent" as const, newIds: [] };
+    const view = { kind: "suggestions" as const, dishes: [dish(1)], source: "agent" as const };
     const s = reduce(
       reduce(initialState, { type: "request_started" }),
       { type: "view_restored", sessionId: "s9", view, setNumber: 4 },

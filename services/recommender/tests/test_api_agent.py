@@ -301,6 +301,30 @@ def test_answer_then_agent_question_records_answer_and_question(gapi):
     assert len(_events(gapi, "question")) == 2
 
 
+def test_only_a_question_the_agent_chose_is_skippable(gapi):
+    sid = _new(gapi)
+    asked = _ask(gapi, sid)["question"]
+    assert asked["skippable"] is False  # the user pressed "Ask me a question"
+    gapi.fakes.llm = FakeLlm({"action": "ask"})
+    chosen = _post(gapi, _new(gapi)).json()
+    assert chosen["kind"] == "question" and chosen["question"]["skippable"] is True
+
+
+def test_skipping_a_question_records_no_weight_and_returns_dishes(gapi):
+    sid = _new(gapi)
+    tag = _ask(gapi, sid)["question"]["tag"]
+    gapi.fakes.llm = FakeLlm({"action": "ask"})  # even if the agent wants to ask again
+    r = _answer(gapi, sid, tag, "skip")
+    body = r.json()
+    assert r.status_code == 200, r.text
+    assert body["kind"] == "suggestions" and body["suggestions"]
+    row = _row(gapi, sid)
+    assert row.pending_question is None
+    assert row.tag_weights == {}
+    assert tag in row.asked_tags  # never asked again
+    assert [e.payload for e in _events(gapi, "answer")] == [{"tag": tag, "answer": "skip"}]
+
+
 def test_answer_with_nothing_left_is_exhausted_but_recorded(gapi):
     sid = _new(gapi)
     tag = "weight:light"

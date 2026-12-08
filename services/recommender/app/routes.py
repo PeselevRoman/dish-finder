@@ -163,7 +163,7 @@ def _finish(
             message=None,
             kind="question",
             source=result.source,  # type: ignore[arg-type]
-            question=QuestionOut(tag=q.tag, text=q.text),
+            question=QuestionOut(tag=q.tag, text=q.text, skippable=result.agent_asked),
         )
 
     has_want = result.ctx.want_vec is not None
@@ -222,16 +222,18 @@ def answers(session_id: UUID, body: AnswerRequest, db: DbDep, runner: RunnerDep)
     row = _lock_session(db, session_id)
     if row.pending_question is None or body.tag != row.pending_question:
         raise DomainError("no such question is pending")
-    weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
     # Record the answer first; any exception from the graph leaves it all uncommitted.
-    row.tag_weights = weights
+    # A skip records no weight: the tag stays asked (never asked again) and the user gets dishes.
+    if body.answer != "skip":
+        row.tag_weights = {**row.tag_weights, body.tag: 1.0 if body.answer == "yes" else -1.0}
     row.pending_question = None
     db.add(
         SessionEvent(
             session_id=row.id, type="answer", payload={"tag": body.tag, "answer": body.answer}
         )
     )
-    result = runner.run(_state_from_row(row), AgentRequest())
+    request = AgentRequest(allow_question=body.answer != "skip")
+    result = runner.run(_state_from_row(row), request)
     return _finish(db, row, result, None, answered=True)
 
 

@@ -7,11 +7,14 @@ export type View =
       kind: "suggestions";
       dishes: Suggestion[];
       source: Source;
-      newIds: number[];
       /** Set when the session's requirements leave only a few dishes. */
       narrow?: Narrow;
     }
-  | { kind: "question"; question: { tag: string; text: string }; source: Source }
+  | {
+      kind: "question";
+      question: { tag: string; text: string; skippable?: boolean };
+      source: Source;
+    }
   | { kind: "rephrase"; message: string }
   | { kind: "exhausted"; message: string }
   | null;
@@ -79,7 +82,7 @@ export function canAct(state: HelperState): boolean {
 const FALLBACK_MESSAGE =
   "I couldn't find a suggestion. Try describing what you want in other words.";
 
-function toView(out: SuggestionsOut, prev: View): View {
+function toView(out: SuggestionsOut): View {
   // exhausted first: its kind is "suggestions" and its source is a meaningless default
   if (out.exhausted) return { kind: "exhausted", message: out.message ?? "" };
   if (out.kind === "rephrase") return { kind: "rephrase", message: out.message ?? "" };
@@ -89,20 +92,18 @@ function toView(out: SuggestionsOut, prev: View): View {
   if (out.kind === "question" || out.suggestions.length === 0) {
     return { kind: "rephrase", message: out.message ?? FALLBACK_MESSAGE };
   }
-  const seen = new Set(prev?.kind === "suggestions" ? prev.dishes.map((d) => d.id) : []);
   const narrow = narrowFor(out);
   return {
     kind: "suggestions",
     dishes: out.suggestions,
     source: out.source,
-    newIds: out.suggestions.map((d) => d.id).filter((id) => !seen.has(id)),
     ...(narrow ? { narrow } : {}),
   };
 }
 
 /** Free text is cleared only when the helper understood it (anything but a rephrase). */
 export function clearsFreeText(out: SuggestionsOut): boolean {
-  return toView(out, null)?.kind !== "rephrase";
+  return toView(out)?.kind !== "rephrase";
 }
 
 export function reduce(state: HelperState, action: Action): HelperState {
@@ -114,7 +115,7 @@ export function reduce(state: HelperState, action: Action): HelperState {
       return { ...state, inFlight: true, problem: null, failedCall: null };
     case "response": {
       if (state.sessionId === null) return state;
-      const view = toView(action.out, state.view);
+      const view = toView(action.out);
       const gotDishes = view?.kind === "suggestions" && view.dishes.length > 0;
       return {
         ...state,

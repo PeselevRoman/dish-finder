@@ -10,7 +10,6 @@ type Props = {
   s: Suggestion;
   /** undefined while loading (skeleton), null after a failed fetch (placeholder). */
   dish: Dish | null | undefined;
-  isNew: boolean;
   disabled: boolean;
   onUp: () => void;
   onDown: () => void;
@@ -23,7 +22,7 @@ type Props = {
 const secondary =
   "rounded-button bg-steam text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50";
 
-export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOrder, error, children }: Props) {
+export function DishCard({ s, dish, disabled, onUp, onDown, onNever, onOrder, error, children }: Props) {
   const { layout } = useLayoutView();
   const d = cardDensity(layout);
   return (
@@ -47,11 +46,6 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
                 {s.name}
               </Link>
             </h3>
-            {isNew && (
-              <span className="new-chip shrink-0 rounded-full bg-saffron px-2 py-0.5 text-xs font-bold text-ink">
-                New
-              </span>
-            )}
           </div>
           <p className="m-0 text-sm text-muted">
             {s.restaurant_name} · ${s.price.toFixed(2)}

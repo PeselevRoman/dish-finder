@@ -1,10 +1,12 @@
 type Props = {
   question: { tag: string; text: string };
+  /** Given only for a question the agent asked on its own. */
+  onSkip?: () => void;
   onAnswer: (answer: "yes" | "no") => void;
   disabled: boolean;
 };
 
-export function QuestionCard({ question, onAnswer, disabled }: Props) {
+export function QuestionCard({ question, onAnswer, onSkip, disabled }: Props) {
   const btn =
     "rounded-button px-5 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50";
   return (
@@ -17,6 +19,11 @@ export function QuestionCard({ question, onAnswer, disabled }: Props) {
         <button type="button" disabled={disabled} onClick={() => onAnswer("no")} className={`${btn} bg-steam text-ink`}>
           No
         </button>
+        {onSkip && (
+          <button type="button" disabled={disabled} onClick={onSkip} className={`${btn} bg-surface text-ink`}>
+            Skip
+          </button>
+        )}
       </div>
     </section>
   );

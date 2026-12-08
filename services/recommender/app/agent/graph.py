@@ -300,6 +300,7 @@ class AgentRunner:
                     "exhausted": False,
                     "message": None,
                     "matching": s.get("matching"),
+                    "agent_asked": False,
                 }
                 values.update(kw)
                 return {
@@ -338,7 +339,13 @@ class AgentRunner:
                     pending_question=question.tag,
                     agent_questions=session.agent_questions + (1 if agent_initiated else 0),
                 )
-                return result("question", s.get("source", "agent"), updated, question=question)
+                return result(
+                    "question",
+                    s.get("source", "agent"),
+                    updated,
+                    question=question,
+                    agent_asked=agent_initiated,
+                )
 
             picks = s["picks"]
             updated = replace(updated, shown=(*session.shown, *(c.dish_id for c in picks)))

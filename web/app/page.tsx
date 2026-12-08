@@ -1,6 +1,6 @@
 "use client";
 
-import { needsOnboarding } from "../lib/onboarding";
+import { needsOnboarding, onboardingSkipped } from "../lib/onboarding";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { DishCard } from "../components/DishCard";
@@ -102,7 +102,7 @@ export default function HelperPage() {
     let id: string | null;
     try {
       const profile = await api.profile.get();
-      if (needsOnboarding(profile)) {
+      if (needsOnboarding(profile, onboardingSkipped())) {
         router.replace("/onboarding");
         return;
       }
@@ -316,7 +316,6 @@ export default function HelperPage() {
               key={s.id}
               s={s}
               dish={dishCache.current.get(s.id)}
-              isNew={view.newIds.includes(s.id)}
               disabled={busy}
               error={orderError?.dishId === s.id ? orderError.detail : null}
               onUp={() => void run((id) => api.recommender.feedback(id, s.id, "up"))}
@@ -338,6 +337,11 @@ export default function HelperPage() {
             question={view.question}
             disabled={busy}
             onAnswer={(a) => void run((id) => api.recommender.answer(id, view.question.tag, a))}
+            onSkip={
+              view.question.skippable
+                ? () => void run((id) => api.recommender.answer(id, view.question.tag, "skip"))
+                : undefined
+            }
           />
         </div>
       )}
