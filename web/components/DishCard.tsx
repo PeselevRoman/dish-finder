@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import type { Dish, Suggestion } from "../lib/types";
 import { NeverShowMenu, type NeverScope } from "./NeverShowMenu";
 import { Photo } from "./Photo";
+import { cardDensity } from "../lib/layout-classes";
+import { useLayoutView } from "../lib/layout-view";
 
 type Props = {
   s: Suggestion;
@@ -19,20 +21,22 @@ type Props = {
 };
 
 const secondary =
-  "rounded-button bg-steam px-4 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-button bg-steam text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50";
 
 export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOrder, error, children }: Props) {
+  const { layout } = useLayoutView();
+  const d = cardDensity(layout);
   return (
     <article className="relative rounded-card bg-surface shadow-md">
       {dish === undefined ? (
         <div aria-hidden="true">
-          <div className="aspect-[4/3] w-full rounded-t-card bg-steam motion-safe:animate-pulse" />
+          <div className={`${d.photo} w-full rounded-t-card bg-steam motion-safe:animate-pulse`} />
           <div className="h-5" />
         </div>
       ) : (
-        <Photo dish={dish} />
+        <Photo dish={dish} sizeClass={d.photo} />
       )}
-      <div className="flex flex-col gap-3 p-4">
+      <div className={`flex flex-col ${d.body}`}>
         <div>
           <div className="flex items-start justify-between gap-2">
             <h3 className="m-0 text-base">
@@ -52,7 +56,7 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
           <p className="m-0 text-sm text-muted">
             {s.restaurant_name} · ${s.price.toFixed(2)}
           </p>
-          {s.description && <p className="m-0 mt-1 text-sm">{s.description}</p>}
+          {s.description && <p className={`m-0 mt-1 text-sm ${d.text}`}>{s.description}</p>}
         </div>
         {children}
         {error && (
@@ -66,7 +70,7 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
             aria-label={`Like ${s.name}`}
             disabled={disabled}
             onClick={onUp}
-            className={`${secondary} text-basil`}
+            className={`${secondary} ${d.button} text-basil`}
           >
             👍
           </button>
@@ -75,7 +79,7 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
             aria-label={`Dislike ${s.name}`}
             disabled={disabled}
             onClick={onDown}
-            className={`${secondary} text-chili`}
+            className={`${secondary} ${d.button} text-chili`}
           >
             👎
           </button>
@@ -84,7 +88,7 @@ export function DishCard({ s, dish, isNew, disabled, onUp, onDown, onNever, onOr
             type="button"
             disabled={disabled}
             onClick={onOrder}
-            className="ml-auto rounded-button bg-saffron px-5 py-2 font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            className={`ml-auto rounded-button bg-saffron font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50 ${layout === "phone" ? "px-5 py-2" : "px-4 py-1.5"}`}
           >
             Order
           </button>

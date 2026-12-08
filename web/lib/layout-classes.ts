@@ -17,3 +17,21 @@ export function columnsFor(count: number): string {
 export function wideRoute(pathname: string): boolean {
   return pathname === "/" || pathname.startsWith("/onboarding");
 }
+
+/** Card density: desktop cards are compact so three fit on a laptop screen without scrolling. */
+export function cardDensity(layout: Layout): { photo: string; body: string; text: string; button: string } {
+  if (layout === "phone") {
+    return {
+      photo: "aspect-[4/3]",
+      body: "gap-3 p-4",
+      text: "",
+      button: "px-4 py-2",
+    };
+  }
+  return {
+    photo: "h-32",
+    body: "gap-2 p-3",
+    text: "line-clamp-2",
+    button: "px-3 py-1.5",
+  };
+}
