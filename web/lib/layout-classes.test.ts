@@ -21,11 +21,11 @@ describe("columnsFor", () => {
   it("has two columns from md for two cards", () => {
     expect(columnsFor(2)).toBe("grid-cols-1 md:grid-cols-2");
   });
-  it("has three columns from xl for three cards", () => {
-    expect(columnsFor(3)).toBe("grid-cols-1 md:grid-cols-2 xl:grid-cols-3");
+  it("has three columns from md for three cards", () => {
+    expect(columnsFor(3)).toBe("grid-cols-1 md:grid-cols-3");
   });
-  it.each([4, 5, 9])("has four columns from xl for %i cards", (n) => {
-    expect(columnsFor(n)).toBe("grid-cols-1 md:grid-cols-2 xl:grid-cols-4");
+  it.each([4, 5, 9])("has four columns from lg for %i cards", (n) => {
+    expect(columnsFor(n)).toBe("grid-cols-1 md:grid-cols-2 lg:grid-cols-4");
   });
 });
 
