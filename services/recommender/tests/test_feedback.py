@@ -207,3 +207,8 @@ def test_thumb_nudges_under_cap_is_unchanged():
         ("ingredient:i01", -0.02),
         ("ingredient:i02", -0.02),
     ]
+
+
+def test_rocchio_normalizes_a_tiny_vector():
+    out = rocchio(None, np.array([2.0639082900313585e-162]), "up")
+    assert out is not None and np.isclose(np.linalg.norm(out), 1.0)
