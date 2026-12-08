@@ -7,6 +7,7 @@ import { Photo } from "../../components/Photo";
 import { ProblemBanner } from "../../components/ProblemBanner";
 import { api, ApiError, toProblem } from "../../lib/api";
 import { COMMON_DISLIKES } from "../../lib/ingredients";
+import { useTechView } from "../../lib/tech-view";
 import { saveSessionId } from "../../lib/session-store";
 import { favoriteCuisineLabels, formatWeight, hardPrefLabel, learnedLabel, learnedPreferences, restaurantIdsToResolve } from "../../lib/settings";
 import type { Dish, Problem, Profile } from "../../lib/types";
@@ -15,6 +16,7 @@ type FavDish = { id: number; dish: Dish | null };
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { on: techOn } = useTechView();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [favs, setFavs] = useState<FavDish[]>([]);
   const [dishNames, setDishNames] = useState<Record<string, string>>({});
@@ -286,25 +288,27 @@ export default function SettingsPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="learn-h" className="flex flex-col gap-3">
-        <h2 id="learn-h" className="m-0 text-xl">Learned preferences</h2>
-        {learned.length === 0 ? (
-          <p className="m-0 text-muted">Nothing learned yet. Weights grow when you place orders.</p>
-        ) : (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {learned.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 rounded-card bg-surface p-3 text-sm">
-                <span>
-                  <span className="text-muted">{p.type === "tag" ? "Tag" : "Restaurant"}: </span>
-                  <span className="font-bold">{learnedLabel(p, restaurantNames)}</span>
-                </span>
-                <span className="font-bold">{formatWeight(p.weight)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="m-0 text-sm text-muted">Orders and 👍/👎 change these slowly.</p>
-      </section>
+      {techOn && (
+        <section aria-labelledby="learn-h" className="flex flex-col gap-3">
+          <h2 id="learn-h" className="m-0 text-xl">Learned preferences</h2>
+          {learned.length === 0 ? (
+            <p className="m-0 text-muted">Nothing learned yet. Weights grow when you place orders.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {learned.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 rounded-card bg-surface p-3 text-sm">
+                  <span>
+                    <span className="text-muted">{p.type === "tag" ? "Tag" : "Restaurant"}: </span>
+                    <span className="font-bold">{learnedLabel(p, restaurantNames)}</span>
+                  </span>
+                  <span className="font-bold">{formatWeight(p.weight)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="m-0 text-sm text-muted">Orders and 👍/👎 change these slowly.</p>
+        </section>
+      )}
 
       <section aria-labelledby="reset-h" className="flex flex-col gap-3">
         <h2 id="reset-h" className="m-0 text-xl">Reset demo profile</h2>
