@@ -42,6 +42,14 @@ export function slipLines(s: Suggestion, source: "agent" | "fallback"): string[]
   return lines;
 }
 
+export const SLIP_FALLBACK_LABEL = "How it was picked";
+
+/** The collapsed line under a card: the reason the Recommender returned, or a neutral label. */
+export function reasonLabel(reason: string | null | undefined): string {
+  const text = (reason ?? "").trim();
+  return text === "" ? SLIP_FALLBACK_LABEL : text;
+}
+
 export function formatSigned(n: number): string {
   const r = Math.round(n * 100) / 100;
   return r > 0 ? `+${r}` : `${r}`;

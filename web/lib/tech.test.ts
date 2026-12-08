@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { diffWeights, formatSigned, lastEventType, slipLines, truncateList } from "./tech";
+import { diffWeights, formatSigned, lastEventType, reasonLabel, slipLines, truncateList } from "./tech";
 import type { Suggestion } from "./types";
 
 describe("diffWeights", () => {
@@ -55,5 +55,17 @@ describe("truncateList", () => {
   test("shows first n and the hidden rest", () => {
     expect(truncateList(["a", "b", "c"], 2)).toEqual({ shown: ["a", "b"], hidden: ["c"] });
     expect(truncateList(["a"], 2)).toEqual({ shown: ["a"], hidden: [] });
+  });
+});
+
+describe("reasonLabel", () => {
+  test("uses the returned reason, trimmed", () => {
+    expect(reasonLabel("  Matches your Thai favorites  ")).toBe("Matches your Thai favorites");
+  });
+  test("falls back to the neutral label when the reason is empty", () => {
+    expect(reasonLabel("")).toBe("How it was picked");
+    expect(reasonLabel("   ")).toBe("How it was picked");
+    expect(reasonLabel(null)).toBe("How it was picked");
+    expect(reasonLabel(undefined)).toBe("How it was picked");
   });
 });
