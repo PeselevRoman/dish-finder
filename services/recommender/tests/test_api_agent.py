@@ -112,6 +112,21 @@ def test_free_text_persists_tags_and_applies_to_next_request(gapi):
     assert ids2 and set(ids2) <= {2, 3, 5, 7} and not set(ids) & set(ids2)
 
 
+def test_response_reports_how_many_dishes_match_the_requirements(gapi):
+    gapi.fakes.llm = FakeLlm(intent(required=["weight:light"]))
+    sid = _new(gapi)
+    first = _post(gapi, sid, {"free_text": "something light"}).json()
+    assert (first["matching"], first["required_tags"]) == (4, ["weight:light"])
+    # Shown dishes still count as matching: the count describes the requirements.
+    second = _post(gapi, sid).json()
+    assert second["matching"] == 4
+
+
+def test_no_requirements_means_no_required_tags(gapi):
+    body = _post(gapi, _new(gapi)).json()
+    assert body["required_tags"] == [] and body["matching"] == len(GRAPH_DISHES)
+
+
 def test_blank_free_text_is_ignored(gapi):
     gapi.fakes.llm = FakeLlm()
     sid = _new(gapi)

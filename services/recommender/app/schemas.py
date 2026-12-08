@@ -59,6 +59,9 @@ class SuggestionsOut(BaseModel):
     source: Literal["agent", "fallback"] = "fallback"
     question: QuestionOut | None = None
     learning: Literal["saved", "failed", "none"] = "none"
+    # Dishes meeting the session requirements (shown or not) and those requirements.
+    matching: int | None = None
+    required_tags: list[str] = []
 
 
 class SuggestionsRequest(BaseModel):

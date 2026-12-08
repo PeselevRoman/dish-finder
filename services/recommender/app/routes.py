@@ -198,6 +198,8 @@ def _finish(
         exhausted=False,
         message=result.message,
         source=result.source,  # type: ignore[arg-type]
+        matching=result.matching,
+        required_tags=sorted(st.required),
     )
 
 

@@ -10,8 +10,15 @@ import { QuestionCard } from "../components/QuestionCard";
 import { ReasoningSlip } from "../components/ReasoningSlip";
 import { SessionStrip } from "../components/SessionStrip";
 import { api, ApiError, isNotFound, toProblem } from "../lib/api";
-import { canAct, clearsFreeText, initialState, reduce, type FailedCall } from "../lib/helper-state";
-import { loadSessionId, loadView, saveSessionId, saveView } from "../lib/session-store";
+import {
+  canAct,
+  clearsFreeText,
+  initialState,
+  narrowNote,
+  reduce,
+  type FailedCall,
+} from "../lib/helper-state";
+import { clearView, loadSessionId, loadView, saveSessionId, saveView } from "../lib/session-store";
 import { columnsFor, layoutClass } from "../lib/layout-classes";
 import { useLayoutView } from "../lib/layout-view";
 import { useTechView } from "../lib/tech-view";
@@ -126,7 +133,7 @@ export default function HelperPage() {
   const sessionId = state.sessionId;
   const setNumber = state.setNumber;
 
-  // Remember the shown view so coming back (Back, Settings, after an order) does not request a new set.
+  // Remember the shown view so coming back (Back, Settings) does not request a new set. An order clears it.
   useEffect(() => {
     if (sessionId !== null && view !== null) saveView(sessionId, view, setNumber);
   }, [sessionId, view, setNumber]);
@@ -209,6 +216,8 @@ export default function HelperPage() {
     void (async () => {
       try {
         const res = await api.recommender.order(id, dishId);
+        // After an order the old set is stale: coming back requests a fresh one.
+        clearView();
         router.push(`/order/${res.order_id}?dish=${res.dish_id}`);
       } catch (e) {
         if (isNotFound(e)) {
@@ -282,6 +291,18 @@ export default function HelperPage() {
       {view === null && loading && (
         <div aria-hidden="true" className="flex flex-col gap-4">
           <div className="h-56 rounded-card bg-surface/70 motion-safe:animate-pulse" />
+        </div>
+      )}
+
+      {view?.kind === "suggestions" && view.narrow && (
+        <div
+          role="status"
+          className={`flex flex-wrap items-center gap-3 rounded-card bg-surface p-3 shadow-md ${narrow}`}
+        >
+          <span className="flex-1">{narrowNote(view.narrow)}</span>
+          <button type="button" className={primary} disabled={busy} onClick={relax}>
+            Relax preferences
+          </button>
         </div>
       )}
 

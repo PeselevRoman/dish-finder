@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { canAct, clearsFreeText, initialState, reduce, type HelperState } from "./helper-state";
+import {
+  canAct,
+  clearsFreeText,
+  initialState,
+  narrowFor,
+  narrowNote,
+  reduce,
+  type HelperState,
+} from "./helper-state";
 import type { Problem, Suggestion, SuggestionsOut } from "./types";
 
 const dish = (id: number): Suggestion => ({
@@ -213,5 +221,27 @@ describe("clearsFreeText", () => {
     const withNotice = reduce(ready, { type: "relaxed" });
     const s = reduce(withNotice, { type: "response", out: out({ suggestions: [dish(1)], learning: "failed" }) });
     expect(s.notice).toBe("Session preferences relaxed.");
+  });
+});
+
+describe("narrow requirements", () => {
+  const base = out({ suggestions: [dish(1)], source: "agent" });
+
+  test("test_warns_when_fewer_than_three_dishes_match_required_tags", () => {
+    const n = narrowFor({ ...base, matching: 1, required_tags: ["dish_type:grilled_meat", "ingredient:breadcrumb"] });
+    expect(n).toEqual({ matching: 1, required: ["dish_type:grilled_meat", "ingredient:breadcrumb"] });
+    expect(narrowNote(n!)).toBe("Only 1 dish matches: dish type grilled meat, ingredient breadcrumb");
+  });
+
+  test("test_no_warning_at_three_matches_without_requirements_or_for_old_responses", () => {
+    expect(narrowFor({ ...base, matching: 3, required_tags: ["a:b"] })).toBeUndefined();
+    expect(narrowFor({ ...base, matching: 1, required_tags: [] })).toBeUndefined();
+    expect(narrowFor(base)).toBeUndefined();
+  });
+
+  test("test_response_puts_the_warning_on_the_suggestions_view", () => {
+    const s = reduce(ready, { type: "response", out: { ...base, matching: 2, required_tags: ["a:b"] } });
+    expect(s.view).toMatchObject({ kind: "suggestions", narrow: { matching: 2 } });
+    expect(narrowNote({ matching: 2, required: ["a:b"] })).toBe("Only 2 dishes match: a b");
   });
 });

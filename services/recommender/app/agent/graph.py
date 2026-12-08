@@ -83,6 +83,7 @@ class _State(TypedDict, total=False):
     # search_dishes
     candidates: tuple[Candidate, ...]
     exhausted: bool
+    matching: int
     # agent
     action: str
     agent_ok: bool
@@ -207,7 +208,10 @@ class AgentRunner:
     def _search_dishes(self, s: _State) -> dict:
         with self._deps.tracer.span("search_dishes"):
             candidates = tuple(search(s["index"], s["ctx"], SHORTLIST_SIZE))
-            return {"candidates": candidates, "exhausted": not candidates}
+            # How many dishes meet the requirements at all, shown ones included: the user
+            # needs to hear when the requirements themselves are narrow.
+            matching = int(filter_mask(s["index"], replace(s["ctx"], shown=frozenset())).sum())
+            return {"candidates": candidates, "exhausted": not candidates, "matching": matching}
 
     def _agent(self, s: _State) -> dict:
         with self._deps.tracer.span("agent"):
@@ -295,6 +299,7 @@ class AgentRunner:
                     "question": None,
                     "exhausted": False,
                     "message": None,
+                    "matching": s.get("matching"),
                 }
                 values.update(kw)
                 return {

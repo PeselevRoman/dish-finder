@@ -45,3 +45,4 @@ class AgentResult:
     state: SessionState
     ctx: Context
     index: CatalogIndex
+    matching: int | None = None  # dishes meeting the requirements, shown or not

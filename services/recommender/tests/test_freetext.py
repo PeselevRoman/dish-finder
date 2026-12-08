@@ -4,7 +4,13 @@ import numpy as np
 import pytest
 from dish_embeddings import EmbeddingError, FakeEmbeddingProvider
 
-from app.agent.freetext import FREE_TEXT_BLEND, blend_want, embed_text, merge_intent
+from app.agent.freetext import (
+    FREE_TEXT_BLEND,
+    blend_want,
+    embed_text,
+    failure_reason,
+    merge_intent,
+)
 from app.agent.parse import Intent
 from app.domain import SessionTags
 
@@ -154,3 +160,31 @@ def test_embed_text_mismatch_logs_warning_without_text(caplog):
     with caplog.at_level("WARNING"):
         assert embed_text(FakeEmbeddingProvider(dimensions=8), _index(model="o"), "secret") is None
     assert caplog.records and "secret" not in caplog.text
+
+
+def test_failure_reason_names_the_cause_and_error_code_not_the_message():
+    class ClientError(Exception):
+        def __init__(self):
+            super().__init__("secret request detail")
+            self.response = {"Error": {"Code": "ThrottlingException", "Message": "secret"}}
+
+    try:
+        try:
+            raise ClientError()
+        except ClientError as inner:
+            raise RuntimeError("Bedrock embedding request failed: secret request detail") from inner
+    except RuntimeError as outer:
+        reason = failure_reason(outer)
+    assert reason == "RuntimeError <- ClientError <- ThrottlingException"
+    assert "secret" not in reason
+
+
+def test_embed_text_logs_the_failure_reason_without_the_text(caplog):
+    class Boom(FakeEmbeddingProvider):
+        def embed_query(self, text):
+            raise ValueError("leaks: " + text)
+
+    with caplog.at_level("WARNING"):
+        assert embed_text(Boom(dimensions=8), _index(), "my private wish") is None
+    assert "ValueError" in caplog.text
+    assert "my private wish" not in caplog.text

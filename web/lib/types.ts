@@ -54,6 +54,9 @@ export interface SuggestionsOut {
   source: "agent" | "fallback";
   question: { tag: string; text: string } | null;
   learning: "saved" | "failed" | "none";
+  /** Dishes meeting the session requirements (shown or not) and those requirements. */
+  matching?: number | null;
+  required_tags?: string[];
 }
 
 export interface SessionOut {

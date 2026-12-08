@@ -3,11 +3,39 @@ import type { Problem, Suggestion, SuggestionsOut } from "./types";
 type Source = "agent" | "fallback";
 
 export type View =
-  | { kind: "suggestions"; dishes: Suggestion[]; source: Source; newIds: number[] }
+  | {
+      kind: "suggestions";
+      dishes: Suggestion[];
+      source: Source;
+      newIds: number[];
+      /** Set when the session's requirements leave only a few dishes. */
+      narrow?: Narrow;
+    }
   | { kind: "question"; question: { tag: string; text: string }; source: Source }
   | { kind: "rephrase"; message: string }
   | { kind: "exhausted"; message: string }
   | null;
+
+export interface Narrow {
+  matching: number;
+  required: string[];
+}
+
+/** Fewer matching dishes than this, with requirements set, and the helper says so. */
+export const FEW_MATCHES = 3;
+
+export function narrowFor(out: SuggestionsOut): Narrow | undefined {
+  const required = out.required_tags ?? [];
+  const matching = out.matching;
+  if (matching == null || required.length === 0 || matching >= FEW_MATCHES) return undefined;
+  return { matching, required };
+}
+
+export function narrowNote(n: Narrow): string {
+  const what = n.required.map((t) => t.replace(/[:_]/g, " ")).join(", ");
+  const count = n.matching === 1 ? "Only 1 dish matches" : `Only ${n.matching} dishes match`;
+  return `${count}: ${what}`;
+}
 
 export interface HelperState {
   sessionId: string | null;
@@ -62,11 +90,13 @@ function toView(out: SuggestionsOut, prev: View): View {
     return { kind: "rephrase", message: out.message ?? FALLBACK_MESSAGE };
   }
   const seen = new Set(prev?.kind === "suggestions" ? prev.dishes.map((d) => d.id) : []);
+  const narrow = narrowFor(out);
   return {
     kind: "suggestions",
     dishes: out.suggestions,
     source: out.source,
     newIds: out.suggestions.map((d) => d.id).filter((id) => !seen.has(id)),
+    ...(narrow ? { narrow } : {}),
   };
 }
 
