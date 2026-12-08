@@ -125,7 +125,7 @@ export default function OnboardingPage() {
                 <li
                   key={t.cuisine}
                   className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 [&_a:focus-visible]:outline-offset-[-2px] ${
-                    on ? "ring-saffron" : "ring-transparent"
+                    on ? "ring-saffron" : "ring-transparent hover:ring-saffron/50"
                   }`}
                 >
                   <Photo dish={tileAsDish(t)} />

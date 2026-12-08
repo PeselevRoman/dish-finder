@@ -57,6 +57,17 @@ body {
   }
 }
 
+/* Hover feedback for every enabled button: a slightly darker fill, whatever its color. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+    transition: filter 120ms ease;
+  }
+  button:not(:disabled):hover {
+    filter: brightness(0.92);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

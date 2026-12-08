@@ -42,7 +42,7 @@ function Confirmation() {
       <div className="flex flex-wrap items-center gap-4">
         <Link
           href="/"
-          className="rounded-button bg-saffron px-5 py-3 font-bold text-ink"
+          className="rounded-button bg-saffron px-5 py-3 font-bold text-ink transition-[filter] hover:brightness-92"
         >
           Back to helper
         </Link>

@@ -22,7 +22,7 @@ export function ReasoningSlip({ s, source }: Props) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="font-condensed flex w-full items-center justify-between gap-2 rounded-button px-2 py-2 text-left text-sm text-muted focus-visible:outline-offset-[-2px]"
+        className="font-condensed flex w-full items-center justify-between gap-2 rounded-button px-2 py-2 text-left text-sm text-muted hover:bg-steam focus-visible:outline-offset-[-2px]"
       >
         <span>{label}</span>
         <span aria-hidden="true">{open ? "−" : "+"}</span>
