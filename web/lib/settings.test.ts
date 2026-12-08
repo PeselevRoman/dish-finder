@@ -15,14 +15,14 @@ describe("learnedPreferences", () => {
   it("returns empty for no data", () => {
     expect(learnedPreferences([])).toEqual([]);
   });
-  it("sorts by absolute weight so strong dislikes come first, ties by value", () => {
+  it("sorts by signed weight, highest first, so strong dislikes come last, ties by value", () => {
     const out = learnedPreferences([
       { id: 1, type: "tag", value: "b", weight: 0.5 },
       { id: 2, type: "tag", value: "sweet", weight: -1.2 },
       { id: 3, type: "tag", value: "a", weight: -0.5 },
       { id: 4, type: "favorite_cuisine", value: "thai", weight: 2 },
     ]);
-    expect(out.map((p) => p.id)).toEqual([2, 3, 1]);
+    expect(out.map((p) => p.id)).toEqual([1, 3, 2]);
   });
 });
 

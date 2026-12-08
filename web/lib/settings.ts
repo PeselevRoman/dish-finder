@@ -1,11 +1,11 @@
 import { cuisineLabel } from "./cuisines";
 import type { HardPref, Preferable, Profile } from "./types";
 
-/** Learned preferences shown in settings: tags and restaurants, largest absolute weight first (ties by value). */
+/** Learned preferences shown in settings: tags and restaurants, highest signed weight first, strong dislikes last (ties by value). */
 export function learnedPreferences(items: Preferable[]): Preferable[] {
   return items
     .filter((p) => p.type === "tag" || p.type === "restaurant")
-    .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight) || a.value.localeCompare(b.value));
+    .sort((a, b) => b.weight - a.weight || a.value.localeCompare(b.value));
 }
 
 /** Human label for an exclusion; `name` is an optionally resolved dish or restaurant name. */
