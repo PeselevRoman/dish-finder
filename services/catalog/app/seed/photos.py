@@ -42,7 +42,26 @@ SEARCH_TERMS: dict[DishType, str] = {
 
 # Dish types pinned to a hand-picked Unsplash photo (the ID is the last part of the photo URL).
 # A pinned photo is used instead of the automatic search; if it cannot be fetched the search runs.
-PINNED_PHOTOS: dict[DishType, str] = {DishType.pizza: "RqciGS0ypi0"}
+PINNED_PHOTOS: dict[DishType, str] = {
+    DishType.pizza: "iKm08jvdtxY",
+    DishType.salad: "LlvSGfe0oSQ",
+    DishType.soup: "A9yU-38cNS8",
+    DishType.burger: "uhgJYtrO3fY",
+    DishType.sandwich: "q1FUKu97SIU",
+    DishType.wrap: "qYtfN2109Wg",
+    DishType.noodles: "nk_TmYfS24I",
+    DishType.rice_dish: "GvHnd_43K3k",
+    DishType.curry: "vl2y3qoKq3E",
+    DishType.stew: "t8O4k-aXfak",
+    DishType.grilled_meat: "lOaXEG1tVUM",
+    DishType.seafood: "qft0cj-wdF0",
+    DishType.dumplings: "ZHIw2V-3U7s",
+    DishType.bread: "WrE3ruckrwI",
+    DishType.appetizer: "u2r4Z0H0kSw",
+    DishType.dessert: "ycsVBakvvOo",
+    DishType.breakfast: "65MgQCCVaHE",
+    DishType.other: "M26qaJz-4FE",
+}
 
 CUISINE_SEARCH_TERMS: dict[Cuisine, str] = {c: f"{c.value} food" for c in Cuisine}
 CUISINE_SEARCH_TERMS[Cuisine.american] = "american diner food"
@@ -52,7 +71,27 @@ CUISINE_SEARCH_TERMS[Cuisine.lebanese] = "mezze"
 CUISINE_SEARCH_TERMS[Cuisine.japanese] = "sushi"
 
 # Cuisines pinned to a hand-picked Unsplash photo (same rules as PINNED_PHOTOS).
-PINNED_CUISINE_PHOTOS: dict[Cuisine, str] = {}
+PINNED_CUISINE_PHOTOS: dict[Cuisine, str] = {
+    Cuisine.mexican: "5mpht0M5H0E",
+    Cuisine.chinese: "g7ue2JBhDro",
+    Cuisine.israeli: "ix3nciw0FsA",
+    Cuisine.thai: "EDoy1yjPLV0",
+    Cuisine.american: "DcjbDVkleqQ",
+    Cuisine.persian: "5Bof9geg6YQ",
+    Cuisine.turkish: "ASu5R2cd25E",
+    Cuisine.italian: "R_-17QeZi6U",
+    Cuisine.georgian: "80V5l40ea4w",
+    Cuisine.peruvian: "XUAgHoLf4us",
+    Cuisine.ethiopian: "XVpq1Bv22LE",
+    Cuisine.japanese: "JOrbcA2N6sE",
+    Cuisine.greek: "Dk4RNTHXlAA",
+    Cuisine.lebanese: "keVFH_AS4jc",
+    Cuisine.spanish: "WWtbDSXmjz0",
+    Cuisine.korean: "SbHulgzS_eo",
+    Cuisine.french: "R02KgL5Ti3Y",
+    Cuisine.vietnamese: "0BhsN70JVA8",
+    Cuisine.moroccan: "q11NM0cFFzY",
+}
 
 PHOTO_URL = "https://api.unsplash.com/photos"
 _PHOTO_ID = re.compile(r"[A-Za-z0-9_-]{6,20}")
