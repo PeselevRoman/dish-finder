@@ -85,43 +85,39 @@ Covered by tests with fake Profile and Catalog (`services/recommender/tests/test
 
 **Done when:** the full loop (suggest → feedback → new suggestions → order → preferences changed) passes an integration test.
 
-## M5: UI 🟨
-Branch: `feat/m5-ui`
+## M5: UI ✅
+Branch: `feat/m5-ui` (merged in PR #9, together with M5b)
 
-Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested and there is no Playwright (M6). Decisions and known gaps are in D53. The API-level hand test passed on 2026-12-07 (see below); the browser click-through has NOT been done yet.
+Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested and there is no Playwright (M6). Decisions and known gaps are in D53 and D58. The API-level hand test passed on 2026-12-07 (see below) and the owner clicked through the app in a browser on 2026-12-08, during and after M5b.
 - [x] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [x] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
 - [x] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
 - [x] Clear `UNAVAILABLE` and "no candidates" states
-- [x] Tech view toggle, reasoning slip and session strip, fed by the new read-only `GET /sessions/{id}/debug` (D53)
+- [x] Tech view (`?tech=1`, D56; first a header toggle), reasoning slip and session strip, fed by the new read-only `GET /sessions/{id}/debug` (D53)
 - [x] API-level hand test through the web proxy (2026-12-07, real Postgres, real Bedrock, services and `npm run dev` started by hand, a script doing what the UI does; 33 of 34 checks passed and the one failure was a wrong expectation in the script: after an answer the agent legitimately asked a second question). Passed: all five pages return 200; the catalog grid input (200 dishes, 18 dish types, all with https photo credits); favorites and onboarding bans saved (a duplicate ban gives 409); first set 2 dishes with reason and score; `GET /sessions/{id}/debug` shape; 👎 gives 3 new dishes, creates no ban and changes the tag weights (strip chips); Never show an ingredient saved with source `feedback` and none of the next dishes contain it; an unknown ingredient is rejected; "ask me a question" and its pending tag in debug; free text in 3.9 s (limit 10 s); gibberish gives `rephrase`; an order of a shown dish gives 201 and an unshown dish gives 400 with detail; learned tag and restaurant weights appear and restaurant names resolve; relax keeps bans; an unknown session gives 404 and a malformed id 422; with Profile stopped feedback, suggestions, orders and the Profile proxy return 503 `UNAVAILABLE` and no session event is written; after Profile restarts everything works; Profile reset empties the profile. Test data was deleted afterwards. NOT verified: how the screens look and behave in a browser (layout at 390 px, reasoning slip, keyboard focus, contrast, "going back to the helper keeps the shown set", Dismiss-only banners, the new-session notice, photo credit links in the page)
-- [ ] Browser click-through (pending, needs a person with a browser): onboarding with the demo profile, helper shows 2 dishes with photo, credit and reason, open the reasoning slip, 👎 shows 3 new dishes and the strip shows weight changes, Never show an ingredient, "Ask me a question" and an answer, free text, Order and confirmation, Settings shows the changed weights and the ban, Reset. Also: stop Profile and press an action (banner, nothing changed), delete the session row (or reset the database) and press an action (new session notice). The hand test should also check: a failed write or order offers Dismiss and no Retry (orders not idempotent, D52), going back to the helper keeps the shown set, photo credit links, and the placeholder for a dish without a photo
+- [x] Browser click-through (2026-12-08, by the owner, on the M5b build): onboarding, helper in both layouts, 👍/👎, "Ask me a question", free text, order and the new session after it, Settings, Reset. It led to the fixes in D55–D58. Not covered: keyboard focus and contrast checks, and a Playwright run (M6)
 
 **Done when:** the demo flow works by clicking through the app on `localhost`.
 
-## M5b: Desktop layout, cuisine onboarding, thumb learning 🟨
-Branch: `feat/m5-ui`
+## M5b: Desktop layout, cuisine onboarding, thumb learning ✅
+Branch: `feat/m5-ui` (merged in PR #9)
 
-Status: built and covered by unit and API tests; the browser hand test is pending. Design: `docs/superpowers/specs/2026-12-08-m5b-desktop-cuisines-thumbs-design.md`. Decisions and known gaps are in D54.
+Status: built, covered by unit and API tests, hand tested in a browser by the owner (2026-12-08). Design: `docs/superpowers/specs/2026-12-08-m5b-desktop-cuisines-thumbs-design.md`. Decisions and known gaps are in D54.
 - [x] Profile: `POST /profile/nudges` (steps 0.06 / 0.04 / 0.02, clamp ±2) and favorite cuisines (`PUT /profile/favorite-cuisines`)
 - [x] Recommender: symmetric long-term squash (`W_LONG_TERM = 0.3`), thumbs nudge long-term weights with the `learning` field on feedback responses, want vector from favorite cuisines
 - [x] Catalog: `cuisine_photo` table (migration 0003), `GET /cuisines`, seed step `apply_cuisine_photos`
-- [x] Web: cuisine api and tiles, onboarding picks cuisines, Settings shows favorite cuisines and signed learned weights, layout flag and toggle, desktop layout with cards in a row (phone layout kept)
-- [ ] Hand test (pending, needs the user's confirmation before anything starts):
-  1. Apply migration 0003 (`alembic upgrade head` from `services/catalog`).
-  2. From `services/catalog`: `uv run --env-file ../../.env python -m app.seed.apply_cuisine_photos --dry-run`, then the real run with `UNSPLASH_ACCESS_KEY` in the environment.
-  3. Start the stack (Catalog, Profile, Recommender, web).
-  4. Onboarding shows the 20 cuisine tiles, each with its photo credit; pick some and finish.
-  5. The helper in both layouts (Desktop and Phone toggle): cards, photos, 👍/👎, question card, free text, Order.
-  6. Give a series of 👎 on one cuisine and check its weight falling in Settings (shown with a minus sign).
-  7. "Reset demo profile" clears the cuisine picks.
+- [x] Web: cuisine api and tiles, onboarding picks cuisines, Settings shows favorite cuisines and signed learned weights, layout flag (`?phone=1`, D57; first a header toggle), desktop layout with cards in a row (phone layout kept)
+- [x] Hand test (2026-12-08): migration 0003 applied; the cuisine photo seed run for real; API-level script 16/16; browser click-through by the owner. Later photo work: all 20 cuisines and 19 dish types now use hand-picked pinned Unsplash photos (`PINNED_CUISINE_PHOTOS`, `PINNED_PHOTOS`), seeded for real
+- [x] Fixes found by testing (D55–D58): a "few matches" warning with Relax, an order ends the session, embedding failure logging, "Show me other dishes", skip for onboarding and agent-asked questions, `?tech=1` and `?phone=1` instead of header toggles, learned weights sorted and shown only in tech view, prices shown in shekels, the "New" badge removed, a tiny-vector fix in `rocchio`
 
-**Done when:** the hand test passes in a browser.
+**Done when:** the hand test passes in a browser. Done.
 
 ## M6: Evaluation and hardening ⬜
 Branch: `feat/m6-eval`
 - [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [ ] Tune prompt and scoring weights from the results; record them in the PR
+- [ ] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged)
+- [ ] Web checks that M5 did not cover: keyboard focus, contrast and a Playwright run of the demo flow (M5 notes)
 - [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
 - [ ] Check the cost per session in Langfuse (< $0.01 target). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
 
