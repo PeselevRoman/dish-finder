@@ -18,7 +18,7 @@ import {
   reduce,
   type FailedCall,
 } from "../lib/helper-state";
-import { clearView, loadSessionId, loadView, saveSessionId, saveView } from "../lib/session-store";
+import { loadSessionId, loadView, saveSessionId, saveView } from "../lib/session-store";
 import { columnsFor, layoutClass } from "../lib/layout-classes";
 import { useLayoutView } from "../lib/layout-view";
 import { useTechView } from "../lib/tech-view";
@@ -133,7 +133,7 @@ export default function HelperPage() {
   const sessionId = state.sessionId;
   const setNumber = state.setNumber;
 
-  // Remember the shown view so coming back (Back, Settings) does not request a new set. An order clears it.
+  // Remember the shown view so coming back (Back, Settings) does not request a new set. An order ends the session.
   useEffect(() => {
     if (sessionId !== null && view !== null) saveView(sessionId, view, setNumber);
   }, [sessionId, view, setNumber]);
@@ -216,8 +216,9 @@ export default function HelperPage() {
     void (async () => {
       try {
         const res = await api.recommender.order(id, dishId);
-        // After an order the old set is stale: coming back requests a fresh one.
-        clearView();
+        // An order ends the session: its requirements and shown dishes are dropped, and coming
+        // back starts a new one that has only the learned preferences (the order just raised them).
+        saveSessionId(null);
         router.push(`/order/${res.order_id}?dish=${res.dish_id}`);
       } catch (e) {
         if (isNotFound(e)) {
