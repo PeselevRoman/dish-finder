@@ -125,7 +125,7 @@ After the three services are running, open http://localhost:3000. Screens: `/onb
 
 The header also has a Desktop/Phone layout toggle (Desktop by default, cards in a row; Phone is the single column; stored in `localStorage` as `df.layout`). Onboarding picks favorite cuisines from photo tiles (and ingredient exclusions); dish favorites from earlier profiles stay editable in Settings.
 
-The header has a Tech view toggle (on by default, stored in `localStorage` as `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
+Tech view is off by default. Open the app with `?tech=1` (for example `http://localhost:3000/?tech=1`) to turn it on; `?tech=0` turns it off. The choice is remembered for the browser tab (`sessionStorage`, `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
 
 Web tests cover the client logic in `web/lib/`; components have no unit tests and there is no Playwright yet (M6).
 
