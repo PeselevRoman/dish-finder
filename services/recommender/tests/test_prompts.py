@@ -74,7 +74,7 @@ def _build(ctx=None, **kw):
 
 
 def test_version_and_tools():
-    assert PROMPT_VERSION == "m3-v2"
+    assert PROMPT_VERSION == "m3-v3"
     assert AGENT_TOOL.name == "respond"
     props = AGENT_TOOL.schema["properties"]
     assert props["action"]["enum"] == ["recommend", "ask"]
@@ -144,3 +144,15 @@ def test_free_text_is_one_line_in_intent_prompt():
 def test_intent_prompt_demands_compact_lowercase_tags():
     system, _ = build_intent_prompt("something warm")
     assert "no spaces" in system and "`weight:light`" in system
+
+
+def test_intent_prompt_keeps_taste_wishes_out_of_required_tags():
+    system, _ = build_intent_prompt("something like shnitzel")
+    assert "hard constraint" in system
+    assert "like X" in system and "preferred_tags" in system
+    assert "at most two" in system
+
+
+def test_intent_prompt_never_requires_one_level_of_spicy():
+    system, _ = build_intent_prompt("something spicy")
+    assert "spicy" in system and "hot and very_hot" in system

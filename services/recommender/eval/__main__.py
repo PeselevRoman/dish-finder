@@ -68,8 +68,13 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
-def _select(scenarios: list[Scenario], split: str) -> list[Scenario]:
-    return [s for s in scenarios if split == "all" or s.split == split]
+def _select(scenarios: list[Scenario], split: str, only: list[str]) -> list[Scenario]:
+    unknown = set(only) - {s.id for s in scenarios}
+    if unknown:
+        raise SystemExit(f"unknown scenario id: {min(unknown)}")
+    return [
+        s for s in scenarios if (split == "all" or s.split == split) and (not only or s.id in only)
+    ]
 
 
 def _build_model(settings_needed: bool):
@@ -103,7 +108,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     records: dict[tuple[str, str], list[RunRecord]] = {}
     with use_weights(weights):
         for split in ("tune", "holdout"):
-            chosen = _select(scenarios, split) if args.split in (split, "all") else []
+            chosen = _select(scenarios, split, args.only) if args.split in (split, "all") else []
             for mode in modes:
                 records[(split, mode)] = [
                     run_scenario(s, index, mode, llm, tracer=tracer, embedder=embedder)
@@ -229,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--scenarios", type=Path, default=DEFAULT_SCENARIOS)
     run.add_argument("--mode", choices=["score", "agent", "both"], default="both")
     run.add_argument("--split", choices=["tune", "holdout", "all"], default="all")
+    run.add_argument("--only", nargs="*", default=[], metavar="ID", help="only these scenarios")
     run.add_argument("--weights", nargs="*", default=[], metavar="NAME=VALUE")
     run.add_argument("--out", type=Path)
     run.add_argument("--report", type=Path)

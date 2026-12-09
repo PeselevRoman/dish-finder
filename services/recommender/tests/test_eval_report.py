@@ -173,3 +173,17 @@ def test_report_command_rescores_saved_records(tmp_path, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert "## tune" in out and "m3-v2" in out
+
+
+def test_select_filters_by_split_and_by_id():
+    from eval.__main__ import _select
+
+    scenarios = [
+        Scenario(id="a", name="A", split="tune"),
+        Scenario(id="b", name="B", split="holdout"),
+        Scenario(id="c", name="C", split="tune"),
+    ]
+    assert [s.id for s in _select(scenarios, "tune", [])] == ["a", "c"]
+    assert [s.id for s in _select(scenarios, "all", ["b", "c"])] == ["b", "c"]
+    with pytest.raises(SystemExit, match="nope"):
+        _select(scenarios, "all", ["nope"])
