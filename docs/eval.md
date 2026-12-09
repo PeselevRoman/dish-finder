@@ -1,0 +1,73 @@
+# Evaluation (M6)
+
+How good the helper's suggestions are, measured on fixed scenarios. The harness is `services/recommender/eval/`; it runs on demand and never in CI (D62). Results below are from 2026-12-09, prompt `m3-v5`, weights `W_COSINE` 1.0, `W_PREFERRED` 0.5, `W_LONG_TERM` 0.3, `W_SESSION_TAGS` 0.5, `W_NOVELTY` 0.0, catalog snapshot `827d2cb1` (1,000 dishes).
+
+## What is measured
+
+23 scenarios in `services/recommender/eval/scenarios.toml`: 18 `tune` and 5 `holdout`. Each has a `must` rule (every shown dish must meet it) and a `hit` rule (what a good answer looks like), written over `all_of`, `none_of` and `any_of` tags. Scenarios cover diets, exclusions, free text, "like X" wishes, profile-only starts, learned tag weights and answered questions. Each scenario runs two rounds (2 dishes, then 3) in two modes: **agent** (the real LangGraph agent with Haiku 4.5) and **score-only** (the agent's pick call is withheld, so suggestions come in score order; free-text parsing still uses the model).
+
+| Metric | Meaning |
+|---|---|
+| compliance | share of shown dishes that meet the `must` rule |
+| hit@2 | the first two dishes of a round include one that meets the `hit` rule |
+| hit share | share of all shown dishes that meet the `hit` rule (added because hit@2 and compliance sit at 100%) |
+| diversity | distinct restaurants over dishes shown |
+| ungrounded reasons | share of agent reasons that name a vocabulary fact or a price the dish's catalog data lacks |
+| cost per session | Haiku 4.5 at $1 per million input and $5 per million output tokens, for one 2-round session |
+
+## Results (final run)
+
+| split | mode | compliance | hit@2 | hit share | diversity | ungrounded reasons shown | cost per session |
+|---|---|---|---|---|---|---|---|
+| tune (18) | score-only | 100% | 100% | 98% | 81% | n/a | $0.0006 |
+| tune (18) | agent | 100% | 100% | 98% | 87% | 0% | $0.0055 |
+| holdout (5) | score-only | 100% | 100% | 88% | 92% | n/a | $0.0011 |
+| holdout (5) | agent | 100% | 100% | 96% | 92% | 0% | $0.0060 |
+
+The score-only rows are from the first full run (prompt `m3-v4`); the score-only path does not use the agent prompt. The second full run showed 97% compliance and 94% hit@2 on tune because one free-text parse call (`text-spicy-veg`) failed twice in a row and the round showed nothing; five reruns of that scenario passed, so it is treated as a transient Bedrock failure (the app fails safe: no dishes rather than dishes that ignore the diet).
+
+Reading the table: constraints are never broken (compliance 100%). The agent matches score order on hit@2 and a little better on hit share and diversity in the holdout. The agent costs about $0.0055 to $0.0060 per 2-round session; score order costs only the free-text parse.
+
+## What the evaluation changed
+
+| Finding | Change | Decision |
+|---|---|---|
+| Scoring weights: a 3 × 5 × 4 sweep on the tune scenarios without free text put the current set in the top tier; only `W_PREFERRED` = 0 hurt (hit share 47%) | weights unchanged | D59 |
+| "like X" made 1 to 3 required tags (1 to 2 dishes left); "spicy" dropped `very_hot` dishes | intent prompt `m3-v3`: taste wishes are preferred tags | D60 |
+| Cost: an agent call was about $0.0029 | compact candidate lines, prompt `m3-v4`: about −10% per call | D61 |
+| About 6% of agent reasons (5 of 85) stated a fact the dish lacks, mostly words copied from the user's request ("with cheese" on a dairy-free burger) | prompt `m3-v5` plus a runtime guard that drops such a reason | D63 |
+
+## Known limits
+
+- **Small sample.** 23 scenarios, 2 rounds each. A single reason or dish moves a percentage by several points; the holdout has 5 scenarios. Do not read differences of a few points as real.
+- **The ungrounded check is a string check** against the dish's tags, name and description. In the 85 reasons of the `m3-v4` run it flagged 11: 6 were false alarms (comparing to the user's request, "rather than seafood", "seafood" for octopus) and 5 were real. The guard acts on every flag, so some good reasons are replaced by the plain catalog reason.
+- **The shown ungrounded rate is 0% by design** after D63. The number that tells how often the model needs the guard is the share replaced: 7 of 83 reasons (8%) in the final run, against 11 of 85 (13%) flagged before the prompt change. One run; the prompt line alone is not proven.
+- **Tuning and holdout are not fully separate.** One holdout "like X" row (cheeseburger) was printed while the intent prompt was being diagnosed (D60). Holdout "like X" is slightly optimistic.
+- **Reasons are not graded for quality**, only for stated facts. An LLM judge was left out (cost, its own noise).
+- **Cost target.** About $0.0026 per agent call and $0.0015 per free-text parse: a session of 3 to 4 actions is about $0.0095 to $0.0125 against the < $0.01 target. At the edge, not clearly met (D61). The owner declined shorter reasons and an ingredient cap.
+- **Free-text embeddings** were blocked by an AWS permission (Titan `AccessDeniedException`) during the first runs and tuning of `m3-v3` and `m3-v4`. The final runs had them working, so "like X" ranking in the table above used embeddings; the earlier tuning numbers did not.
+- **Langfuse cross-check** of one agent call per prompt version (2026-12-09, UTC): `m3-v3` at 09:04:06 to 09:04:13, `m3-v4` at 09:04:17 to 09:04:23. $0.002829 → $0.002524 per call, matching the harness's token-based estimate.
+
+## How to rerun
+
+All commands run from `services/recommender`. Agent mode and free-text parsing call Bedrock (about $0.13 for the agent half of a full run, about $0.15 for both modes); score-only without free text calls nothing.
+
+```bash
+# 1. Save a catalog snapshot (Catalog must be running on its port)
+uv run --env-file ../../.env python -m eval fetch --catalog-url http://localhost:8001 --out ../../data/raw/eval-snapshot.json
+
+# 2. Check that every scenario parses and its tags are in the vocabulary (no model calls)
+uv run python -m eval check --snapshot ../../data/raw/eval-snapshot.json
+
+# 3. Run everything and write the records and a Markdown report
+uv run --env-file ../../.env python -m eval run --snapshot ../../data/raw/eval-snapshot.json \
+  --mode both --split all --out ../../data/raw/eval-run.json --report ../../data/raw/eval-run.md
+
+# Re-score saved records after a metric change, with no model calls
+uv run python -m eval report --snapshot ../../data/raw/eval-snapshot.json --records ../../data/raw/eval-run.json
+
+# Weight sweep on tune scenarios without free text
+uv run python -m eval sweep --snapshot ../../data/raw/eval-snapshot.json --grid W_PREFERRED=0.25,0.5,0.75 W_LONG_TERM=0.15,0.3
+```
+
+`--split tune` or `--only <id> ...` narrows a run; `--weights NAME=VALUE ...` overrides weights for one run. Choose weights and prompts on `tune`; look at `holdout` once at the end. The records and snapshot stay in `data/raw/` (not committed).
