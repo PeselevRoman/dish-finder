@@ -279,7 +279,7 @@ export default function SettingsPage() {
                   aria-label={on ? `${c} is excluded` : `Add ${c} to exclusions`}
                   onClick={() => addChip(c)}
                   className={`rounded-full px-4 py-2 text-sm ring-2 disabled:cursor-not-allowed ${
-                    on ? "bg-surface font-bold ring-saffron" : "bg-surface ring-transparent disabled:opacity-50"
+                    on ? "bg-surface font-bold ring-ink" : "bg-surface ring-transparent disabled:opacity-50"
                   }`}
                 >
                   {c}

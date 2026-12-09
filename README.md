@@ -85,6 +85,7 @@ curl http://localhost:3000/healthz
 uv run pytest && uv run ruff check .
 # web
 cd web && npm test && npm run typecheck
+
 ```
 
 ### Local database

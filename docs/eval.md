@@ -48,6 +48,28 @@ Reading the table: constraints are never broken (compliance 100%). The agent mat
 - **Free-text embeddings** were blocked by an AWS permission (Titan `AccessDeniedException`) during the first runs and tuning of `m3-v3` and `m3-v4`. The final runs had them working, so "like X" ranking in the table above used embeddings; the earlier tuning numbers did not.
 - **Langfuse cross-check** of one agent call per prompt version (2026-12-09, UTC): `m3-v3` at 09:04:06 to 09:04:13, `m3-v4` at 09:04:17 to 09:04:23. $0.002829 → $0.002524 per call, matching the harness's token-based estimate.
 
+## Web checks (keyboard, contrast, demo flow)
+
+Playwright (`web/e2e/`, run with `cd web && npm run e2e`) needs Postgres, Catalog, Profile and Recommender running; it starts the web app itself on port 3000 unless one is already there, and it resets the demo profile. On WSL, Chromium needed its system libraries once: `sudo npx playwright install-deps chromium`. The 7 tests pass (2026-12-09):
+
+- **Demo flow:** empty profile → onboarding → "Skip for now" → dishes (an agent question is skipped if it comes first) → thumb up → free text → Order → confirmation page.
+- **Keyboard:** Tab reaches Like, Dislike, Never show…, Order, Ask me a question and the free text box, in that order, in the desktop and the phone layout; Tab reaches Yes, No and Skip on an agent question; "Never show…" opens with Enter and Escape closes it and returns focus to its button; every stop reached has a visible focus ring (a global 2 px `:focus-visible` outline in `globals.css`). A self-check proves the ring detector reports a button whose outline was removed.
+- **Not changed, for the owner to judge:** on onboarding, "Skip for now" comes after more than 40 tab stops, because each cuisine tile has a photo credit link and a select button. A keyboard user tabs through all of them first.
+
+Contrast, computed from the colors in `web/app/globals.css` (WCAG 2.x ratios; text needs 4.5:1, component boundaries and states 3:1):
+
+| Pair | Ratio | Result |
+|---|---|---|
+| ink on steam / surface / saffron / slip | 14.1 / 16.3 / 8.8 / 15.3 | pass |
+| muted on steam / surface / slip | 4.8 / 5.5 / 5.2 | pass |
+| basil on steam / surface | 5.6 / 6.4 | pass |
+| chili on steam / surface; surface on chili | 5.2 / 6.0; 6.0 | pass |
+| focus ring (ink) on steam | 14.1 | pass |
+| free text box border, was `ink/20` on surface | 1.5 | **fail, fixed**: border is now `muted` (5.5 on surface, 4.8 on steam) |
+| selected cuisine tile and ingredient chips, was a saffron ring on surface | 1.8 | **fail, fixed**: the ring is now `ink` (16.3) |
+
+Left as they are: filled buttons (saffron, steam) whose own text label carries the contrast, and the active tab marker (bold ink text next to a muted inactive tab, plus `aria-current`).
+
 ## How to rerun
 
 All commands run from `services/recommender`. Agent mode and free-text parsing call Bedrock (about $0.13 for the agent half of a full run, about $0.15 for both modes); score-only without free text calls nothing.
