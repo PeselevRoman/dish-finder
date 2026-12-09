@@ -17,16 +17,16 @@ How good the helper's suggestions are, measured on fixed scenarios. The harness 
 
 ## Results (final run)
 
-| split | mode | compliance | hit@2 | hit share | diversity | ungrounded reasons shown | cost per session |
-|---|---|---|---|---|---|---|---|
-| tune (18) | score-only | 100% | 100% | 98% | 81% | n/a | $0.0006 |
-| tune (18) | agent | 100% | 100% | 98% | 87% | 0% | $0.0055 |
-| holdout (5) | score-only | 100% | 100% | 88% | 92% | n/a | $0.0011 |
-| holdout (5) | agent | 100% | 100% | 96% | 92% | 0% | $0.0060 |
+| split | mode | compliance | hit@2 | hit share | diversity | ungrounded reasons shown | fallback rounds | cost per session |
+|---|---|---|---|---|---|---|---|---|
+| tune (18) | score-only | 100% | 100% | 98% | 81% | n/a | 36 of 36 | $0.0006 |
+| tune (18) | agent | 100% | 100% | 98% | 87% | 0% | 11 of 36 | $0.0055 |
+| holdout (5) | score-only | 100% | 100% | 88% | 92% | n/a | 10 of 10 | $0.0011 |
+| holdout (5) | agent | 100% | 100% | 96% | 92% | 0% | 2 of 10 | $0.0060 |
 
-The score-only rows are from the first full run (prompt `m3-v4`); the score-only path does not use the agent prompt. The second full run showed 97% compliance and 94% hit@2 on tune because one free-text parse call (`text-spicy-veg`) failed twice in a row and the round showed nothing; five reruns of that scenario passed, so it is treated as a transient Bedrock failure (the app fails safe: no dishes rather than dishes that ignore the diet).
+The score-only rows are from the first full run (prompt `m3-v4`) and the agent rows from the final run (`m3-v5`); both runs had Titan embeddings working. The score-only path does not use the agent prompt, so the prompt version does not matter for those rows. Score-only rounds are all "fallback" by design (the pick call is withheld). The second full run showed 97% compliance and 94% hit@2 for score-only on tune because one free-text parse call (`text-spicy-veg`) failed twice in a row and the round showed nothing; five reruns of that scenario passed, so it is treated as a transient Bedrock failure (the app fails safe: no dishes rather than dishes that ignore the diet).
 
-Reading the table: constraints are never broken (compliance 100%). The agent matches score order on hit@2 and a little better on hit share and diversity in the holdout. The agent costs about $0.0055 to $0.0060 per 2-round session; score order costs only the free-text parse.
+Reading the table: constraints are not broken, but compliance is a weak test. For scenarios with required or excluded tags, the search filter enforces them before ranking, so 100% is guaranteed by design; a scenario with no `must` rule counts as 100%; only the free-text scenarios really test whether the model's parse of the wish is right. The agent matches score order on hit@2 and is a little better on hit share and diversity in the holdout (5 scenarios, so treat it as a hint). The agent fell back to score order in 13 of 46 rounds (LLM errors, timeouts, or an "ask" with questions switched off in the eval), which is why its rows are not simply "the agent is better". It costs about $0.0055 to $0.0060 per 2-round session; score order costs only the free-text parse.
 
 ## What the evaluation changed
 
@@ -35,13 +35,14 @@ Reading the table: constraints are never broken (compliance 100%). The agent mat
 | Scoring weights: a 3 × 5 × 4 sweep on the tune scenarios without free text put the current set in the top tier; only `W_PREFERRED` = 0 hurt (hit share 47%) | weights unchanged | D59 |
 | "like X" made 1 to 3 required tags (1 to 2 dishes left); "spicy" dropped `very_hot` dishes | intent prompt `m3-v3`: taste wishes are preferred tags | D60 |
 | Cost: an agent call was about $0.0029 | compact candidate lines, prompt `m3-v4`: about −10% per call | D61 |
-| About 6% of agent reasons (5 of 85) stated a fact the dish lacks, mostly words copied from the user's request ("with cheese" on a dairy-free burger) | prompt `m3-v5` plus a runtime guard that drops such a reason | D63 |
+| About 6% of agent reasons (5 of 85) stated a fact the dish lacks, mostly words copied from the user's request ("with cheese" on a dairy-free burger) | prompt `m3-v5` plus a runtime guard that drops a reason stating a vocabulary fact or a price the dish lacks | D63 |
 
 ## Known limits
 
 - **Small sample.** 23 scenarios, 2 rounds each. A single reason or dish moves a percentage by several points; the holdout has 5 scenarios. Do not read differences of a few points as real.
-- **The ungrounded check is a string check** against the dish's tags, name and description. In the 85 reasons of the `m3-v4` run it flagged 11: 6 were false alarms (comparing to the user's request, "rather than seafood", "seafood" for octopus) and 5 were real. The guard acts on every flag, so some good reasons are replaced by the plain catalog reason.
-- **The shown ungrounded rate is 0% by design** after D63. The number that tells how often the model needs the guard is the share replaced: 7 of 83 reasons (8%) in the final run, against 11 of 85 (13%) flagged before the prompt change. One run; the prompt line alone is not proven.
+- **The ungrounded check is a string check** against the dish's tags, name, restaurant name and description, plus the user's favorite dish names. It knows the tag vocabulary ("spicy" and "fiery" count as claims of a hot dish) and prices written as `₪45`, `45 ₪`, `45 shekels` or `45 NIS` (within one shekel; any matching figure in the reason is enough). It does not catch other claims or paraphrases ("very filling", "authentic"), and it skips the weight and price tags. A negated claim ("no meat", "meat-free") is not a claim. Comparisons to the user's request ("lighter than pad thai" when the user wrote it) are still flagged, so some good reasons are replaced by the plainer catalog reason. In the 85 reasons of the `m3-v4` run it flagged 11, of which 6 were false alarms; the first review of the branch found more (negations, restaurant names, favorites, price notations) and the check was fixed for those.
+- **The shown ungrounded rate is 0% by design.** The guard removes flagged reasons before they are shown, so the table above counts none. From the commit after the first review, the harness records the model's own reasons (`raw_reasons`) and the report scores those, as "ungrounded reasons (model)"; that is the number that says how often the guard acts. The figure "7 of 83 replaced (8%) against 11 of 85 flagged (13%)" was counted from the saved records (picks minus reasons shown) before that change, on one run, and the earlier version of the check. The prompt line alone is not proven; the guard is what keeps a flagged reason from being shown, within what the check can see.
+- **Free-text scenarios parse their text separately in each mode**, so score-only and agent can start from different intents. This is noise, not bias.
 - **Tuning and holdout are not fully separate.** One holdout "like X" row (cheeseburger) was printed while the intent prompt was being diagnosed (D60). Holdout "like X" is slightly optimistic.
 - **Reasons are not graded for quality**, only for stated facts. An LLM judge was left out (cost, its own noise).
 - **Cost target.** About $0.0026 per agent call and $0.0015 per free-text parse: a session of 3 to 4 actions is about $0.0095 to $0.0125 against the < $0.01 target. At the edge, not clearly met (D61). The owner declined shorter reasons and an ingredient cap.
