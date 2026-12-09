@@ -90,12 +90,14 @@ class _State(TypedDict, total=False):
     agent_ok: bool
     llm_picks: tuple[int, ...]
     llm_reasons: dict[int, str]
+    favorite_names: tuple[str, ...]
     # best_question / validate
     question: Question | None
     message: str | None
     source: str
     picks: tuple[Candidate, ...]
     reasons: dict[int, str]
+    raw_reasons: dict[int, str]
     # respond
     result: AgentResult
 
@@ -252,6 +254,7 @@ class AgentRunner:
                 "agent_ok": True,
                 "llm_picks": tuple(decision.picks),
                 "llm_reasons": dict(decision.reasons),
+                "favorite_names": tuple(favorite_names),
             }
 
     def _best_question(self, s: _State) -> dict:
@@ -284,13 +287,19 @@ class AgentRunner:
                 kept = {c.dish_id for c in chosen} & set(llm_picks)
                 if kept:
                     # A reason that states a fact the dish's data lacks is dropped: the route then
-                    # shows the catalog-built reason for that dish instead.
+                    # shows the catalog-built reason for that dish instead. Naming one of the
+                    # user's favorite dishes is not a claim about this dish.
+                    raw = {i: r for i, r in s.get("llm_reasons", {}).items() if i in kept}
+                    favorites = s.get("favorite_names", ())
                     reasons = {
-                        i: r
-                        for i, r in s.get("llm_reasons", {}).items()
-                        if i in kept and not ungrounded(index, i, r)
+                        i: r for i, r in raw.items() if not ungrounded(index, i, r, favorites)
                     }
-                    return {"picks": tuple(chosen), "source": "agent", "reasons": reasons}
+                    return {
+                        "picks": tuple(chosen),
+                        "source": "agent",
+                        "reasons": reasons,
+                        "raw_reasons": raw,
+                    }
                 log.info("no LLM pick survived validation: fallback")
             chosen = pick_suggestions(index, ctx, count)
             return {"picks": tuple(chosen), "source": "fallback", "reasons": {}}
@@ -362,6 +371,7 @@ class AgentRunner:
                 updated,
                 picks=picks,
                 reasons=dict(s.get("reasons", {})),
+                raw_reasons=dict(s.get("raw_reasons", {})),
                 message=s.get("message"),
             )
 

@@ -18,24 +18,34 @@ test("demo flow: skip onboarding, dishes, thumb, free text, order", async ({ pag
   const firstName = await cards.first().getByRole("heading").innerText();
   await expect(cards.first().getByRole("button", { name: `Like ${firstName}`, exact: true })).toBeEnabled();
 
-  // A thumb up gives a new set of dishes.
-  await cards.first().getByRole("button", { name: `Like ${firstName}`, exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Finding dishes" })).toHaveCount(0);
-  await reachDishes(page);
+  // A thumb up gives a new set of dishes: wait for the request, then the first card must change.
+  const [thumb] = await Promise.all([
+    page.waitForResponse((r) => /\/sessions\/[^/]+\/feedback$/.test(r.url()) && r.request().method() === "POST"),
+    cards.first().getByRole("button", { name: `Like ${firstName}`, exact: true }).click(),
+  ]);
+  expect(thumb.status()).toBe(200);
+  await expect(cards.first().getByRole("heading")).not.toHaveText(firstName);
 
-  // Free text: the box clears once the text was understood and dishes (or a hint) are shown.
+  // Free text: dishes come back and the box clears, or the helper asks for other words.
   const box = page.getByRole("textbox", { name: "Describe what you want" });
   await box.fill("something light");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Finding dishes" })).toHaveCount(0);
-  await expect(page.locator("article, h2:has-text('Try other words')").first()).toBeVisible();
+  const [text] = await Promise.all([
+    page.waitForResponse((r) => /\/sessions\/[^/]+\/suggestions$/.test(r.url()) && r.request().method() === "POST"),
+    page.getByRole("button", { name: "Send" }).click(),
+  ]);
+  expect(text.status()).toBe(200);
+  const hint = page.getByRole("heading", { name: "Try other words" });
+  await expect(cards.first().or(hint)).toBeVisible();
+  if (await hint.isVisible()) {
+    await page.getByRole("button", { name: "Show me other dishes" }).click();
+  } else {
+    await expect(box).toHaveValue("");
+  }
 
   // Order the first dish shown now: the confirmation page names the order.
   const after = await reachDishes(page);
-  if ((await after.count()) > 0) {
-    await after.first().getByRole("button", { name: "Order" }).click();
-    await expect(page).toHaveURL(/\/order\/\d+/);
-    await expect(page.getByRole("heading", { name: /Order \d+ placed/ })).toBeVisible();
-    await expect(page.getByText("This is a demo order")).toBeVisible();
-  }
+  await after.first().getByRole("button", { name: "Order" }).click();
+  await expect(page).toHaveURL(/\/order\/\d+/);
+  await expect(page.getByRole("heading", { name: /Order \d+ placed/ })).toBeVisible();
+  await expect(page.getByText("This is a demo order")).toBeVisible();
 });

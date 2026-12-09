@@ -168,6 +168,7 @@ def cmd_report(args: argparse.Namespace) -> int:
                 **r,
                 "required_tags": tuple(r["required_tags"]),
                 "reasons": {int(k): v for k, v in r["reasons"].items()},
+                "raw_reasons": {int(k): v for k, v in r.get("raw_reasons", {}).items()},
             }
         )
         for r in saved["records"]

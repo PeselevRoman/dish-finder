@@ -38,6 +38,7 @@ def test_agent_mode_uses_llm_picks_and_keeps_reasons():
     assert rec.rounds == [[1, 2], [3, 4, 5]]
     assert rec.sources == ["agent", "agent"]
     assert rec.reasons[1] == "Italian classic"
+    assert rec.raw_reasons[1] == "Italian classic"
     assert (rec.input_tokens, rec.output_tokens) == (22, 14)
 
 

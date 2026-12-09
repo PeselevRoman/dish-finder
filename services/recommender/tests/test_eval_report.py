@@ -52,6 +52,23 @@ def test_ungrounded_rate_counts_only_records_with_reasons():
     assert s.ungrounded == pytest.approx(1.0)
 
 
+def test_ungrounded_rate_is_measured_on_the_models_reasons_before_the_guard():
+    records = [
+        RunRecord(
+            "a",
+            "agent",
+            rounds=[[2]],
+            reasons={},  # the guard dropped it
+            raw_reasons={2: "A Greek classic"},
+            sources=["agent"],
+        ),
+    ]
+
+    s = score_records(_index(), _two_scenarios(), records)
+
+    assert s.ungrounded == pytest.approx(1.0)
+
+
 def test_fallbacks_counts_rounds_not_scenarios():
     records = [
         RunRecord("a", "agent", rounds=[[2], [4]], sources=["fallback", "agent"]),

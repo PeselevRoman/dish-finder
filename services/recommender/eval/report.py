@@ -49,7 +49,8 @@ def score_records(
         hits.append(1.0 if rec.rounds and hit_at_2(index, rec.rounds[0], s.hit) else 0.0)
         shares.append(hit_share(index, shown, s.hit))
         div.append(diversity(index, shown))
-        ungr.append(ungrounded_rate(index, rec.reasons))
+        # Scored on what the model wrote: the guard has already removed those from `reasons`.
+        ungr.append(ungrounded_rate(index, rec.raw_reasons or rec.reasons))
         fallbacks += sum(1 for src in rec.sources if src == "fallback")
         costs.append(rec.input_tokens * INPUT_PRICE + rec.output_tokens * OUTPUT_PRICE)
     return Scores(
@@ -69,7 +70,7 @@ def _pct(v: float | None) -> str:
 
 
 HEADER = (
-    "| mode | scenarios | compliance | hit@2 | hit share | diversity | ungrounded reasons "
+    "| mode | scenarios | compliance | hit@2 | hit share | diversity | ungrounded reasons (model) "
     "| fallback rounds | cost per session |"
 )
 

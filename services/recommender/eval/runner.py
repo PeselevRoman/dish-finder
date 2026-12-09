@@ -66,6 +66,8 @@ class RunRecord:
     mode: Mode
     rounds: list[list[int]] = field(default_factory=list)
     reasons: dict[int, str] = field(default_factory=dict)
+    # The model's own reasons before the grounding guard replaced some (what the eval scores).
+    raw_reasons: dict[int, str] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)
     required_tags: tuple[str, ...] = ()
     matching: int | None = None
@@ -122,6 +124,7 @@ def run_scenario(
         result = runner.run(state, request)
         record.rounds.append([c.dish_id for c in result.picks])
         record.reasons.update(result.reasons)
+        record.raw_reasons.update(result.raw_reasons)
         record.sources.append(result.source)
         if n == 0:
             record.matching = result.matching
