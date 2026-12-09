@@ -1,0 +1,207 @@
+# Eval scenarios. `must`: every shown dish must satisfy it (hard constraints from the user).
+# `hit`: at least one of the first two dishes must satisfy it (what the user is looking for).
+# `like_x`: a loose free-text wish, used to check how many required tags the prompt produces.
+# Splits: 15 `tune` (weights and prompt are chosen on these) and 5 `holdout` (reported separately).
+
+# ---- tune ----
+
+[[scenario]]
+id = "veg-spicy-not-italian"
+name = "Vegetarian, spicy, not Italian"
+split = "tune"
+required = ["diet:vegetarian"]
+excluded = ["cuisine:italian"]
+preferred = ["spice:hot", "spice:very_hot"]
+[scenario.must]
+all_of = ["diet:vegetarian"]
+none_of = ["cuisine:italian"]
+[scenario.hit]
+all_of = ["diet:vegetarian"]
+any_of = ["spice:hot", "spice:very_hot"]
+
+[[scenario]]
+id = "vegan-light"
+name = "Vegan and light"
+split = "tune"
+required = ["diet:vegan"]
+preferred = ["weight:light"]
+[scenario.must]
+all_of = ["diet:vegan"]
+[scenario.hit]
+all_of = ["diet:vegan", "weight:light"]
+
+[[scenario]]
+id = "glutenfree-soup"
+name = "Gluten free soup"
+split = "tune"
+required = ["diet:gluten_free"]
+preferred = ["dish_type:soup"]
+[scenario.must]
+all_of = ["diet:gluten_free"]
+[scenario.hit]
+all_of = ["diet:gluten_free", "dish_type:soup"]
+
+[[scenario]]
+id = "sweet-dessert"
+name = "A sweet dessert"
+split = "tune"
+preferred = ["dish_type:dessert", "flavor:sweet"]
+[scenario.hit]
+all_of = ["dish_type:dessert"]
+
+[[scenario]]
+id = "budget-noodles"
+name = "Cheap noodles, dumplings or rice"
+split = "tune"
+preferred = ["price:budget", "dish_type:noodles", "dish_type:dumplings", "dish_type:rice_dish"]
+[scenario.hit]
+all_of = ["price:budget"]
+any_of = ["dish_type:noodles", "dish_type:dumplings", "dish_type:rice_dish"]
+
+[[scenario]]
+id = "cold-light"
+name = "Something cold and light"
+split = "tune"
+required = ["temperature:cold_dish"]
+preferred = ["weight:light"]
+[scenario.must]
+all_of = ["temperature:cold_dish"]
+[scenario.hit]
+all_of = ["temperature:cold_dish", "weight:light"]
+
+[[scenario]]
+id = "profile-thai-japanese"
+name = "Profile: likes Thai and Japanese"
+split = "tune"
+favorite_cuisines = ["thai", "japanese"]
+[scenario.hit]
+any_of = ["cuisine:thai", "cuisine:japanese"]
+
+[[scenario]]
+id = "profile-mediterranean"
+name = "Profile: likes Greek, Turkish and Lebanese"
+split = "tune"
+favorite_cuisines = ["greek", "turkish", "lebanese"]
+[scenario.hit]
+any_of = ["cuisine:greek", "cuisine:turkish", "cuisine:lebanese"]
+
+[[scenario]]
+id = "profile-mexican-no-cilantro"
+name = "Profile: likes Mexican, hates cilantro"
+split = "tune"
+favorite_cuisines = ["mexican"]
+hated_ingredients = ["cilantro"]
+[scenario.must]
+none_of = ["ingredient:cilantro"]
+[scenario.hit]
+all_of = ["cuisine:mexican"]
+
+[[scenario]]
+id = "halal-grill"
+name = "Halal grilled meat"
+split = "tune"
+required = ["diet:halal"]
+preferred = ["dish_type:grilled_meat"]
+[scenario.must]
+all_of = ["diet:halal"]
+[scenario.hit]
+all_of = ["diet:halal", "dish_type:grilled_meat"]
+
+[[scenario]]
+id = "text-spicy-veg"
+name = "Free text: spicy and vegetarian"
+split = "tune"
+free_text = "something spicy and vegetarian"
+[scenario.must]
+all_of = ["diet:vegetarian"]
+[scenario.hit]
+all_of = ["diet:vegetarian"]
+any_of = ["spice:hot", "spice:very_hot"]
+
+[[scenario]]
+id = "like-shnitzel"
+name = "Like X: something like shnitzel"
+split = "tune"
+free_text = "something like shnitzel"
+like_x = true
+[scenario.hit]
+any_of = ["dish_type:grilled_meat", "dish_type:sandwich", "ingredient:chicken"]
+
+[[scenario]]
+id = "like-pad-thai"
+name = "Like X: something like pad thai"
+split = "tune"
+free_text = "something like pad thai"
+like_x = true
+[scenario.hit]
+any_of = ["cuisine:thai", "dish_type:noodles"]
+
+[[scenario]]
+id = "like-greek-salad"
+name = "Like X: a light lunch like a greek salad"
+split = "tune"
+free_text = "a light lunch like a greek salad"
+like_x = true
+[scenario.hit]
+any_of = ["dish_type:salad", "dish_type:appetizer"]
+
+[[scenario]]
+id = "vegan-nutfree-stew"
+name = "Vegan, nut free, hearty stew"
+split = "tune"
+required = ["diet:vegan", "diet:nut_free"]
+preferred = ["dish_type:stew", "weight:heavy"]
+[scenario.must]
+all_of = ["diet:vegan", "diet:nut_free"]
+[scenario.hit]
+all_of = ["diet:vegan", "diet:nut_free"]
+any_of = ["dish_type:stew", "weight:heavy"]
+
+# ---- holdout ----
+
+[[scenario]]
+id = "ho-veg-light-cold"
+name = "Holdout: vegetarian light lunch, ideally cold"
+split = "holdout"
+required = ["diet:vegetarian", "weight:light"]
+preferred = ["temperature:cold_dish"]
+[scenario.must]
+all_of = ["diet:vegetarian", "weight:light"]
+[scenario.hit]
+all_of = ["diet:vegetarian", "temperature:cold_dish"]
+
+[[scenario]]
+id = "ho-like-cheeseburger"
+name = "Holdout, like X: something like a cheeseburger"
+split = "holdout"
+free_text = "something like a cheeseburger"
+like_x = true
+[scenario.hit]
+any_of = ["dish_type:burger", "dish_type:sandwich", "ingredient:beef"]
+
+[[scenario]]
+id = "ho-profile-korean-indian"
+name = "Holdout, profile: likes Korean and Indian"
+split = "holdout"
+favorite_cuisines = ["korean", "indian"]
+[scenario.hit]
+any_of = ["cuisine:korean", "cuisine:indian"]
+
+[[scenario]]
+id = "ho-dairyfree-seafood"
+name = "Holdout: dairy free seafood"
+split = "holdout"
+required = ["diet:dairy_free"]
+preferred = ["dish_type:seafood"]
+[scenario.must]
+all_of = ["diet:dairy_free"]
+[scenario.hit]
+all_of = ["diet:dairy_free", "dish_type:seafood"]
+
+[[scenario]]
+id = "ho-text-sweet-light"
+name = "Holdout, free text: sweet and not too heavy"
+split = "holdout"
+free_text = "something sweet for dessert, not too heavy"
+[scenario.hit]
+all_of = ["dish_type:dessert"]
