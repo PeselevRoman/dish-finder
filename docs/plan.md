@@ -112,8 +112,10 @@ Status: built, covered by unit and API tests, hand tested in a browser by the ow
 
 **Done when:** the hand test passes in a browser. Done.
 
-## M6: Evaluation and hardening 🟨
-Branch: `feat/m6-eval`
+## M6: Evaluation and hardening ✅
+Branch: `feat/m6-eval` (PR pending)
+
+Status: done on the branch (2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
 - [x] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [x] Tune prompt and scoring weights from the results; record them in the PR (weights unchanged D59; prompts `m3-v3` D60, `m3-v4` D61, `m3-v5` D63; results in `docs/eval.md`)
 - [x] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged). Done: `m3-v3` makes them preferred tags (D60)
