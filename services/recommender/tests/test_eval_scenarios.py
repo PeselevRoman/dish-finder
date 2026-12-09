@@ -66,3 +66,23 @@ def test_rule_any_of_is_loaded(tmp_path):
     )
     [s] = load_scenarios(path)
     assert s.hit.any_of == {"spice:hot", "spice:very_hot"}
+
+
+def test_answers_are_loaded_as_session_tag_weights(tmp_path):
+    path = _write(
+        tmp_path,
+        '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\n'
+        '[scenario.answers]\n"spice:hot" = 1.0\n"weight:heavy" = -1.0\n',
+    )
+    [s] = load_scenarios(path)
+    assert s.answers == {"spice:hot": 1.0, "weight:heavy": -1.0}
+
+
+def test_bad_answer_tag_rejected(tmp_path):
+    path = _write(
+        tmp_path,
+        '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\n'
+        '[scenario.answers]\n"cuisine:atlantis" = 1.0\n',
+    )
+    with pytest.raises(ValueError, match="a.*atlantis"):
+        load_scenarios(path)

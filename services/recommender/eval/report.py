@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from statistics import fmean
 
 from app.index import CatalogIndex
-from eval.metrics import compliance, diversity, hit_at_2, ungrounded_rate
+from eval.metrics import compliance, diversity, hit_at_2, hit_share, ungrounded_rate
 from eval.runner import RunRecord
 from eval.scenarios import Scenario
 
@@ -23,6 +23,7 @@ class Scores:
     fallbacks: int  # rounds that fell back to score order
     n: int  # scenarios
     cost_per_session: float  # dollars, mean over records
+    hit_share: float | None = None  # graded companion to hit@2 (share of all shown dishes)
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -36,6 +37,7 @@ def score_records(
     by_id = {s.id: s for s in scenarios}
     comp: list[float | None] = []
     hits: list[float] = []
+    shares: list[float | None] = []
     div: list[float | None] = []
     ungr: list[float | None] = []
     fallbacks = 0
@@ -45,6 +47,7 @@ def score_records(
         shown = [d for r in rec.rounds for d in r]
         comp.append(compliance(index, shown, s.must))
         hits.append(1.0 if rec.rounds and hit_at_2(index, rec.rounds[0], s.hit) else 0.0)
+        shares.append(hit_share(index, shown, s.hit))
         div.append(diversity(index, shown))
         ungr.append(ungrounded_rate(index, rec.reasons))
         fallbacks += sum(1 for src in rec.sources if src == "fallback")
@@ -57,6 +60,7 @@ def score_records(
         fallbacks=fallbacks,
         n=len(records),
         cost_per_session=fmean(costs) if costs else 0.0,
+        hit_share=_mean(shares),
     )
 
 
@@ -65,7 +69,7 @@ def _pct(v: float | None) -> str:
 
 
 HEADER = (
-    "| mode | scenarios | compliance | hit@2 | diversity | ungrounded reasons "
+    "| mode | scenarios | compliance | hit@2 | hit share | diversity | ungrounded reasons "
     "| fallback rounds | cost per session |"
 )
 
@@ -84,12 +88,12 @@ def render_report(
             f"## {split}",
             "",
             HEADER,
-            "|---|---|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for mode, s in modes.items():
             lines.append(
                 f"| {mode} | {s.n} | {_pct(s.compliance)} | {_pct(s.hit_at_2)} "
-                f"| {_pct(s.diversity)} | {_pct(s.ungrounded)} | {s.fallbacks} "
+                f"| {_pct(s.hit_share)} | {_pct(s.diversity)} | {_pct(s.ungrounded)} | {s.fallbacks} "
                 f"| ${s.cost_per_session:.4f} |"
             )
     if like_x:

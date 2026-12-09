@@ -174,6 +174,35 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sweep(args: argparse.Namespace) -> int:
+    """Score-only sweep on the tune split. Free-text scenarios are skipped: they need the model."""
+    from eval.sweep import sweep
+
+    index = _load_index(args.snapshot)
+    chosen = [s for s in load_scenarios(args.scenarios) if s.split == "tune" and not s.free_text]
+    grid: dict[str, list[float]] = {}
+    for item in args.grid:
+        name, sep, values = item.partition("=")
+        if not sep:
+            raise SystemExit(f"bad --grid item {item!r}, expected NAME=V1,V2,...")
+        grid[name] = [float(v) for v in values.split(",")]
+
+    def records_for(weights: dict[str, float]) -> list[RunRecord]:
+        with use_weights(weights):
+            return [run_scenario(s, index, "score", None) for s in chosen]
+
+    ranked = sweep(index, chosen, records_for, grid)
+    print(f"{len(chosen)} tune scenarios without free text, {len(ranked)} weight sets")
+    print("hit@2  hit share  compliance  diversity  weights")
+    for weights, s in ranked[: args.top]:
+        comp = "n/a" if s.compliance is None else f"{s.compliance:.2f}"
+        print(
+            f"{s.hit_at_2:.2f}   {s.hit_share or 0:.3f}      {comp}        "
+            f"{s.diversity or 0:.3f}      {weights}"
+        )
+    return 0
+
+
 def _current_weights(overrides: dict[str, float]) -> dict[str, float]:
     import app.search as search_module
 
@@ -211,6 +240,13 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--records", required=True, type=Path)
     report.add_argument("--report", type=Path)
     report.set_defaults(func=cmd_report)
+
+    sw = sub.add_parser("sweep", help="score-only weight sweep on the tune split")
+    sw.add_argument("--snapshot", required=True, type=Path)
+    sw.add_argument("--scenarios", type=Path, default=DEFAULT_SCENARIOS)
+    sw.add_argument("--grid", nargs="+", required=True, metavar="NAME=V1,V2,...")
+    sw.add_argument("--top", type=int, default=5)
+    sw.set_defaults(func=cmd_sweep)
 
     args = parser.parse_args(argv)
     return args.func(args)

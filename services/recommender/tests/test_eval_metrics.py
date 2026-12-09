@@ -6,6 +6,7 @@ from eval.metrics import (
     dish_tags,
     diversity,
     hit_at_2,
+    hit_share,
     meets,
     ungrounded,
     ungrounded_rate,
@@ -158,3 +159,9 @@ def test_hot_dish_is_not_a_spice_claim():
 
 def test_a_missing_flavor_is_still_ungrounded():
     assert ungrounded(_index(), 5, "A sweet and savory plate")  # only flavor:sweet
+
+
+def test_hit_share_is_the_fraction_of_shown_dishes_meeting_the_hit_rule():
+    idx = _index()
+    assert hit_share(idx, [1, 2, 3, 4], THAI) == 0.5
+    assert hit_share(idx, [], THAI) is None

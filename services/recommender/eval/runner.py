@@ -110,7 +110,7 @@ def run_scenario(
         preferred=s.preferred,
         want_vec=want_vector(index, s.favorite_dish_ids, s.favorite_cuisines),
         shown=(),
-        tag_weights={},
+        tag_weights=dict(s.answers),
         asked_tags=(),
         agent_questions=0,
         pending_question=None,

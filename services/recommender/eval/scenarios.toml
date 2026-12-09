@@ -1,7 +1,8 @@
 # Eval scenarios. `must`: every shown dish must satisfy it (hard constraints from the user).
 # `hit`: at least one of the first two dishes must satisfy it (what the user is looking for).
 # `like_x`: a loose free-text wish, used to check how many required tags the prompt produces.
-# Splits: 15 `tune` (weights and prompt are chosen on these) and 5 `holdout` (reported separately).
+# Splits: 18 `tune` (weights and prompt are chosen on these) and 5 `holdout` (reported separately).
+# `tag_weights` are learned long-term preferences; `answers` are this session's yes/no answers.
 
 # ---- tune ----
 
@@ -156,6 +157,35 @@ all_of = ["diet:vegan", "diet:nut_free"]
 [scenario.hit]
 all_of = ["diet:vegan", "diet:nut_free"]
 any_of = ["dish_type:stew", "weight:heavy"]
+
+[[scenario]]
+id = "learned-seafood"
+name = "Profile: likes Italian, has learned a taste for seafood and Greek"
+split = "tune"
+favorite_cuisines = ["italian"]
+tag_weights = { "dish_type:seafood" = 1.5, "cuisine:greek" = 1.0 }
+[scenario.hit]
+any_of = ["dish_type:seafood", "cuisine:greek"]
+
+[[scenario]]
+id = "learned-no-dessert"
+name = "Profile: likes French, has learned to dislike desserts"
+split = "tune"
+favorite_cuisines = ["french"]
+tag_weights = { "dish_type:dessert" = -2.0, "flavor:sweet" = -1.0 }
+[scenario.must]
+none_of = ["dish_type:dessert"]
+[scenario.hit]
+all_of = ["cuisine:french"]
+none_of = ["dish_type:dessert"]
+
+[[scenario]]
+id = "answered-hot-light"
+name = "Answered yes to very hot and to light, no profile"
+split = "tune"
+answers = { "spice:very_hot" = 1.0, "weight:light" = 1.0 }
+[scenario.hit]
+all_of = ["spice:very_hot", "weight:light"]
 
 # ---- holdout ----
 

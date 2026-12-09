@@ -18,6 +18,7 @@ _KEYS = {
     "favorite_cuisines",
     "hated_ingredients",
     "tag_weights",
+    "answers",
     "required",
     "excluded",
     "preferred",
@@ -44,6 +45,7 @@ class Scenario:
     favorite_cuisines: tuple[str, ...] = ()
     hated_ingredients: frozenset[str] = frozenset()
     tag_weights: Mapping[str, float] = field(default_factory=dict)
+    answers: Mapping[str, float] = field(default_factory=dict)  # session yes/no answers
     required: frozenset[str] = frozenset()
     excluded: frozenset[str] = frozenset()
     preferred: frozenset[str] = frozenset()
@@ -61,6 +63,11 @@ def _tags(sid: str, values: list[str]) -> frozenset[str]:
         except ValueError as exc:
             raise ValueError(f"scenario {sid}: {exc}") from None
     return frozenset(out)
+
+
+def _answers(sid: str, raw: Mapping[str, float]) -> dict[str, float]:
+    _tags(sid, list(raw))  # validates every tag
+    return {k: float(v) for k, v in raw.items()}
 
 
 def _rule(sid: str, raw: Mapping) -> Rule:
@@ -98,6 +105,7 @@ def load_scenarios(path: Path) -> list[Scenario]:
                 favorite_cuisines=tuple(raw.get("favorite_cuisines", [])),
                 hated_ingredients=frozenset(raw.get("hated_ingredients", [])),
                 tag_weights=dict(raw.get("tag_weights", {})),
+                answers=_answers(sid, raw.get("answers", {})),
                 required=_tags(sid, raw.get("required", [])),
                 excluded=_tags(sid, raw.get("excluded", [])),
                 preferred=_tags(sid, raw.get("preferred", [])),

@@ -92,3 +92,11 @@ def test_counting_llm_sums_tokens_and_calls():
     counting.call("s", "u", AGENT_TOOL)
     counting.call("s", "u", AGENT_TOOL)
     assert (counting.input_tokens, counting.output_tokens, counting.calls) == (22, 14, 2)
+
+
+def test_answers_become_session_tag_weights():
+    plain = run_scenario(_scenario(), _index(), "score", None)
+    liked = run_scenario(_scenario(answers={"cuisine:thai": 1.0}), _index(), "score", None)
+
+    assert plain.rounds[0] == [1, 2]  # no signal: id order
+    assert liked.rounds[0] == [2, 4]  # the two Thai dishes lead
