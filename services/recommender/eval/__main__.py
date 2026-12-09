@@ -111,37 +111,66 @@ def cmd_run(args: argparse.Namespace) -> int:
                 ]
     flush_tracer()
 
-    sections: dict[str, dict] = {}
-    like_x: list[tuple[str, int, int | None]] = []
-    by_id = {s.id: s for s in scenarios}
-    for (split, mode), recs in records.items():
-        if not recs:
-            continue
-        sections.setdefault(split, {})[mode] = score_records(index, scenarios, recs)
-        if mode == modes[-1]:
-            like_x += [
-                (r.scenario_id, len(r.required_tags), r.matching)
-                for r in recs
-                if by_id[r.scenario_id].like_x
-            ]
+    all_records = [r for rs in records.values() for r in rs]
     meta = {
         "date": date.today().isoformat(),
         "prompt version": PROMPT_VERSION,
         "weights": ", ".join(f"{k}={v}" for k, v in sorted(_current_weights(weights).items())),
         "snapshot": index.version,
     }
-    text = render_report(sections, meta, like_x)
+    text = _report_text(index, scenarios, all_records, meta)
     if args.report:
         Path(args.report).write_text(text)
     print(text)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(
-            json.dumps(
-                {"meta": meta, "records": [asdict(r) for rs in records.values() for r in rs]},
-                indent=1,
-            )
+            json.dumps({"meta": meta, "records": [asdict(r) for r in all_records]}, indent=1)
         )
+    return 0
+
+
+def _report_text(
+    index: CatalogIndex,
+    scenarios: list[Scenario],
+    records: list[RunRecord],
+    meta: dict[str, str],
+) -> str:
+    by_id = {s.id: s for s in scenarios}
+    sections: dict[str, dict] = {}
+    for split in ("tune", "holdout"):
+        for mode in ("score", "agent"):
+            recs = [r for r in records if r.mode == mode and by_id[r.scenario_id].split == split]
+            if recs:
+                sections.setdefault(split, {})[mode] = score_records(index, scenarios, recs)
+    like_mode = "agent" if any(r.mode == "agent" for r in records) else "score"
+    like_x = [
+        (r.scenario_id, len(r.required_tags), r.matching)
+        for r in records
+        if r.mode == like_mode and by_id[r.scenario_id].like_x
+    ]
+    return render_report(sections, meta, like_x)
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    """Re-render the report from a saved run (no model calls)."""
+    index = _load_index(args.snapshot)
+    scenarios = load_scenarios(args.scenarios)
+    saved = json.loads(Path(args.records).read_text())
+    records = [
+        RunRecord(
+            **{
+                **r,
+                "required_tags": tuple(r["required_tags"]),
+                "reasons": {int(k): v for k, v in r["reasons"].items()},
+            }
+        )
+        for r in saved["records"]
+    ]
+    text = _report_text(index, scenarios, records, saved.get("meta", {}))
+    if args.report:
+        Path(args.report).write_text(text)
+    print(text)
     return 0
 
 
@@ -175,6 +204,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--out", type=Path)
     run.add_argument("--report", type=Path)
     run.set_defaults(func=cmd_run)
+
+    report = sub.add_parser("report", help="re-render the report from a saved run")
+    report.add_argument("--snapshot", required=True, type=Path)
+    report.add_argument("--scenarios", type=Path, default=DEFAULT_SCENARIOS)
+    report.add_argument("--records", required=True, type=Path)
+    report.add_argument("--report", type=Path)
+    report.set_defaults(func=cmd_report)
 
     args = parser.parse_args(argv)
     return args.func(args)

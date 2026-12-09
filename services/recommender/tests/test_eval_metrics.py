@@ -34,6 +34,19 @@ def _index() -> CatalogIndex:
             "tags": {"cuisine": ["italian"], "dish_type": ["pizza"], "ingredient": ["tomato"]},
         },
         {
+            "id": 5,
+            "restaurant_id": 4,
+            "embedding": emb,
+            "name": "Skewers",
+            "tags": {
+                "diet": ["nut_free"],
+                "dish_type": ["grilled_meat"],
+                "temperature": ["hot_dish"],
+                "ingredient": ["boiled egg noodle"],
+                "flavor": ["sweet"],
+            },
+        },
+        {
             "id": 3,
             "restaurant_id": 2,
             "embedding": emb,
@@ -127,3 +140,21 @@ def test_meets_any_of_needs_at_least_one_listed_tag():
     assert not meets(spicy, dish_tags(idx, 2))
     both = Rule(all_of=frozenset({"cuisine:thai"}), any_of=frozenset({"spice:very_hot"}))
     assert not meets(both, dish_tags(idx, 1))
+
+
+def test_hyphenated_diet_claim_is_grounded_by_the_diet_tag():
+    assert not ungrounded(_index(), 5, "A nut-free plate")
+
+
+def test_claim_inside_a_longer_own_tag_is_grounded():
+    idx = _index()
+    assert not ungrounded(idx, 5, "Fried egg noodles")  # ingredient: boiled egg noodle
+    assert not ungrounded(idx, 5, "Meat skewers")  # dish_type: grilled meat
+
+
+def test_hot_dish_is_not_a_spice_claim():
+    assert not ungrounded(_index(), 5, "Served hot")  # temperature: hot dish
+
+
+def test_a_missing_flavor_is_still_ungrounded():
+    assert ungrounded(_index(), 5, "A sweet and savory plate")  # only flavor:sweet

@@ -129,3 +129,47 @@ def test_check_passes_when_every_scenario_can_be_met(tmp_path):
     )
 
     assert main(["check", "--snapshot", str(snapshot), "--scenarios", str(scenarios)]) == 0
+
+
+def test_report_command_rescores_saved_records(tmp_path, capsys):
+    snapshot = tmp_path / "snap.json"
+    snapshot.write_text(json.dumps(make_snapshot(DEFAULT_DISHES)))
+    scenarios = tmp_path / "s.toml"
+    scenarios.write_text('[[scenario]]\nid = "a"\nname = "a"\nsplit = "tune"\n')
+    saved = tmp_path / "run.json"
+    saved.write_text(
+        json.dumps(
+            {
+                "meta": {"prompt version": "m3-v2"},
+                "records": [
+                    {
+                        "scenario_id": "a",
+                        "mode": "agent",
+                        "rounds": [[1, 2], [3]],
+                        "reasons": {},
+                        "sources": ["agent", "agent"],
+                        "required_tags": [],
+                        "matching": 5,
+                        "input_tokens": 10,
+                        "output_tokens": 5,
+                    }
+                ],
+            }
+        )
+    )
+
+    code = main(
+        [
+            "report",
+            "--snapshot",
+            str(snapshot),
+            "--scenarios",
+            str(scenarios),
+            "--records",
+            str(saved),
+        ]
+    )
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "## tune" in out and "m3-v2" in out

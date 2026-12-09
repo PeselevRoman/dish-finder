@@ -76,13 +76,16 @@ def ungrounded(index: CatalogIndex, dish_id: int, reason: str) -> bool:
     """True if the reason states a vocabulary fact or price the dish's catalog data lacks."""
     meta = index.meta[dish_id]
     own = dish_tags(index, dish_id)
-    text = f"{meta.name} {meta.description or ''}".lower()
-    remaining = reason.lower()
+    text = f"{meta.name} {meta.description or ''}".lower().replace("-", " ")
+    # A claim inside one of the dish's own longer tags is grounded too ("egg" in "egg noodle",
+    # "hot" in "hot dish", "meat" in "grilled meat"). Hyphens read as spaces ("nut-free").
+    own_text = " ".join(t.partition(":")[2].replace("_", " ") for t in own)
+    remaining = reason.lower().replace("-", " ")
     for t, pattern in _terms():
         if not pattern.search(remaining):
             continue
         remaining = pattern.sub(" ", remaining)  # a longer phrase consumes its own words
-        if t in own or pattern.search(text):
+        if t in own or pattern.search(text) or pattern.search(own_text):
             continue
         return True
     for figure in _PRICE_RE.findall(reason):
