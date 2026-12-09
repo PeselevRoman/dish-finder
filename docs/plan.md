@@ -88,7 +88,7 @@ Covered by tests with fake Profile and Catalog (`services/recommender/tests/test
 ## M5: UI ✅
 Branch: `feat/m5-ui` (merged in PR #9, together with M5b)
 
-Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested and there is no Playwright (M6). Decisions and known gaps are in D53 and D58. The API-level hand test passed on 2026-12-07 (see below) and the owner clicked through the app in a browser on 2026-12-08, during and after M5b.
+Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested; Playwright was added in M6 (`web/e2e/`, see `docs/eval.md`). Decisions and known gaps are in D53 and D58. The API-level hand test passed on 2026-12-07 (see below) and the owner clicked through the app in a browser on 2026-12-08, during and after M5b.
 - [x] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [x] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
 - [x] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
@@ -112,16 +112,30 @@ Status: built, covered by unit and API tests, hand tested in a browser by the ow
 
 **Done when:** the hand test passes in a browser. Done.
 
-## M6: Evaluation and hardening ⬜
-Branch: `feat/m6-eval`
-- [ ] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
-- [ ] Tune prompt and scoring weights from the results; record them in the PR
-- [ ] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged)
-- [ ] Web checks that M5 did not cover: keyboard focus, contrast and a Playwright run of the demo flow (M5 notes)
-- [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
-- [ ] Check the cost per session in Langfuse (< $0.01 target). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
+## M6: Evaluation and hardening ✅
+Branch: `feat/m6-eval` (PR pending)
+
+Status: done on the branch (2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
+- [x] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
+- [x] Tune prompt and scoring weights from the results; record them in the PR (weights unchanged D59; prompts `m3-v3` D60, `m3-v4` D61, `m3-v5` D63; results in `docs/eval.md`)
+- [x] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged). Done: `m3-v3` makes them preferred tags (D60)
+- [x] Web checks that M5 did not cover: keyboard focus, contrast and a Playwright run of the demo flow (M5 notes) (2026-12-09: 7 Playwright tests pass, two contrast failures fixed; results in `docs/eval.md`)
+- [x] E2E smoke test of the full flow, run locally (2026-12-09: `scripts/e2e_smoke.py`, 31 of 31 steps passed; re-run on the deployed app in M7)
+- [x] Check the cost per session in Langfuse (< $0.01 target; checked on 2026-12-09: about $0.0026 per agent call, a 3 to 4 action session is at the edge, not clearly met, D61). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
 
 **Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
+
+Deferred minors (found in the M6 reviews, not fixed; see the rule in `CLAUDE.md`):
+- [ ] `web/e2e/keyboard.spec.ts`: the focus-ring detector counts any non-`none` `box-shadow` as a ring, so a Tailwind `ring-*` class (including `ring-transparent`) can hide a removed outline. Compare the shadow before and after focus instead
+- [ ] `web/e2e/keyboard.spec.ts`: the two layout tests sit inside a `for` loop without indentation (no formatter is configured for the web code)
+- [ ] `scripts/e2e_smoke.py`: the "ask me a question" step fails when the agent legitimately has nothing to ask (`NOTHING_TO_ASK_MESSAGE`); accept a suggestions answer with a message
+- [ ] `scripts/e2e_smoke.py`: an unexpected response shape (`KeyError` on `kind` or `learning`) escapes `main` as a traceback with no summary; catch `Exception` next to `Abort`
+- [ ] `scripts/e2e_smoke.py` and `web/e2e/helpers.ts`: both reset the demo profile at whatever URL they are given. Add a `--yes-reset` flag or a warning for a non-localhost URL before the M7 run against the deployed app
+- [ ] `eval/scenarios.py`: `hated_ingredients`, `favorite_cuisines` and `tag_weights` are not validated (a typo silently turns a constraint into a no-op), and `favorite_dish_ids` is not checked against the snapshot
+- [ ] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
+- [ ] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7)
+- [ ] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`)
+- [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason
 
 ## M7: Deploy to AWS ⬜
 Branch: `feat/m7-deploy`

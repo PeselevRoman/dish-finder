@@ -85,6 +85,8 @@ curl http://localhost:3000/healthz
 uv run pytest && uv run ruff check .
 # web
 cd web && npm test && npm run typecheck
+# web E2E (needs all services running; install Chromium once with: cd web && npx playwright install chromium)
+cd web && npm run e2e
 ```
 
 ### Local database

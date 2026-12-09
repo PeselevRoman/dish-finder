@@ -138,7 +138,7 @@ export default function OnboardingPage() {
                 <li
                   key={t.cuisine}
                   className={`relative overflow-hidden rounded-card bg-surface pb-2 ring-2 [&_a]:relative [&_a]:z-10 [&_a:focus-visible]:outline-offset-[-2px] ${
-                    on ? "ring-saffron" : "ring-transparent hover:ring-saffron/50"
+                    on ? "ring-ink" : "ring-transparent hover:ring-saffron/50"
                   }`}
                 >
                   <Photo dish={tileAsDish(t)} />
@@ -176,7 +176,7 @@ export default function OnboardingPage() {
                     aria-pressed={on}
                     onClick={() => toggleChip(c)}
                     className={`rounded-full px-4 py-2 text-sm ring-2 ${
-                      on ? "bg-surface font-bold ring-saffron" : "bg-surface ring-transparent"
+                      on ? "bg-surface font-bold ring-ink" : "bg-surface ring-transparent"
                     }`}
                   >
                     {c}

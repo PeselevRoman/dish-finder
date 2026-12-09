@@ -48,6 +48,30 @@ def test_recommend_makes_one_call_and_returns_agent_picks_with_reasons():
     assert result.state.shown == (5, 3)
 
 
+def test_reason_with_a_fact_the_dish_lacks_is_dropped_and_others_are_kept():
+    # Caesar Salad has no cheese or lime in its data; Tofu Curry is vegan.
+    llm = FakeLlm(recommend((5, "A vegan curry."), (3, "A salad with cheese and lime.")))
+    state = session_state()
+
+    result = make_runner(graph_fakes(llm=llm)).run(state, AgentRequest())
+
+    assert result.source == "agent"
+    assert _ids(result) == [5, 3]
+    assert dict(result.reasons) == {5: "A vegan curry."}
+    # The model's own reasons stay on the result so the eval can measure what the guard replaced.
+    assert dict(result.raw_reasons) == {5: "A vegan curry.", 3: "A salad with cheese and lime."}
+
+
+def test_a_reason_naming_a_favorite_dish_is_kept():
+    # "thai" is a cuisine term the Caesar Salad lacks; here it only names the user's favorite.
+    llm = FakeLlm(recommend((3, "Lighter than your favorite Pad Thai.")))
+    fakes = graph_fakes(llm=llm, profile=ProfileData(favorites=[2], hard_prefs=[], preferables=[]))
+
+    result = make_runner(fakes).run(session_state(), AgentRequest())
+
+    assert dict(result.reasons) == {3: "Lighter than your favorite Pad Thai."}
+
+
 def test_free_text_parses_then_recommends_and_filters():
     llm = FakeLlm(intent(required=["weight:light"]), recommend(1, 2))
     fakes = graph_fakes(llm=llm, embedder=FakeEmbedder(vector=(0.0, 1.0)))

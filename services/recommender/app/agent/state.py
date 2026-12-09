@@ -1,7 +1,7 @@
 """Value types going into and out of the agent graph."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -46,4 +46,6 @@ class AgentResult:
     ctx: Context
     index: CatalogIndex
     agent_asked: bool = False  # a question the agent chose to ask, not the user
+    # The model's own reasons for the shown picks, before the grounding guard replaced some.
+    raw_reasons: Mapping[int, str] = field(default_factory=dict)
     matching: int | None = None  # dishes meeting the requirements, shown or not

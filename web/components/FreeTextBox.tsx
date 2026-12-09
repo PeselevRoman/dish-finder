@@ -37,7 +37,7 @@ export function FreeTextBox({ onSubmit, disabled, focusSignal = false }: Props) 
         onChange={(e) => setText(e.target.value)}
         aria-label="Describe what you want"
         placeholder="Describe what you want"
-        className="min-w-0 flex-1 rounded-button bg-surface px-3 py-2 ring-1 ring-ink/20 read-only:opacity-70"
+        className="min-w-0 flex-1 rounded-button bg-surface px-3 py-2 ring-1 ring-muted read-only:opacity-70"
       />
       <button
         type="submit"

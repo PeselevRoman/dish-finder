@@ -74,7 +74,7 @@ def _build(ctx=None, **kw):
 
 
 def test_version_and_tools():
-    assert PROMPT_VERSION == "m3-v2"
+    assert PROMPT_VERSION == "m3-v5"
     assert AGENT_TOOL.name == "respond"
     props = AGENT_TOOL.schema["properties"]
     assert props["action"]["enum"] == ["recommend", "ask"]
@@ -114,6 +114,12 @@ def test_system_rules():
     assert "id" in low
 
 
+def test_reasons_mention_only_the_dish_own_facts_not_the_users_words():
+    system, _ = _build()
+    assert "Describe only what the shortlist lists for that dish" in system
+    assert "do not copy ingredients or dish names from the user's wishes" in system
+
+
 def test_intent_prompt_lists_every_group():
     from dish_common.vocabulary import GROUP_ENUMS
 
@@ -144,3 +150,62 @@ def test_free_text_is_one_line_in_intent_prompt():
 def test_intent_prompt_demands_compact_lowercase_tags():
     system, _ = build_intent_prompt("something warm")
     assert "no spaces" in system and "`weight:light`" in system
+
+
+def test_intent_prompt_keeps_taste_wishes_out_of_required_tags():
+    system, _ = build_intent_prompt("something like shnitzel")
+    assert "hard constraint" in system
+    assert "like X" in system and "preferred_tags" in system
+    assert "at most two" in system
+
+
+def test_intent_prompt_never_requires_one_level_of_spicy():
+    system, _ = build_intent_prompt("something spicy")
+    assert "spicy" in system and "hot and very_hot" in system
+
+
+def _long_dish_index() -> CatalogIndex:
+    dishes = [
+        {
+            "id": 9,
+            "restaurant_id": 1,
+            "name": "Garlic Bowl",
+            "restaurant_name": "Rest",
+            "price": 10.0,
+            "tags": {
+                "cuisine": ["thai"],
+                "diet": ["halal", "vegan"],
+                "ingredient": ["garlic", "onion"],
+            },
+            "embedding": [1.0, 0.0],
+        }
+    ]
+    return CatalogIndex.from_snapshot(make_snapshot(dishes))
+
+
+def _candidate_line(ctx) -> str:
+    _, user = build_agent_prompt(
+        _long_dish_index(),
+        ctx,
+        [Candidate(9, 1, 0.5)],
+        count=1,
+        free_text=None,
+        answers={},
+        shown_names=[],
+        favorite_names=[],
+    )
+    return next(line for line in user.split("\n") if line.startswith("9: "))
+
+
+def test_candidate_tags_are_grouped_one_prefix_per_group():
+    ctx = _ctx(session_tags=SessionTags(frozenset(), frozenset(), frozenset({"diet:vegan"})))
+    assert _candidate_line(ctx) == (
+        "9: Garlic Bowl, Rest, 10: cuisine:thai; diet:vegan; ingredient:garlic,onion"
+    )
+
+
+def test_diet_tags_appear_only_when_the_session_asks_for_them():
+    ctx = _ctx(session_tags=SessionTags(frozenset(), frozenset(), frozenset()))
+    line = _candidate_line(ctx)
+    assert "diet" not in line and "halal" not in line
+    assert "ingredient:garlic,onion" in line
