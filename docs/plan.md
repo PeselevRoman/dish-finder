@@ -88,7 +88,7 @@ Covered by tests with fake Profile and Catalog (`services/recommender/tests/test
 ## M5: UI ✅
 Branch: `feat/m5-ui` (merged in PR #9, together with M5b)
 
-Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested and there is no Playwright (M6). Decisions and known gaps are in D53 and D58. The API-level hand test passed on 2026-12-07 (see below) and the owner clicked through the app in a browser on 2026-12-08, during and after M5b.
+Status: built and covered by unit tests of the client logic (`web/lib/`); components are not unit-tested; Playwright was added in M6 (`web/e2e/`, see `docs/eval.md`). Decisions and known gaps are in D53 and D58. The API-level hand test passed on 2026-12-07 (see below) and the owner clicked through the app in a browser on 2026-12-08, during and after M5b.
 - [x] Screens: onboarding, settings, helper (cards with photo, name, restaurant, price, reason), dish details, mock order confirmation
 - [x] 👍/👎 with the optional "Never show" menu, question card, free-text box, "ask me a question" button
 - [x] Photo credit under each photo: the text from `photo_credit` ("Photo by {name} on Unsplash") linked to `photo_credit_url` (the photographer's profile with `utm_source=dish_finder&utm_medium=referral`), shown with "Illustrative photo"; a dish without a photo shows a placeholder (spec NFR8, D47)
