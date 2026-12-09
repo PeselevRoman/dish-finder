@@ -23,7 +23,11 @@ def dish_tags(index: CatalogIndex, dish_id: int) -> frozenset[str]:
 
 
 def meets(rule: Rule, tags: frozenset[str]) -> bool:
-    return rule.all_of <= tags and not (rule.none_of & tags)
+    return (
+        rule.all_of <= tags
+        and not (rule.none_of & tags)
+        and (not rule.any_of or bool(rule.any_of & tags))
+    )
 
 
 def compliance(index: CatalogIndex, dish_ids: Sequence[int], must: Rule) -> float | None:

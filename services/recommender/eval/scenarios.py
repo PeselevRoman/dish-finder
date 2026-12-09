@@ -32,6 +32,7 @@ _KEYS = {
 class Rule:
     all_of: frozenset[str] = frozenset()
     none_of: frozenset[str] = frozenset()
+    any_of: frozenset[str] = frozenset()  # empty: no constraint; else at least one present
 
 
 @dataclass(frozen=True)
@@ -63,10 +64,14 @@ def _tags(sid: str, values: list[str]) -> frozenset[str]:
 
 
 def _rule(sid: str, raw: Mapping) -> Rule:
-    extra = set(raw) - {"all_of", "none_of"}
+    extra = set(raw) - {"all_of", "none_of", "any_of"}
     if extra:
         raise ValueError(f"scenario {sid}: unknown rule key {min(extra)}")
-    return Rule(_tags(sid, raw.get("all_of", [])), _tags(sid, raw.get("none_of", [])))
+    return Rule(
+        _tags(sid, raw.get("all_of", [])),
+        _tags(sid, raw.get("none_of", [])),
+        _tags(sid, raw.get("any_of", [])),
+    )
 
 
 def load_scenarios(path: Path) -> list[Scenario]:

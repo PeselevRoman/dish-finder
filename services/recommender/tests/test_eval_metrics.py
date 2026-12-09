@@ -118,3 +118,12 @@ def test_ungrounded_rate():
     idx = _index()
     assert ungrounded_rate(idx, {2: "Italian pizza", 1: "A vegan Greek bowl"}) == pytest.approx(0.5)
     assert ungrounded_rate(idx, {}) is None
+
+
+def test_meets_any_of_needs_at_least_one_listed_tag():
+    idx = _index()
+    spicy = Rule(any_of=frozenset({"spice:hot", "spice:very_hot"}))
+    assert meets(spicy, dish_tags(idx, 1))  # dish 1 is spice:hot
+    assert not meets(spicy, dish_tags(idx, 2))
+    both = Rule(all_of=frozenset({"cuisine:thai"}), any_of=frozenset({"spice:very_hot"}))
+    assert not meets(both, dish_tags(idx, 1))

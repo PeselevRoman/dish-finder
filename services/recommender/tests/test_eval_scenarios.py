@@ -56,3 +56,13 @@ def test_bad_tag_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="a.*atlantis"):
         load_scenarios(path)
+
+
+def test_rule_any_of_is_loaded(tmp_path):
+    path = _write(
+        tmp_path,
+        '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\n'
+        '[scenario.hit]\nany_of = ["spice:hot", "spice:very_hot"]\n',
+    )
+    [s] = load_scenarios(path)
+    assert s.hit.any_of == {"spice:hot", "spice:very_hot"}
