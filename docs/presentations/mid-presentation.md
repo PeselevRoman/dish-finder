@@ -11,4 +11,4 @@ We measured what one agent call costs in Langfuse, then shortened the dish list 
 
 Source: Langfuse traces, one agent call per cell, run on 2026-12-09. The token counts come from the eval harness for the same two runs.
 
-**Limits to say out loud.** This is one scenario, one trace per cell, not an average over many sessions. The text got 30% shorter but the tokens only 15%, and output tokens cost five times more than input tokens, so the saving is about 10%. At about $0.0026 per call, a session of 3 to 4 actions costs about $0.008 to $0.011 for the agent calls, so the target of under $0.01 per session is met for short sessions and at the edge for long ones.
+**Limits to say out loud.** This is one scenario, one trace per cell, not an average over many sessions. The text got 30% shorter but the tokens only 15%, and output tokens cost five times more than input tokens, so the saving is about 10%.
