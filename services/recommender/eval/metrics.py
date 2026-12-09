@@ -64,8 +64,7 @@ def _terms() -> tuple[tuple[str, re.Pattern[str]], ...]:
             found[tag(group.value, member.value)] = member.value.replace("_", " ").lower()
     ordered = sorted(found.items(), key=lambda kv: -len(kv[1]))
     return tuple(
-        (t, re.compile(rf"(?<![a-z]){_term_pattern(phrase)}(?![a-z])"))
-        for t, phrase in ordered
+        (t, re.compile(rf"(?<![a-z]){_term_pattern(phrase)}(?![a-z])")) for t, phrase in ordered
     )
 
 

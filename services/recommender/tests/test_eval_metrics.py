@@ -18,20 +18,33 @@ def _index() -> CatalogIndex:
     emb = [1.0, 0.0]
     dishes = [
         {
-            "id": 1, "restaurant_id": 1, "embedding": emb, "name": "Spicy Noodle Bowl",
-            "description": "with peanut sauce", "price": 48.0,
+            "id": 1,
+            "restaurant_id": 1,
+            "embedding": emb,
+            "name": "Spicy Noodle Bowl",
+            "description": "with peanut sauce",
+            "price": 48.0,
             "tags": {"cuisine": ["thai"], "diet": ["vegan"], "spice": ["hot"]},
         },
         {
-            "id": 2, "restaurant_id": 1, "embedding": emb, "name": "Margherita",
+            "id": 2,
+            "restaurant_id": 1,
+            "embedding": emb,
+            "name": "Margherita",
             "tags": {"cuisine": ["italian"], "dish_type": ["pizza"], "ingredient": ["tomato"]},
         },
         {
-            "id": 3, "restaurant_id": 2, "embedding": emb, "name": "Soup",
+            "id": 3,
+            "restaurant_id": 2,
+            "embedding": emb,
+            "name": "Soup",
             "tags": {"cuisine": ["thai"]},
         },
         {
-            "id": 4, "restaurant_id": 3, "embedding": emb, "name": "Salad",
+            "id": 4,
+            "restaurant_id": 3,
+            "embedding": emb,
+            "name": "Salad",
             "tags": {"cuisine": ["greek"]},
         },
     ]

@@ -76,7 +76,9 @@ class RunRecord:
 def profile_for(s: Scenario) -> ProfileData:
     return ProfileData(
         favorites=list(s.favorite_dish_ids),
-        hard_prefs=[HardPref(type="hated_ingredient", value=v) for v in sorted(s.hated_ingredients)],
+        hard_prefs=[
+            HardPref(type="hated_ingredient", value=v) for v in sorted(s.hated_ingredients)
+        ],
         preferables=[Preferable(type="tag", value=t, weight=w) for t, w in s.tag_weights.items()],
         favorite_cuisines=list(s.favorite_cuisines),
     )
@@ -129,4 +131,3 @@ def run_scenario(
         record.input_tokens = counting.input_tokens
         record.output_tokens = counting.output_tokens
     return record
-
