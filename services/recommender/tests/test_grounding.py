@@ -97,3 +97,10 @@ def test_spicy_wording_needs_a_spicy_dish():
     assert ungrounded(_index(), 1, "A fiery curry")
     hot = {"cuisine": ["indian"], "spice": ["hot"], "ingredient": ["tofu"]}
     assert not ungrounded(_index(tags=hot), 1, "Super spicy curry")
+
+
+@pytest.mark.parametrize(
+    "reason", ["A quick stir-fry of tofu", "Deep-fried tofu curry", "A pan fried tofu dish"]
+)
+def test_a_cooking_method_is_not_the_fry_ingredient(reason):
+    assert not ungrounded(_index(), 1, reason)

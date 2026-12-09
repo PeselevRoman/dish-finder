@@ -24,6 +24,9 @@ _NEGATED_BEFORE = re.compile(
 )
 _FREE_AFTER = re.compile(r"\s*free\b")
 
+# Cooking methods that contain an ingredient word ("stir-fry" is not the ingredient "fry").
+_COOKING_METHODS = re.compile(r"(?<![a-z])(?:stir|deep|pan|air) fr(?:y|ied|ies)(?![a-z])")
+
 # Wording that is not a vocabulary value but claims one: "spicy" needs a hot dish. A mild dish
 # or one without a spice tag may not be called spicy.
 _ALIASES: tuple[tuple[frozenset[str], str], ...] = (
@@ -89,7 +92,7 @@ def ungrounded(index: CatalogIndex, dish_id: int, reason: str, allowed: Sequence
     # A claim inside one of the dish's own longer tags is grounded too ("egg" in "egg noodle",
     # "hot" in "hot dish", "meat" in "grilled meat"). Hyphens read as spaces ("nut-free").
     own_text = " ".join(t.partition(":")[2].replace("_", " ") for t in own)
-    remaining = reason.lower().replace("-", " ")
+    remaining = _COOKING_METHODS.sub(" ", reason.lower().replace("-", " "))
     for phrase in sorted(allowed, key=len, reverse=True):
         remaining = remaining.replace(phrase.lower().replace("-", " "), " ")
     for grounding, pattern in _terms():
