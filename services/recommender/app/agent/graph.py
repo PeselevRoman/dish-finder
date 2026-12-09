@@ -38,6 +38,7 @@ from app.agent.state import AgentRequest, AgentResult, SessionState
 from app.clients import ProfileClient, ProfileData
 from app.context import build_context
 from app.domain import Candidate, Context, LongTerm, SessionTags
+from app.grounding import ungrounded
 from app.index import CatalogIndex
 from app.provider import IndexProvider
 from app.search import SHORTLIST_SIZE, filter_mask, search
@@ -282,7 +283,13 @@ class AgentRunner:
                 chosen = pick_suggestions(index, ctx, count, picker=lambda _c: list(llm_picks))
                 kept = {c.dish_id for c in chosen} & set(llm_picks)
                 if kept:
-                    reasons = {i: r for i, r in s.get("llm_reasons", {}).items() if i in kept}
+                    # A reason that states a fact the dish's data lacks is dropped: the route then
+                    # shows the catalog-built reason for that dish instead.
+                    reasons = {
+                        i: r
+                        for i, r in s.get("llm_reasons", {}).items()
+                        if i in kept and not ungrounded(index, i, r)
+                    }
                     return {"picks": tuple(chosen), "source": "agent", "reasons": reasons}
                 log.info("no LLM pick survived validation: fallback")
             chosen = pick_suggestions(index, ctx, count)

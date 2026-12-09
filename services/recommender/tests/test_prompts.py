@@ -74,7 +74,7 @@ def _build(ctx=None, **kw):
 
 
 def test_version_and_tools():
-    assert PROMPT_VERSION == "m3-v4"
+    assert PROMPT_VERSION == "m3-v5"
     assert AGENT_TOOL.name == "respond"
     props = AGENT_TOOL.schema["properties"]
     assert props["action"]["enum"] == ["recommend", "ask"]
@@ -112,6 +112,12 @@ def test_system_rules():
     assert "best in town" in low or "global" in low
     assert "only" in low and "supplied" in low or "provided" in low
     assert "id" in low
+
+
+def test_reasons_mention_only_the_dish_own_facts_not_the_users_words():
+    system, _ = _build()
+    assert "Describe only what the shortlist lists for that dish" in system
+    assert "do not copy ingredients or dish names from the user's wishes" in system
 
 
 def test_intent_prompt_lists_every_group():
