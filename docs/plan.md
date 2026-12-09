@@ -118,7 +118,7 @@ Branch: `feat/m6-eval`
 - [x] Tune prompt and scoring weights from the results; record them in the PR (weights unchanged D59; prompts `m3-v3` D60, `m3-v4` D61, `m3-v5` D63; results in `docs/eval.md`)
 - [x] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged). Done: `m3-v3` makes them preferred tags (D60)
 - [ ] Web checks that M5 did not cover: keyboard focus, contrast and a Playwright run of the demo flow (M5 notes)
-- [ ] E2E smoke test of the full flow, run locally (re-run on the deployed app in M7)
+- [x] E2E smoke test of the full flow, run locally (2026-12-09: `scripts/e2e_smoke.py`, 31 of 31 steps passed; re-run on the deployed app in M7)
 - [x] Check the cost per session in Langfuse (< $0.01 target; checked on 2026-12-09: about $0.0026 per agent call, a 3 to 4 action session is at the edge, not clearly met, D61). Known risk from the M3 hand test (2026-12-05, prompt `m3-v1`, Haiku 4.5): an agent call is about 2,100 input and 170 output tokens, about $0.003 (Langfuse prices the model correctly); a free-text action adds a parse call of about $0.0015; a session of 3 to 4 actions is therefore about $0.009 to $0.012, at or just over the target. M4 adds feedback to the prompt, so it will grow. Levers: shorter candidate lines (descriptions, tags), a shorter feedback section, prompt caching only if the static part is large enough. Judge any trim on the eval scenarios, not by guess. If M6 is cut, do a quick candidate-line trim in M5 so the target is not left unchecked
 
 **Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
