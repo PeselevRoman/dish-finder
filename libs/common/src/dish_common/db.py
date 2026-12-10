@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
+CONNECT_TIMEOUT_SECONDS = 5
+
 
 def database_url() -> str:
     url = os.environ.get("DATABASE_URL")
@@ -23,7 +25,13 @@ def _normalize(url: str) -> str:
 
 
 def make_engine(url: str | None = None) -> Engine:
-    return create_engine(_normalize(url or database_url()), pool_pre_ping=True)
+    # A stopped or unreachable RDS drops packets silently; without a connect timeout a request
+    # would wait about two minutes (the ALB gives up first) instead of getting a fast 503.
+    return create_engine(
+        _normalize(url or database_url()),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 @contextmanager

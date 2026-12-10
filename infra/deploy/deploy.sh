@@ -8,6 +8,9 @@ set -euo pipefail
 
 APP_DIR=${APP_DIR:-/opt/dish-finder}
 HEALTH_TIMEOUT_SECONDS=${HEALTH_TIMEOUT_SECONDS:-120}
+# SSM Run Command starts the script with a bare environment: no HOME, maybe no default region.
+export HOME=${HOME:-/root}
+export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
 cd "$APP_DIR"
 
 git fetch --quiet origin main
@@ -20,13 +23,22 @@ params=$(aws ssm get-parameters-by-path --path /dish-finder/ --with-decryption \
   --query 'Parameters[].[Name,Value]' --output text)
 while IFS=$'\t' read -r name value; do
   [ -n "$name" ] || continue
-  export "${name##*/}=$value"
+  key=${name##*/}
+  # A bad name must not reach `export`: bash would print "key=value" in its error message, and
+  # the CD log (public for a public repository) would show the secret.
+  if [[ ! $key =~ ^[A-Z_][A-Z0-9_]*$ ]]; then
+    echo "bad parameter name (use UPPER_CASE, like the environment variable): $name" >&2
+    exit 1
+  fi
+  export "$key=$value"
 done <<<"$params"
 unset params
 
 COMPOSE=(docker compose -f infra/docker-compose.yml -f infra/docker-compose.aws.yml)
 
-"${COMPOSE[@]}" build
+# --quiet keeps the build progress out of the SSM output, which is cut at a few thousand
+# characters and would otherwise hide the real error (a failed migration or health check).
+"${COMPOSE[@]}" build --quiet
 
 for service in catalog profile recommender; do
   "${COMPOSE[@]}" run --rm --no-deps "$service" alembic upgrade head

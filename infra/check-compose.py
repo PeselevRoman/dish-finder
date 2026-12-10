@@ -33,6 +33,10 @@ REQUIRED_ENV = {
         "LANGFUSE_PUBLIC_KEY",
         "LANGFUSE_SECRET_KEY",
         "LANGFUSE_HOST",
+        # Optional overrides: a key with no value is passed through only when it is set.
+        "AGENT_TIMEOUT_SECONDS",
+        "EMBED_TIMEOUT_SECONDS",
+        "INDEX_RETRY_BACKOFF_SECONDS",
     ],
 }
 

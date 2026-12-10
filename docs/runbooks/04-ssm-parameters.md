@@ -4,7 +4,7 @@
 Store the app's settings in Systems Manager Parameter Store, under the path `/dish-finder/`.
 
 ## Why
-Secrets must never be in the repository or in a file on the server. `deploy.sh` reads every parameter under `/dish-finder/` and passes it to the containers as an environment variable named after the last part of the path. To add or change a setting later you only change a parameter, then deploy.
+Secrets must never be in the repository or in a file on the server. `deploy.sh` reads every parameter under `/dish-finder/` and passes it to the containers as an environment variable named after the last part of the path. To change one of these settings later you change the parameter, then deploy. Only settings that `infra/docker-compose.yml` lists reach the containers: the ones in the table below, plus the optional overrides `AGENT_TIMEOUT_SECONDS`, `EMBED_TIMEOUT_SECONDS` and `INDEX_RETRY_BACKOFF_SECONDS`. A parameter the compose file does not list is ignored. A parameter name must be UPPER_CASE with underscores (like the environment variable); `deploy.sh` stops and names it otherwise.
 
 ## Steps
 Systems Manager → **Parameter Store** → **Create parameter**, one per row, type **SecureString** (default KMS key):

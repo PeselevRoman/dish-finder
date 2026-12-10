@@ -19,6 +19,8 @@ STUBS = {
         'echo "aws $*" >> "$STUB_LOG"\n'
         'printf "/dish-finder/DATABASE_URL\\tpostgresql://u:' + SECRET + '@h/db?sslmode=require\\n"\n'
         'printf "/dish-finder/AWS_REGION\\tus-east-1\\n"\n'
+        'if [ -n "${EXTRA_PARAM:-}" ]; then printf "%b\\n" "$EXTRA_PARAM"; fi\n'
+        'echo "aws-env HOME=${HOME:-unset} AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-unset}" >> "$STUB_LOG"\n'
     ),
     "docker": (
         'echo "docker $* [DATABASE_URL=${DATABASE_URL:-unset}]" >> "$STUB_LOG"\n'
@@ -45,8 +47,9 @@ class DeployScriptTest(unittest.TestCase):
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
     def run_deploy(self, **extra: str) -> subprocess.CompletedProcess:
+        base = {k: v for k, v in os.environ.items() if k not in ("HOME", "AWS_DEFAULT_REGION")}
         env = {
-            **os.environ,
+            **base,
             "PATH": f"{self.bin}:{os.environ['PATH']}",
             "APP_DIR": str(self.app),
             "STUB_LOG": str(self.log),
@@ -99,6 +102,25 @@ class DeployScriptTest(unittest.TestCase):
         curls = " ".join(c for c in self.calls() if c.startswith("curl "))
         for path in ("/healthz", "/api/catalog/health", "/api/profile/health", "/api/recommender/health"):
             self.assertIn(path, curls)
+
+    def test_a_misnamed_parameter_fails_without_printing_its_value(self) -> None:
+        # bash would say "export: `langfuse-secret-key=<value>': not a valid identifier"
+        result = self.run_deploy(EXTRA_PARAM="/dish-finder/langfuse-secret-key\\tOTHERSECRET")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("OTHERSECRET", result.stdout + result.stderr)
+        self.assertIn("langfuse-secret-key", result.stderr)
+        self.assertFalse(any(" up -d" in c for c in self.calls()))
+
+    def test_home_and_region_have_defaults_under_ssm_run_command(self) -> None:
+        self.run_deploy()
+        self.assertTrue(
+            any("HOME=/root" in c and "AWS_DEFAULT_REGION=us-east-1" in c for c in self.calls())
+        )
+
+    def test_build_output_is_quiet(self) -> None:
+        self.run_deploy()
+        build = next(c for c in self.calls() if c.startswith("docker ") and " build" in c)
+        self.assertIn("--quiet", build)
 
 
 if __name__ == "__main__":

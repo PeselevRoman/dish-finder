@@ -65,6 +65,11 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      # Optional overrides (a parameter of the same name under /dish-finder/ in SSM). A key with
+      # no value is passed to the container only when it is set, so the code defaults apply.
+      AGENT_TIMEOUT_SECONDS:
+      EMBED_TIMEOUT_SECONDS:
+      INDEX_RETRY_BACKOFF_SECONDS:
     expose: ["8000"]
     networks: [backend]
     restart: unless-stopped

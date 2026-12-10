@@ -84,10 +84,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - name: Check the compose files' rules
-        run: |
-          pip install pyyaml
-          python3 infra/check-compose.py
+        run: uv run --with pyyaml python infra/check-compose.py
       - name: Test deploy.sh with stub commands
         run: python3 -m unittest discover -s infra/deploy -v
       - name: Validate compose files and build all images
