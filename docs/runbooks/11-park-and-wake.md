@@ -20,13 +20,13 @@ Most resources bill every hour they exist. The server and the database can be st
 4. Run the smoke test with `--wait 300` (runbook 10).
 
 ### Long break (weeks): delete the load balancer
-1. Write down these settings (they are what you need to recreate it): name `dish-finder-alb`; internet-facing; subnets `public-a`, `public-b`; security group `sg-alb`; listener 443 → target group `dish-finder-web` with the ACM certificate for `dishfinder.oz-ai.click`; listener 80 → redirect to 443; DNS record `dishfinder` → the ALB.
+1. Write down these settings (they are what you need to recreate it): name `dish-finder-alb`; internet-facing; subnets `public-a`, `public-b`; security group `dish-finder-alb-sg`; listener 443 → target group `dish-finder-web` with the ACM certificate for `dishfinder.oz-ai.click`; listener 80 → redirect to 443; DNS record `dishfinder` → the ALB.
 2. Delete the load balancer (EC2 → Load balancers → Actions → Delete). Keep the target group and the certificate (both are free). Delete the DNS record, or leave it (it will just not resolve).
 3. To bring it back, repeat runbook 08 part B (step 2 onwards) and C, using the saved settings, then wake the server and database.
 4. Stop RDS and EC2 as usual. For a break of more than a few weeks consider runbook 12 and rebuilding later: the runbooks make that a repeatable afternoon.
 
 ### Optional: limit who can reach the site between demos
-EC2 → Security groups → `sg-alb` → Edit inbound rules: change the source of ports 80 and 443 from `0.0.0.0/0` to **My IP**. Anyone else gets a timeout. To open it again, set the source back to `0.0.0.0/0`. This protects the Bedrock budget when the site is up but you are not demoing.
+EC2 → Security groups → `dish-finder-alb-sg` → Edit inbound rules: change the source of ports 80 and 443 from `0.0.0.0/0` to **My IP**. Anyone else gets a timeout. To open it again, set the source back to `0.0.0.0/0`. This protects the Bedrock budget when the site is up but you are not demoing.
 
 ## Check
 After parking: EC2 shows `stopped`, RDS shows `stopped`. After waking: the smoke test passes.

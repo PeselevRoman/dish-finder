@@ -16,9 +16,9 @@ Browsers need HTTPS. The ALB holds the certificate (ACM certificates cannot be i
 
 ### B. Target group and load balancer
 1. EC2 → **Target groups** → Create: type **Instances**, name `dish-finder-web`, HTTP **3000**, VPC `dish-finder-vpc`; health check path `/healthz`. Next → register the `dish-finder` instance on port 3000 → Create.
-2. EC2 → **Load balancers** → Create **Application Load Balancer**: name `dish-finder-alb`, internet-facing, IPv4; VPC `dish-finder-vpc`, mappings `us-east-1a` → `public-a` and `us-east-1b` → `public-b`; security group `sg-alb` (remove the default one).
+2. EC2 → **Load balancers** → Create **Application Load Balancer**: name `dish-finder-alb`, internet-facing, IPv4; VPC `dish-finder-vpc`, mappings `us-east-1a` → `public-a` and `us-east-1b` → `public-b`; security group `dish-finder-alb-sg` (remove the default one).
 3. Listeners: **HTTPS 443** → forward to `dish-finder-web`, certificate = your ACM certificate. Then add **HTTP 80** → action **Redirect** to HTTPS 443.
-4. Wait until the state is **Active**, then open the target group: the instance should become **healthy** (it can take a minute). If it stays unhealthy, check that `sg-app` allows 3000 from `sg-alb` and that `curl localhost:3000/healthz` works on the server.
+4. Wait until the state is **Active**, then open the target group: the instance should become **healthy** (it can take a minute). If it stays unhealthy, check that `dish-finder-app-sg` allows 3000 from `dish-finder-alb-sg` and that `curl localhost:3000/healthz` works on the server.
 
 ### C. The host name
 - **Route 53:** in the hosted zone create an **A record** `dishfinder` → Alias → Application Load Balancer → us-east-1 → `dish-finder-alb`.

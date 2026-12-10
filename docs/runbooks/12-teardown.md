@@ -16,7 +16,7 @@ After the interviews are over, a forgotten ALB or database keeps charging. Delet
 7. **CloudWatch:** delete the log group `dish-finder`.
 8. **SSM:** delete the `/dish-finder/*` parameters.
 9. **IAM:** delete roles `dish-finder-ec2-role` (and its instance profile) and `dish-finder-github-deploy`; delete the GitHub OIDC identity provider if nothing else uses it.
-10. **VPC:** delete the security groups `sg-rds`, `sg-app`, `sg-alb` (in that order), the route table `public-rt`, detach and delete the internet gateway, delete the four subnets, delete the VPC.
+10. **VPC:** delete the security groups `dish-finder-rds-sg`, `dish-finder-app-sg`, `dish-finder-alb-sg` (in that order), the route table `public-rt`, detach and delete the internet gateway, delete the four subnets, delete the VPC.
 11. **Budget:** keep `dish-finder-monthly` for another month as a safety net, then delete it.
 
 ## Check
