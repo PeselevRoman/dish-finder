@@ -101,7 +101,7 @@ Order of work: (1) budget alarm; (2) repo changes and runbooks written and teste
 ## Open and left to the builder
 
 - Where the DNS for `oz-ai.click` lives (Route 53 or the registrar): the runbook for the certificate and the host-name record differs. **The owner decides or checks.**
-- Exact host name (my proposal: `dish.oz-ai.click`).
+- Host name: `dishfinder.oz-ai.click` (the owner's choice, 2026-12-10).
 - Whether `t3.small` can build the web image; swap size; whether to use the RDS free tier if the account is eligible.
 - Whether the first-time catalog restore uses `pg_dump`/`pg_restore` from the developer machine through an SSM port-forward, or a dump file copied to the instance; the builder picks the simpler one and documents it.
 - The exact IAM policies (least privilege), written in the runbooks.
