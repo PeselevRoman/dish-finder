@@ -271,6 +271,7 @@ flowchart LR
 - **RDS PostgreSQL** sits in a private subnet and accepts connections only from the application security group. One instance with a separate schema per service.
 - **IAM:** the EC2 role has least-privilege CloudWatch and SSM access; LLM, Langfuse and Unsplash keys are loaded from SSM at runtime.
 - **CI/CD:** GitHub Actions runs CI on every PR and deploys to EC2 on merge to `main`. All work goes through feature branches and PRs from day one.
+- **M7 specifics (D64):** host name `dishfinder.oz-ai.click`, region `us-east-1`, two availability zones (two public subnets for the ALB and the instance, two private subnets for RDS), no NAT gateway, access by Session Manager (no SSH). Settings and secrets are SSM parameters under `/dish-finder/`; `deploy.sh` loads them, migrates, starts the stack and health-checks it. The `postgres` Compose service runs only under the `local-db` profile. The site is used for demos: a park routine stops EC2 and RDS between uses (`docs/runbooks/11-park-and-wake.md`).
 - **Design note:** pgvector and Lambda were considered and deferred. In-memory search is instant at ~1,000 dishes (benchmarked at 10k), and one deploy target keeps CD simple. Both can be added without changing any service API.
 
 ## 10. Test plan
