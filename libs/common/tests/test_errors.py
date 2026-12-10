@@ -1,3 +1,4 @@
+import sqlalchemy.exc
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -22,6 +23,20 @@ def _app_with_routes() -> FastAPI:
     @app.get("/boom")
     def boom() -> None:
         raise RuntimeError("secret internal detail")
+
+    @app.get("/db-down")
+    def db_down() -> None:
+        raise sqlalchemy.exc.OperationalError(
+            "SELECT 1", {}, Exception("connection to rds-host.internal refused")
+        )
+
+    @app.get("/db-pool")
+    def db_pool() -> None:
+        raise sqlalchemy.exc.TimeoutError()
+
+    @app.get("/db-bug")
+    def db_bug() -> None:
+        raise sqlalchemy.exc.ProgrammingError("x", {}, Exception("bad sql"))
 
     @app.get("/number/{value}")
     def number(value: int) -> int:
@@ -72,3 +87,18 @@ def test_unhandled_error_hides_internal_detail() -> None:
     body = _assert_problem(response, 500, "INTERNAL")
     assert "secret internal detail" not in response.text
     assert body["detail"] == "An unexpected error occurred."
+
+
+def test_database_connection_error_is_503_unavailable() -> None:
+    response = _client().get("/db-down")
+    body = _assert_problem(response, 503, "UNAVAILABLE")
+    assert body["detail"] == "The database is unavailable."
+    assert "rds-host" not in response.text
+
+
+def test_pool_timeout_is_503() -> None:
+    _assert_problem(_client().get("/db-pool"), 503, "UNAVAILABLE")
+
+
+def test_other_database_errors_stay_500() -> None:
+    _assert_problem(_client().get("/db-bug"), 500, "INTERNAL")
