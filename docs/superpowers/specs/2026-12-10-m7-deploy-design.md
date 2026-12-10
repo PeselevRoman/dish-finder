@@ -81,7 +81,7 @@ Park and wake (the cost routine, written as a runbook with the exact console ste
 - **Long park (weeks):** also delete the ALB (keep the ACM certificate and the target group's settings in the runbook so it can be recreated in minutes).
 - **Tear-down** (end of project): a checklist that removes every resource and its leftover costs (ALB, target group, EC2 and EBS volume, RDS and its snapshots, log groups, Elastic IPs if any, ACM certificate, SSM parameters, IAM roles).
 
-Cost control: a monthly **AWS Budget** with email alerts is the first runbook, before any resource exists. The runbooks state each resource's monthly price (checked against the AWS price calculator at the time) and the owner's budget ceiling.
+Cost control: a monthly **AWS Budget** with email alerts is runbook 01, optional (the lecturer said none is required) but recommended before any resource exists. The runbooks state each resource's monthly price (checked against the AWS price calculator at the time).
 
 Public exposure: **my call: open to the internet while the site is awake**, with the budget alarm, the park routine and the per-call cost (a few tenths of a cent) as the controls. The runbook explains the option of limiting the ALB security group to the owner's IP between demos.
 
