@@ -113,9 +113,9 @@ Status: built, covered by unit and API tests, hand tested in a browser by the ow
 **Done when:** the hand test passes in a browser. Done.
 
 ## M6: Evaluation and hardening ✅
-Branch: `feat/m6-eval` (PR pending)
+Branch: `feat/m6-eval` (merged in PR #11)
 
-Status: done on the branch (2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
+Status: done and merged (built 2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
 - [x] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [x] Tune prompt and scoring weights from the results; record them in the PR (weights unchanged D59; prompts `m3-v3` D60, `m3-v4` D61, `m3-v5` D63; results in `docs/eval.md`)
 - [x] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged). Done: `m3-v3` makes them preferred tags (D60)
@@ -145,7 +145,7 @@ Only after M0–M6 work locally. Everything AWS lives here (D38).
 - [x] `cd.yml` and `infra/deploy/deploy.sh` written (not run). Builds on the host instead of pulling images; ECR is out of scope
 - [ ] AWS: EC2 + security groups, RDS PostgreSQL in a private subnet, SSM parameters, CloudWatch log driver
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
-- [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
+- [ ] Catalog data on RDS: the Titan V2 provider already exists and is the default everywhere (M1, D34), so no re-embed is needed (same model ID and 1024 dimensions as local). Load the existing 1,000 dishes and their vectors into the RDS `catalog` schema (restore from the local database, or run the seed against RDS), then check that `/snapshot` returns 1,000 dishes whose `embedding_model` is `amazon.titan-embed-text-v2:0`. The EC2 role needs Bedrock access for Titan and the Haiku model
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
 - [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender, plus the agent settings: `BEDROCK_LLM_MODEL_ID` and `AWS_REGION` (empty model id turns the agent off), the optional `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`, and, only to override the defaults, `AGENT_TIMEOUT_SECONDS` (2.5) and `EMBED_TIMEOUT_SECONDS` (1.0); today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
 - [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
