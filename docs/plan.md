@@ -155,6 +155,21 @@ Status (2026-12-10): the repo side is built and tested: code changes, `deploy.sh
 - [x] Refresh backoff in `IndexProvider` when Catalog is down (30 s, `INDEX_RETRY_BACKOFF_SECONDS`)
 - [ ] E2E smoke against the deployed app (runbook 10), then one park and wake (runbook 11) and the smoke again
 
+Deferred minors (found in the final M7 review, not fixed; see the rule in `CLAUDE.md`):
+- [ ] `.github/workflows/cd.yml`: `--timeout-seconds 1500` is SSM's delivery timeout, not an execution limit (that is the document parameter `executionTimeout`, default 3600). Harmless; set `executionTimeout` if a cap is wanted
+- [ ] `.github/workflows/cd.yml`: the poll loop treats every error as Pending (`|| echo Pending`), so a wrong IAM policy waits the full 25 minutes before the error shows. Count only the first few failures, or only `InvocationDoesNotExist`, as Pending
+- [ ] `infra/deploy/deploy.sh`: no deploy lock. After CD gives up (25 minutes) a manual or next deploy can run in parallel with the first. Add `flock -n` on a lock file
+- [ ] `infra/deploy/deploy.sh`: the health `curl` calls have no `--max-time`, so a hung endpoint can outlast the deadline. Add `--max-time 5`
+- [ ] Known limit: a failed health check leaves the new, broken containers running (no rollback); only a failed build or migration leaves the old stack untouched. Write it in the deploy runbooks
+- [ ] `infra/docker-compose.yml` and `docker-compose.aws.yml`: `${DATABASE_URL:?}` and `${AWS_REGION:?}` make ad-hoc `docker compose ps/logs` on the host fail unless the parameters are exported. Say in runbook 07 to use `docker ps` / `docker logs`
+- [ ] `infra/docker-compose.yml`: `AWS_REGION: ${AWS_REGION:-}` and `LANGFUSE_*: ${…:-}` pass an empty string (boto3 rejects `region_name=""`; an empty `LANGFUSE_HOST` may confuse the SDK). Use value-less pass-through keys
+- [ ] `libs/common/src/dish_common/errors.py`: the 503 handler also covers non-outage `OperationalError` (wrong password, missing database, missing `sslmode`), so a bad `DATABASE_URL` looks like an outage; there is no test for `InterfaceError`. Mention it in the runbook 07 troubleshooting
+- [ ] `docs/runbooks/05-rds.md` and `04-ssm-parameters.md`: say "Credentials management: Self managed" (the default Secrets Manager rotation breaks the stored `DATABASE_URL`), and that a password with `#`, `?`, `%` or `:` must be percent-encoded or chosen from letters and digits
+- [ ] `docs/runbooks/06-ec2.md`: add a check that the instance metadata hop limit is at least 2 (containers fetch role credentials through it; with 1, Bedrock calls fail and the agent silently falls back)
+- [ ] `docs/runbooks/11-park-and-wake.md`: it points to the budget alert (runbook 01, now optional); add that a merge to `main` while parked makes CD fail, so rerun CD after waking
+- [ ] `docs/superpowers/specs/2026-12-10-m7-deploy-design.md`: the status line still says "draft for the owner's approval"
+- [ ] Not checked here (no AWS or Docker): the local Postgres major version against RDS 16 for `pg_dump`/`pg_restore` (a PG17 dump into 16 gives `transaction_timeout` errors); whether the account needs a Bedrock model-access or Marketplace step beyond the IAM policy; whether `t3.small` plus swap can build the web image; the `uv run --with pyyaml` CI step and the `images` job are untested until the first push
+
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.
 
 ## M8: Buffer and stretch ⬜
