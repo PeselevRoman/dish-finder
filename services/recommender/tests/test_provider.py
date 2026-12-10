@@ -32,10 +32,14 @@ class Clock:
         return self.t
 
 
-def make(results, ttl=10, max_stale=30):
+def make(results, ttl=10, max_stale=30, retry_backoff=0.0):
     clock = Clock()
     client = FakeClient(results)
-    return IndexProvider(client, ttl, max_stale, clock=clock), client, clock
+    return (
+        IndexProvider(client, ttl, max_stale, clock=clock, retry_backoff=retry_backoff),
+        client,
+        clock,
+    )
 
 
 def test_lazy_first_load_and_cache_within_ttl():
@@ -134,3 +138,58 @@ def test_concurrent_arrival_during_refresh_serves_current():
     assert p.get() is a  # does not queue behind the refresh
     release.set()
     t.join()
+
+
+def test_failed_refresh_is_not_retried_within_backoff():
+    p, client, clock = make(
+        [snap(), UnavailableError("down"), snap()], max_stale=100, retry_backoff=30
+    )
+    a = p.get()
+    clock.t = 11
+    assert p.get() is a  # refresh fails (call 2), old index served
+    assert client.calls == 2
+    for t in (12, 25, 40):
+        clock.t = t
+        assert p.get() is a
+    assert client.calls == 2
+    clock.t = 42  # 31 s after the failure
+    p.get()
+    assert client.calls == 3
+
+
+def test_first_load_failure_fails_fast_during_backoff():
+    p, client, clock = make([UnavailableError("down"), snap()], retry_backoff=30)
+    with pytest.raises(UnavailableError):
+        p.get()
+    clock.t = 1
+    with pytest.raises(UnavailableError):
+        p.get()
+    assert client.calls == 1
+    clock.t = 31
+    assert p.get().version == "v1"
+    assert client.calls == 2
+
+
+def test_beyond_max_stale_in_backoff_raises_without_a_call():
+    p, client, clock = make([snap(), UnavailableError("down")], max_stale=30, retry_backoff=60)
+    p.get()
+    clock.t = 11
+    p.get()  # failure at 11, next try at 71
+    clock.t = 40  # older than max_stale
+    with pytest.raises(UnavailableError):
+        p.get()
+    assert client.calls == 2
+
+
+def test_success_clears_backoff():
+    p, client, clock = make(
+        [snap("v1"), UnavailableError("down"), snap("v2")], max_stale=100, retry_backoff=30
+    )
+    p.get()
+    clock.t = 11
+    p.get()  # fail
+    clock.t = 45
+    assert p.get().version == "v2"  # retried after the backoff, succeeded
+    clock.t = 56  # ttl passed again: a new check is allowed at once
+    p.get()
+    assert client.calls == 4
