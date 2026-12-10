@@ -16,7 +16,7 @@ GitHub Actions --SSM Run Command--> deploy.sh on EC2
 
 | # | Runbook | You create |
 |---|---|---|
-| 01 | Budget alarm | A monthly budget with email alerts (do this first) |
+| 01 | Budget alarm (optional) | A monthly budget with email alerts. Not required by the course; a free safety net |
 | 02 | Network | VPC, subnets, security groups |
 | 03 | IAM roles | EC2 role, GitHub deploy role |
 | 04 | SSM parameters | The secrets and settings the app reads |
@@ -35,7 +35,7 @@ Prices change. Fill the right-hand column from the AWS pricing calculator (calcu
 
 | Resource | Bills while | Price you checked (date) |
 |---|---|---|
-| ALB | it exists, even when idle | 16.34$|
+| ALB | it exists, even when idle | |
 | EC2 `t3.small` | running (a stopped instance bills only for its disk) | |
 | EBS disk (20 GB) | it exists | |
 | RDS `db.t4g.micro` | running; a stopped one bills only for storage | |
@@ -45,7 +45,7 @@ Prices change. Fill the right-hand column from the AWS pricing calculator (calcu
 | CloudWatch Logs | data stored (7-day retention keeps it tiny) | |
 | Bedrock | each call (about $0.003 per agent call, about $0.0015 per free-text parse) | |
 
-My monthly ceiling: ______ (the budget in runbook 01 uses this number).
+My monthly ceiling: ______ (only needed if you create the optional budget in runbook 01).
 
 ## Words you will meet
 

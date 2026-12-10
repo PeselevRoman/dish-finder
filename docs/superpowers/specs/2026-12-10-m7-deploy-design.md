@@ -18,7 +18,7 @@ The site is used only for tests and demos, for about two months while the projec
 
 ## Non-goals
 
-- CloudWatch alarms, SQS, OpenAPI contract tests (M8 stretch). A budget alarm is in scope because it protects the owner's money.
+- CloudWatch alarms, SQS, OpenAPI contract tests (M8 stretch). A budget alarm is optional (the lecturer said none is required); runbook 01 describes it and recommends it as a free safety net.
 - Auto scaling, multiple instances, multiple environments, blue/green deploys, Terraform or CloudFormation (the owner does the console steps by hand to learn them; infrastructure as code can come later).
 - Authentication. The app has one demo user (D3).
 - ECR (images are built on the host, as `deploy.sh` already does).

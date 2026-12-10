@@ -1,4 +1,6 @@
-# 01 Budget alarm
+# 01 Budget alarm (optional)
+
+The lecturer said a budget is not required, so you can skip this runbook and start at 02. It is still the only thing that warns you before a forgotten resource turns into a bill, and it is free, so it is worth five minutes.
 
 ## What
 Create a monthly AWS Budget that emails you when spending reaches 50% and 100% of your ceiling, and when the forecast says you will pass it.
