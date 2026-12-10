@@ -89,6 +89,18 @@ cd web && npm test && npm run typecheck
 cd web && npm run e2e
 ```
 
+API smoke test of the whole flow (about $0.02 of Bedrock; it RESETS the demo profile):
+
+```
+# local
+uv run --project services/recommender python scripts/e2e_smoke.py \
+  --recommender http://localhost:8003 --profile http://localhost:8002
+# deployed: a non-local URL needs --yes-reset; --wait waits for a woken stack
+uv run --project services/recommender python scripts/e2e_smoke.py \
+  --recommender https://dishfinder.oz-ai.click/api/recommender \
+  --profile https://dishfinder.oz-ai.click/api/profile --yes-reset --wait 300
+```
+
 ### Local database
 
 One-time, needs sudo (replace nothing: `dishfinder` is the role name, and the second command prompts for its password):

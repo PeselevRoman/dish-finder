@@ -35,7 +35,7 @@ Prices change. Fill the right-hand column from the AWS pricing calculator (calcu
 
 | Resource | Bills while | Price you checked (date) |
 |---|---|---|
-| ALB | it exists, even when idle | |
+| ALB | it exists, even when idle | 16.34$|
 | EC2 `t3.small` | running (a stopped instance bills only for its disk) | |
 | EBS disk (20 GB) | it exists | |
 | RDS `db.t4g.micro` | running; a stopped one bills only for storage | |
