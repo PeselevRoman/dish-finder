@@ -84,9 +84,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate compose file and build all images
-        env:
-          POSTGRES_PASSWORD: ci-only-not-a-secret
+      - name: Check the compose files' rules
         run: |
-          docker compose -f infra/docker-compose.yml config --quiet
+          pip install pyyaml
+          python3 infra/check-compose.py
+      - name: Validate compose files and build all images
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost/ci
+          AWS_REGION: us-east-1
+        run: |
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.aws.yml config --quiet
           docker compose -f infra/docker-compose.yml build

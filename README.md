@@ -101,6 +101,10 @@ uv run --project services/recommender python scripts/e2e_smoke.py \
   --profile https://dishfinder.oz-ai.click/api/profile --yes-reset --wait 300
 ```
 
+### Docker Compose stack
+
+`infra/docker-compose.yml` is the stack that runs on EC2 (M7). It needs `DATABASE_URL` in the environment (RDS in production; `deploy.sh` reads it from SSM). The `postgres` service only starts with `--profile local-db`; with it, set `DATABASE_URL=postgresql://dishfinder:<password>@postgres:5432/dishfinder` in `infra/.env`. `infra/docker-compose.aws.yml` adds the CloudWatch log driver and is used on EC2 only. Check the rules with `python infra/check-compose.py`.
+
 ### Local database
 
 One-time, needs sudo (replace nothing: `dishfinder` is the role name, and the second command prompts for its password):
