@@ -88,6 +88,8 @@ jobs:
         run: |
           pip install pyyaml
           python3 infra/check-compose.py
+      - name: Test deploy.sh with stub commands
+        run: python3 -m unittest discover -s infra/deploy -v
       - name: Validate compose files and build all images
         env:
           DATABASE_URL: postgresql://ci:ci@localhost/ci
