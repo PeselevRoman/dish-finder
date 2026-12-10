@@ -1,5 +1,7 @@
 """Routing through the agent graph with a scripted LLM (no DB, no HTTP, no Bedrock)."""
 
+import logging
+
 import numpy as np
 
 from app.agent.prompts import PROMPT_VERSION
@@ -60,6 +62,13 @@ def test_reason_with_a_fact_the_dish_lacks_is_dropped_and_others_are_kept():
     assert dict(result.reasons) == {5: "A vegan curry."}
     # The model's own reasons stay on the result so the eval can measure what the guard replaced.
     assert dict(result.raw_reasons) == {5: "A vegan curry.", 3: "A salad with cheese and lime."}
+
+
+def test_grounding_guard_replacement_is_logged(caplog):
+    llm = FakeLlm(recommend((5, "A vegan curry."), (3, "A salad with cheese and lime.")))
+    with caplog.at_level(logging.INFO, logger="app.agent.graph"):
+        make_runner(graph_fakes(llm=llm)).run(session_state(), AgentRequest())
+    assert "grounding guard replaced 1 of 2 reasons" in caplog.text
 
 
 def test_a_reason_naming_a_favorite_dish_is_kept():
