@@ -21,7 +21,11 @@ Create one VPC with two public subnets (for the load balancer and the server) an
    | `private-b` | us-east-1b | `10.0.12.0/24` |
 3. For `public-a` and `public-b`: Actions → **Edit subnet settings** → enable **auto-assign public IPv4 address**.
 4. **Internet gateways** → create `dish-finder-igw` → attach it to `dish-finder-vpc`.
-5. **Route tables** → create `public-rt` in the VPC → add route `0.0.0.0/0` → target the internet gateway → **Subnet associations**: `public-a`, `public-b`. Leave the private subnets on the default table (no internet route).
+5. **Route table** (VPC console → left menu **Route tables**). A route is a line inside a route table, so create the table first:
+   1. **Create route table** → name `public-rt`, VPC `dish-finder-vpc` → Create.
+   2. Click the new table's ID (`rtb-…`) → tab **Routes** → **Edit routes** → **Add route**: destination `0.0.0.0/0`, target **Internet Gateway** → `dish-finder-igw` → **Save changes**. (If the gateway is not in the list, step 4 is unfinished: it must exist and show **Attached** to `dish-finder-vpc`.)
+   3. Same table → tab **Subnet associations** → **Edit subnet associations** → tick `public-a` and `public-b` only → **Save associations**.
+   Leave the private subnets and the VPC's default (main) table alone: that table has no internet route, which is what keeps RDS private.
 6. **Security groups** → create three in the VPC:
    - `sg-alb`: inbound HTTP 80 and HTTPS 443 from `0.0.0.0/0`.
    - `sg-app`: inbound custom TCP **3000** from source `sg-alb` (choose the group, not an IP). No SSH (we use Session Manager).
@@ -29,7 +33,7 @@ Create one VPC with two public subnets (for the load balancer and the server) an
    Leave outbound at the default (all).
 
 ## Check
-Four subnets show the right zone and CIDR; `public-rt` has the `0.0.0.0/0` route and two associations; `sg-rds` lists only `sg-app` as a source.
+Four subnets show the right zone and CIDR; `public-rt` has two routes (`10.0.0.0/16 → local` and `0.0.0.0/0 → igw-…`) and two subnet associations; `sg-rds` lists only `sg-app` as a source.
 
 ## Cost
 VPC, subnets, route tables, security groups and the internet gateway are free.
