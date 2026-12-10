@@ -26,11 +26,11 @@ Create one VPC with two public subnets (for the load balancer and the server) an
    2. Click the new table's ID (`rtb-…`) → tab **Routes** → **Edit routes** → **Add route**: destination `0.0.0.0/0`, target **Internet Gateway** → `dish-finder-igw` → **Save changes**. (If the gateway is not in the list, step 4 is unfinished: it must exist and show **Attached** to `dish-finder-vpc`.)
    3. Same table → tab **Subnet associations** → **Edit subnet associations** → tick `public-a` and `public-b` only → **Save associations**.
    Leave the private subnets and the VPC's default (main) table alone: that table has no internet route, which is what keeps RDS private.
-6. **Security groups** → create three in the VPC:
-   - `sg-alb`: inbound HTTP 80 and HTTPS 443 from `0.0.0.0/0`.
-   - `sg-app`: inbound custom TCP **3000** from source `sg-alb` (choose the group, not an IP). No SSH (we use Session Manager).
-   - `sg-rds`: inbound PostgreSQL **5432** from source `sg-app`.
-   Leave outbound at the default (all).
+6. **Security groups** (VPC console → **Security groups** → **Create security group**). Create three, in this order, because each one points at the one before. In every form, open the **VPC** dropdown and choose `dish-finder-vpc`: it starts on your account's *default* VPC, and a group made there cannot be used by your instance or database.
+   - `sg-alb` (description `Load balancer`): inbound rules **HTTP** and **HTTPS**, source **Anywhere-IPv4** (`0.0.0.0/0`).
+   - `sg-app` (description `Web server`): inbound **Custom TCP**, port `3000`, source **Custom** → start typing `sg-alb` and pick the group (not an IP address). No SSH.
+   - `sg-rds` (description `Database`): inbound **PostgreSQL** (5432), source **Custom** → pick `sg-app`.
+   Leave outbound rules at the default (all). A group as the source means "anything wearing that label may connect", so the rule keeps working when addresses change.
 
 ## Check
 Four subnets show the right zone and CIDR; `public-rt` has two routes (`10.0.0.0/16 → local` and `0.0.0.0/0 → igw-…`) and two subnet associations; `sg-rds` lists only `sg-app` as a source.
