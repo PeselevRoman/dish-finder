@@ -40,6 +40,8 @@ Prices change. Fill the right-hand column from the AWS pricing calculator (calcu
 | EBS disk (20 GB) | it exists | |
 | RDS `db.t4g.micro` | running; a stopped one bills only for storage | |
 | RDS storage (20 GB) | it exists | |
+| Public IPv4 addresses (the instance, the ALB) | they exist | |
+| Route 53 hosted zone (only if you use it) | it exists | |
 | CloudWatch Logs | data stored (7-day retention keeps it tiny) | |
 | Bedrock | each call (about $0.003 per agent call, about $0.0015 per free-text parse) | |
 
