@@ -33,7 +33,21 @@ Create one VPC with two public subnets (for the load balancer and the server) an
    Leave outbound rules at the default (all). A group as the source means "anything wearing that label may connect", so the rule keeps working when addresses change.
 
 ## Check
-Four subnets show the right zone and CIDR; `public-rt` has two routes (`10.0.0.0/16 → local` and `0.0.0.0/0 → igw-…`) and two subnet associations; `dish-finder-rds-sg` lists only `dish-finder-app-sg` as a source.
+Go through all five:
+
+1. **Security groups** (VPC console → Security groups, open each → Inbound rules). Exactly these, and no other line:
+
+   | Group | Inbound rules |
+   |---|---|
+   | `dish-finder-alb-sg` | HTTP 80 from `0.0.0.0/0`; HTTPS 443 from `0.0.0.0/0` |
+   | `dish-finder-app-sg` | Custom TCP 3000 from `dish-finder-alb-sg` (no SSH) |
+   | `dish-finder-rds-sg` | PostgreSQL 5432 from `dish-finder-app-sg` |
+
+   A source that is another group appears as its `sg-…` ID, not its name; compare the ID with the group list.
+2. **VPC:** the VPC ID of all three groups is the ID of `dish-finder-vpc`, not the default VPC (turn on the VPC ID column with the gear icon).
+3. **Outbound:** each group has one rule, All traffic to `0.0.0.0/0` (the default).
+4. **Resource map:** VPC console → Your VPCs → `dish-finder-vpc` → **Resource map** tab shows 4 subnets (two in each of two zones), 2 route tables (`public-rt` linked to `public-a` and `public-b`; the default one linked to the two private subnets) and one gateway, `dish-finder-igw`, connected only to `public-rt`. `public-rt` has two routes: `10.0.0.0/16 → local` and `0.0.0.0/0 → igw-…`.
+5. **Public IP:** VPC → Subnets → `public-a` and `public-b` → Details: **Auto-assign public IPv4 address** is **Yes**; for the two private subnets it is **No**.
 
 ## Cost
 VPC, subnets, route tables, security groups and the internet gateway are free.
