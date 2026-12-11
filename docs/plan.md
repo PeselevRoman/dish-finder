@@ -113,9 +113,9 @@ Status: built, covered by unit and API tests, hand tested in a browser by the ow
 **Done when:** the hand test passes in a browser. Done.
 
 ## M6: Evaluation and hardening ✅
-Branch: `feat/m6-eval` (PR pending)
+Branch: `feat/m6-eval` (merged in PR #11)
 
-Status: done on the branch (2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
+Status: done and merged (built 2026-12-09). Results, limits and the rerun commands: `docs/eval.md`. Decisions D59 to D63. Design and plan: `docs/superpowers/specs/2026-12-08-m6-eval-design.md`, `docs/superpowers/plans/2026-12-08-m6-eval.md`.
 - [x] ~20 eval scenarios with acceptance criteria; metrics: compliance, hit@2, diversity, ungrounded-reason rate; agent vs score-only
 - [x] Tune prompt and scoring weights from the results; record them in the PR (weights unchanged D59; prompts `m3-v3` D60, `m3-v4` D61, `m3-v5` D63; results in `docs/eval.md`)
 - [x] Free-text "like X" requests: check on the eval scenarios whether the intent prompt (`m3-v2`) makes loose wishes into too many required tags (D55 only warns the user; the prompt is unchanged). Done: `m3-v3` makes them preferred tags (D60)
@@ -129,28 +129,46 @@ Deferred minors (found in the M6 reviews, not fixed; see the rule in `CLAUDE.md`
 - [ ] `web/e2e/keyboard.spec.ts`: the focus-ring detector counts any non-`none` `box-shadow` as a ring, so a Tailwind `ring-*` class (including `ring-transparent`) can hide a removed outline. Compare the shadow before and after focus instead
 - [ ] `web/e2e/keyboard.spec.ts`: the two layout tests sit inside a `for` loop without indentation (no formatter is configured for the web code)
 - [ ] `scripts/e2e_smoke.py`: the "ask me a question" step fails when the agent legitimately has nothing to ask (`NOTHING_TO_ASK_MESSAGE`); accept a suggestions answer with a message
-- [ ] `scripts/e2e_smoke.py`: an unexpected response shape (`KeyError` on `kind` or `learning`) escapes `main` as a traceback with no summary; catch `Exception` next to `Abort`
-- [ ] `scripts/e2e_smoke.py` and `web/e2e/helpers.ts`: both reset the demo profile at whatever URL they are given. Add a `--yes-reset` flag or a warning for a non-localhost URL before the M7 run against the deployed app
+- [x] `scripts/e2e_smoke.py`: an unexpected response shape (`KeyError` on `kind` or `learning`) escapes `main` as a traceback with no summary; catch `Exception` next to `Abort` (done in M7)
+- [x] `scripts/e2e_smoke.py` and `web/e2e/helpers.ts`: both reset the demo profile at whatever URL they are given. Add a `--yes-reset` flag or a warning for a non-localhost URL before the M7 run against the deployed app. Done in M7 for the script (`--yes-reset`); `web/e2e/helpers.ts` is hard-coded to `127.0.0.1`, so it needs nothing
 - [ ] `eval/scenarios.py`: `hated_ingredients`, `favorite_cuisines` and `tag_weights` are not validated (a typo silently turns a constraint into a no-op), and `favorite_dish_ids` is not checked against the snapshot
 - [ ] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
-- [ ] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7)
+- [x] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7). Done in M7: an INFO log line `grounding guard replaced N of M reasons`; no trace field
 - [ ] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`)
 - [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason
 
-## M7: Deploy to AWS ⬜
+## M7: Deploy to AWS 🟨
 Branch: `feat/m7-deploy`
 Only after M0–M6 work locally. Everything AWS lives here (D38).
+
+Status (2026-12-10): the repo side is built and tested: code changes, `deploy.sh` with stub tests, compose files and 13 owner runbooks in `docs/runbooks/`. The AWS side is done by the owner by hand, following the runbooks (nothing is created yet). Design: `docs/superpowers/specs/2026-12-10-m7-deploy-design.md`; plan: `docs/superpowers/plans/2026-12-10-m7-deploy.md`; decisions: D64. Host name `dishfinder.oz-ai.click`, region `us-east-1`.
+- [x] Runbooks 00 to 12 for every AWS and GitHub step, including park and wake, and tear-down (`docs/runbooks/`)
 - [x] CI step 3: the `images` job in `ci.yml` (compose config and build of all images) passed on its first GitHub run (2026-12-05), together with all the Python and web jobs. The images are built but never started, so running the stack is still part of this milestone
 - [ ] CD: run and verify `cd.yml` and `infra/deploy/deploy.sh` for real (merge to `main` deploys), after the AWS resources below exist
 - [x] `cd.yml` and `infra/deploy/deploy.sh` written (not run). Builds on the host instead of pulling images; ECR is out of scope
-- [ ] AWS: EC2 + security groups, RDS PostgreSQL in a private subnet, SSM parameters, CloudWatch log driver
+- [ ] AWS (owner, runbooks 02 to 06; runbook 01 budget alarm is optional): VPC and security groups, IAM roles, SSM parameters, RDS PostgreSQL in a private subnet, EC2 with Docker, CloudWatch log group
 - [ ] ALB with an ACM certificate, HTTP→HTTPS redirect, target group on EC2:3000 with health check `/healthz` (D37)
-- [ ] Bedrock embedding provider (Titan V2) behind `EmbeddingProvider`; re-embed the catalog because the model ID and dimensions differ from the local default
+- [ ] Catalog data on RDS: the Titan V2 provider already exists and is the default everywhere (M1, D34), so no re-embed is needed (same model ID and 1024 dimensions as local). Load the existing 1,000 dishes and their vectors into the RDS `catalog` schema (restore from the local database, or run the seed against RDS), then check that `/snapshot` returns 1,000 dishes whose `embedding_model` is `amazon.titan-embed-text-v2:0`. The EC2 role needs Bedrock access for Titan and the Haiku model
 - [ ] GitHub `production` environment and secrets (`AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`)
-- [ ] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender, plus the agent settings: `BEDROCK_LLM_MODEL_ID` and `AWS_REGION` (empty model id turns the agent off), the optional `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`, and, only to override the defaults, `AGENT_TIMEOUT_SECONDS` (2.5) and `EMBED_TIMEOUT_SECONDS` (1.0); today `docker-compose.yml` passes none, so their data endpoints would 500 in the stack
-- [ ] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL
-- [ ] Refresh backoff in `IndexProvider` when Catalog is down (today every request after the TTL retries, up to the 15 s snapshot timeout each)
-- [ ] E2E smoke against the deployed app
+- [x] Compose passes `DATABASE_URL` (and the AWS/Bedrock settings) to catalog and profile, and `DATABASE_URL`, `CATALOG_URL` and `PROFILE_URL` to the recommender, plus the agent settings: `BEDROCK_LLM_MODEL_ID` and `AWS_REGION` (empty model id turns the agent off), the optional `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST`, and, only to override the defaults, `AGENT_TIMEOUT_SECONDS` (2.5) and `EMBED_TIMEOUT_SECONDS` (1.0); done in `docker-compose.yml`; Postgres now only runs under the `local-db` profile and `docker-compose.aws.yml` adds the CloudWatch log driver
+- [x] Map database outages to 503 UNAVAILABLE instead of 500 INTERNAL (shared handler in `libs/common`)
+- [x] Refresh backoff in `IndexProvider` when Catalog is down (30 s, `INDEX_RETRY_BACKOFF_SECONDS`)
+- [ ] E2E smoke against the deployed app (runbook 10), then one park and wake (runbook 11) and the smoke again
+
+Deferred minors (found in the final M7 review, not fixed; see the rule in `CLAUDE.md`):
+- [ ] `.github/workflows/cd.yml`: `--timeout-seconds 1500` is SSM's delivery timeout, not an execution limit (that is the document parameter `executionTimeout`, default 3600). Harmless; set `executionTimeout` if a cap is wanted
+- [ ] `.github/workflows/cd.yml`: the poll loop treats every error as Pending (`|| echo Pending`), so a wrong IAM policy waits the full 25 minutes before the error shows. Count only the first few failures, or only `InvocationDoesNotExist`, as Pending
+- [ ] `infra/deploy/deploy.sh`: no deploy lock. After CD gives up (25 minutes) a manual or next deploy can run in parallel with the first. Add `flock -n` on a lock file
+- [ ] `infra/deploy/deploy.sh`: the health `curl` calls have no `--max-time`, so a hung endpoint can outlast the deadline. Add `--max-time 5`
+- [ ] Known limit: a failed health check leaves the new, broken containers running (no rollback); only a failed build or migration leaves the old stack untouched. Write it in the deploy runbooks
+- [ ] `infra/docker-compose.yml` and `docker-compose.aws.yml`: `${DATABASE_URL:?}` and `${AWS_REGION:?}` make ad-hoc `docker compose ps/logs` on the host fail unless the parameters are exported. Say in runbook 07 to use `docker ps` / `docker logs`
+- [ ] `infra/docker-compose.yml`: `AWS_REGION: ${AWS_REGION:-}` and `LANGFUSE_*: ${…:-}` pass an empty string (boto3 rejects `region_name=""`; an empty `LANGFUSE_HOST` may confuse the SDK). Use value-less pass-through keys
+- [ ] `libs/common/src/dish_common/errors.py`: the 503 handler also covers non-outage `OperationalError` (wrong password, missing database, missing `sslmode`), so a bad `DATABASE_URL` looks like an outage; there is no test for `InterfaceError`. Mention it in the runbook 07 troubleshooting
+- [ ] `docs/runbooks/05-rds.md` and `04-ssm-parameters.md`: say "Credentials management: Self managed" (the default Secrets Manager rotation breaks the stored `DATABASE_URL`), and that a password with `#`, `?`, `%` or `:` must be percent-encoded or chosen from letters and digits
+- [ ] `docs/runbooks/06-ec2.md`: add a check that the instance metadata hop limit is at least 2 (containers fetch role credentials through it; with 1, Bedrock calls fail and the agent silently falls back)
+- [ ] `docs/runbooks/11-park-and-wake.md`: it points to the budget alert (runbook 01, now optional); add that a merge to `main` while parked makes CD fail, so rerun CD after waking
+- [ ] `docs/superpowers/specs/2026-12-10-m7-deploy-design.md`: the status line still says "draft for the owner's approval"
+- [ ] Not checked here (no AWS or Docker): the local Postgres major version against RDS 16 for `pg_dump`/`pg_restore` (a PG17 dump into 16 gives `transaction_timeout` errors); whether the account needs a Bedrock model-access or Marketplace step beyond the IAM policy; whether `t3.small` plus swap can build the web image; the `uv run --with pyyaml` CI step and the `images` job are untested until the first push
 
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.
 

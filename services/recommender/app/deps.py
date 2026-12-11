@@ -32,6 +32,7 @@ def get_index_provider() -> IndexProvider:
         CatalogClient(s.catalog_url, s.snapshot_timeout),
         s.index_ttl_seconds,
         s.index_max_stale_seconds,
+        retry_backoff=s.index_retry_backoff_seconds,
     )
 
 

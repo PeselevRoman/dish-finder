@@ -84,9 +84,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate compose file and build all images
+      - uses: astral-sh/setup-uv@v5
+      - name: Check the compose files' rules
+        run: uv run --with pyyaml python infra/check-compose.py
+      - name: Test deploy.sh with stub commands
+        run: python3 -m unittest discover -s infra/deploy -v
+      - name: Validate compose files and build all images
         env:
-          POSTGRES_PASSWORD: ci-only-not-a-secret
+          DATABASE_URL: postgresql://ci:ci@localhost/ci
+          AWS_REGION: us-east-1
         run: |
-          docker compose -f infra/docker-compose.yml config --quiet
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.aws.yml config --quiet
           docker compose -f infra/docker-compose.yml build

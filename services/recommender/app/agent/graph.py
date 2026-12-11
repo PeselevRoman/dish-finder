@@ -294,6 +294,11 @@ class AgentRunner:
                     reasons = {
                         i: r for i, r in raw.items() if not ungrounded(index, i, r, favorites)
                     }
+                    log.info(
+                        "grounding guard replaced %d of %d reasons",
+                        len(raw) - len(reasons),
+                        len(raw),
+                    )
                     return {
                         "picks": tuple(chosen),
                         "source": "agent",

@@ -11,8 +11,11 @@ Exit code 0 when every step passes, 1 otherwise (the failed steps are printed).
 
 import argparse
 import sys
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -45,6 +48,37 @@ def summary() -> int:
     for r in failed:
         print(f"FAIL {r.name}: {r.detail}")
     return 0 if RESULTS and not failed else 1
+
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def is_local(url: str) -> bool:
+    return urlparse(url).hostname in LOCAL_HOSTS
+
+
+def wait_for_stack(
+    rec: str,
+    prof: str,
+    client: httpx.Client,
+    seconds: float,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> bool:
+    """Poll both /health endpoints until each answers 200, or `seconds` have passed."""
+    deadline = clock() + seconds
+    while True:
+        ok = True
+        for base in (rec, prof):
+            try:
+                ok = ok and client.get(f"{base.rstrip('/')}/health").status_code == 200
+            except httpx.HTTPError:
+                ok = False
+        if ok:
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(5.0)
 
 
 class Abort(Exception):
@@ -234,13 +268,36 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--recommender", required=True)
     parser.add_argument("--profile", required=True)
+    parser.add_argument(
+        "--yes-reset",
+        action="store_true",
+        help="required when a URL is not on this machine: the run RESETS the demo profile there",
+    )
+    parser.add_argument(
+        "--wait",
+        type=float,
+        default=0.0,
+        metavar="SECONDS",
+        help="first wait up to this long for both services to answer /health (after a wake)",
+    )
     args = parser.parse_args(argv)
+    if not (is_local(args.recommender) and is_local(args.profile)) and not args.yes_reset:
+        print(
+            "Refusing to run: a URL is not on this machine and this run resets the demo profile "
+            "there. Add --yes-reset if that is what you want."
+        )
+        return 2
     reset()
     with httpx.Client(timeout=TIMEOUT) as client:
+        if args.wait > 0 and not wait_for_stack(args.recommender, args.profile, client, args.wait):
+            print(f"The services did not answer /health within {args.wait:.0f} s.")
+            return 1
         try:
             Smoke(args.recommender, args.profile, client).run()
         except Abort as stop:
             print(f"\nstopped after the failed step: {stop}")
+        except Exception as exc:  # noqa: BLE001  an odd response shape must still end in a summary
+            check_step("unexpected error", False, f"{type(exc).__name__}: {exc}"[:200])
     return summary()
 
 

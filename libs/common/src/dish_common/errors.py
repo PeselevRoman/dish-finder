@@ -7,6 +7,8 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PROBLEM_JSON = "application/problem+json"
@@ -100,6 +102,20 @@ def install_error_handlers(app: FastAPI) -> None:
         else:
             code = ErrorCode.VALIDATION
         return _problem(request, exc.status_code, code, _phrase(exc.status_code), str(exc.detail))
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(InterfaceError)
+    @app.exception_handler(PoolTimeoutError)
+    async def _database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # The message can hold a host name or a user name, so it is logged and never returned.
+        logger.exception("database unavailable on %s", request.url.path)
+        return _problem(
+            request,
+            503,
+            ErrorCode.UNAVAILABLE,
+            "Service unavailable",
+            "The database is unavailable.",
+        )
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

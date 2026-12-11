@@ -1,15 +1,21 @@
 # Local and EC2 stack. Only the web container publishes a port (3000); in production an ALB
 # terminates TLS in front of it (D37). Every other service is reachable on the internal
 # "backend" network only.
+#
+# The database is RDS in production: DATABASE_URL points at it (deploy.sh reads it from SSM).
+# The postgres service below only starts with `--profile local-db`, for a machine with Docker
+# and no RDS; then set DATABASE_URL=postgresql://dishfinder:<password>@postgres:5432/dishfinder.
+# infra/docker-compose.aws.yml adds the CloudWatch log driver for EC2.
 name: dish-finder
 
 services:
   postgres:
+    profiles: ["local-db"]
     image: postgres:16
     environment:
       POSTGRES_DB: dishfinder
       POSTGRES_USER: dishfinder
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dishfinder-local}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-schemas.sql:ro
@@ -27,6 +33,8 @@ services:
       dockerfile: services/catalog/Dockerfile
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (RDS in production, see infra/docker-compose.yml)}
+      AWS_REGION: ${AWS_REGION:-}
     expose: ["8000"]
     networks: [backend]
     restart: unless-stopped
@@ -37,6 +45,7 @@ services:
       dockerfile: services/profile/Dockerfile
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (RDS in production, see infra/docker-compose.yml)}
     expose: ["8000"]
     networks: [backend]
     restart: unless-stopped
@@ -47,6 +56,20 @@ services:
       dockerfile: services/recommender/Dockerfile
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (RDS in production, see infra/docker-compose.yml)}
+      CATALOG_URL: http://catalog:8000
+      PROFILE_URL: http://profile:8000
+      AWS_REGION: ${AWS_REGION:-}
+      # An empty model id turns the agent off (score-order fallback).
+      BEDROCK_LLM_MODEL_ID: ${BEDROCK_LLM_MODEL_ID:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      # Optional overrides (a parameter of the same name under /dish-finder/ in SSM). A key with
+      # no value is passed to the container only when it is set, so the code defaults apply.
+      AGENT_TIMEOUT_SECONDS:
+      EMBED_TIMEOUT_SECONDS:
+      INDEX_RETRY_BACKOFF_SECONDS:
     expose: ["8000"]
     networks: [backend]
     restart: unless-stopped

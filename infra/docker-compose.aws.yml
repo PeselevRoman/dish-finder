@@ -1,0 +1,36 @@
+# Added by deploy.sh on EC2 (docker compose -f docker-compose.yml -f docker-compose.aws.yml):
+# container logs go to the CloudWatch log group "dish-finder" (create it first, runbook 06).
+# The instance role needs logs:CreateLogStream and logs:PutLogEvents on that group (runbook 03).
+services:
+  catalog:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?set AWS_REGION}
+        awslogs-group: dish-finder
+        awslogs-create-group: "false"
+        awslogs-stream-prefix: catalog
+  profile:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?set AWS_REGION}
+        awslogs-group: dish-finder
+        awslogs-create-group: "false"
+        awslogs-stream-prefix: profile
+  recommender:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?set AWS_REGION}
+        awslogs-group: dish-finder
+        awslogs-create-group: "false"
+        awslogs-stream-prefix: recommender
+  web:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?set AWS_REGION}
+        awslogs-group: dish-finder
+        awslogs-create-group: "false"
+        awslogs-stream-prefix: web
