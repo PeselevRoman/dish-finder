@@ -13,20 +13,21 @@ The seed (Bedrock enrichment, Titan embeddings, Unsplash photos) is slow and cos
 3. Load your connection string without printing it: `export DATABASE_URL=$(aws ssm get-parameter --name /dish-finder/DATABASE_URL --with-decryption --query Parameter.Value --output text --region us-east-1)`
 4. `psql "$DATABASE_URL" -f /opt/dish-finder/infra/postgres/init.sql` — it prints `CREATE SCHEMA` three times (or notices that they exist).
 
-### B. Copy the catalog (from your machine)
-1. Install the **Session Manager plugin** for the AWS CLI on your machine (AWS docs: "Install the Session Manager plugin"; ask Claude before it installs anything for you). Your AWS CLI needs credentials of a user allowed to use Session Manager on this instance.
-2. Dump the local catalog (the password is the one in your local `.env`; type it when asked, do not paste it anywhere):
-   `pg_dump -Fc --schema=catalog --no-owner --no-privileges -h localhost -U dishfinder dishfinder -f catalog.dump`
-3. Open a tunnel to RDS through the instance (leave it running in one terminal):
+### B. Copy the catalog (through a short-lived S3 bucket)
+RDS is in a private subnet, so your machine cannot reach it directly. Instead of a tunnel (which needs the AWS CLI, the Session Manager plugin and access keys on your machine), the dump travels through a private S3 bucket and the server restores it from inside the VPC.
+1. On your machine, dump the local catalog. If `pg_dump` asks for a password you do not have, dump from inside the running Postgres container, which trusts local connections: `docker exec <container> pg_dump -Fc --schema=catalog --no-owner --no-privileges -U dishfinder dishfinder > catalog.dump` (no `-t`/`-i`; a terminal would corrupt the binary output). Otherwise: `pg_dump -Fc --schema=catalog --no-owner --no-privileges -h localhost -U dishfinder dishfinder -f catalog.dump`. Check the file is not empty (`ls -l catalog.dump`).
+2. **S3** console (us-east-1) → **Create bucket**: a unique name such as `dish-finder-dump-<your random digits>`, keep **Block all public access** on. Open the bucket → **Upload** → add `catalog.dump`.
+3. **IAM** → Roles → `dish-finder-ec2-role` → Add permissions → **Create inline policy** → JSON (put your bucket name in place of `BUCKET`), name it `dish-finder-dump-read`:
    ```
-   aws ssm start-session --region us-east-1 --target i-XXXX \
-     --document-name AWS-StartPortForwardingSessionToRemoteHost \
-     --parameters '{"host":["<RDS endpoint>"],"portNumber":["5432"],"localPortNumber":["5433"]}'
+   {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::BUCKET/catalog.dump"}]}
    ```
-4. In a second terminal restore through the tunnel (RDS requires TLS; `--clean --if-exists` replaces the empty `catalog` schema from step A):
-   `PGSSLMODE=require pg_restore --clean --if-exists --no-owner -h localhost -p 5433 -U dishfinder -d dishfinder catalog.dump`
-   Use the RDS master password. A few "does not exist, skipping" notices are normal.
-5. Close the tunnel (Ctrl+C) and delete `catalog.dump` from your machine.
+4. On the server (root shell, with `DATABASE_URL` loaded as in part A):
+   ```
+   aws s3 cp s3://BUCKET/catalog.dump /root/catalog.dump --region us-east-1
+   pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /root/catalog.dump
+   ```
+   `--clean --if-exists` replaces the empty `catalog` schema from part A. A few "does not exist, skipping" notices are normal; real errors say `error:`.
+5. Clean up: `rm /root/catalog.dump` on the server and `catalog.dump` on your machine; in S3 delete the object and then the bucket; in IAM delete the `dish-finder-dump-read` inline policy.
 
 ### C. First deploy (on the server)
 1. `bash /opt/dish-finder/infra/deploy/deploy.sh` — the first run builds the images (several minutes) and runs the migrations. It ends with `deploy ok`. If it fails, read the last lines: a failed migration or health check names the step.
