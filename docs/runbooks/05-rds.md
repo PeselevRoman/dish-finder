@@ -7,7 +7,7 @@ Create the PostgreSQL database the three services share (one schema each).
 RDS is PostgreSQL that AWS runs and backs up for you, in a private subnet only the server can reach. It replaces the Postgres container used locally.
 
 ## Steps
-1. RDS console → **Subnet groups** → **Create**: name `dish-finder-db-subnets`, VPC `dish-finder-vpc`, zones us-east-1a and 1b, subnets `private-a` and `private-b`.
+1. RDS console → **Subnet groups** → **Create**: name `dish-finder-db-subnets`, description (required, anything short, such as `Private subnets for the database`), VPC `dish-finder-vpc`, zones us-east-1a and 1b, subnets `private-a` and `private-b`.
 2. **Databases** → **Create database** → **Standard create** → PostgreSQL, version **16**, template **Free tier** if offered, otherwise **Dev/Test**.
 3. Settings: identifier `dish-finder-db`; master username `dishfinder`; set a password (keep it for runbook 04, never in chat).
 4. Instance: burstable class, the smallest (`db.t4g.micro`, or `db.t3.micro` if the first is not offered). Storage: General Purpose SSD, 20 GB, turn off storage autoscaling.
