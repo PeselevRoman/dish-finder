@@ -1,6 +1,8 @@
 # Added by deploy.sh on EC2 (docker compose -f docker-compose.yml -f docker-compose.aws.yml):
 # container logs go to the CloudWatch log group "dish-finder" (create it first, runbook 06).
 # The instance role needs logs:CreateLogStream and logs:PutLogEvents on that group (runbook 03).
+# `tag` names the log stream (service/container id). `awslogs-stream-prefix` is an ECS-only option
+# and the Docker daemon rejects it.
 services:
   catalog:
     logging:
@@ -9,7 +11,7 @@ services:
         awslogs-region: ${AWS_REGION:?set AWS_REGION}
         awslogs-group: dish-finder
         awslogs-create-group: "false"
-        awslogs-stream-prefix: catalog
+        tag: "catalog/{{.ID}}"
   profile:
     logging:
       driver: awslogs
@@ -17,7 +19,7 @@ services:
         awslogs-region: ${AWS_REGION:?set AWS_REGION}
         awslogs-group: dish-finder
         awslogs-create-group: "false"
-        awslogs-stream-prefix: profile
+        tag: "profile/{{.ID}}"
   recommender:
     logging:
       driver: awslogs
@@ -25,7 +27,7 @@ services:
         awslogs-region: ${AWS_REGION:?set AWS_REGION}
         awslogs-group: dish-finder
         awslogs-create-group: "false"
-        awslogs-stream-prefix: recommender
+        tag: "recommender/{{.ID}}"
   web:
     logging:
       driver: awslogs
@@ -33,4 +35,4 @@ services:
         awslogs-region: ${AWS_REGION:?set AWS_REGION}
         awslogs-group: dish-finder
         awslogs-create-group: "false"
-        awslogs-stream-prefix: web
+        tag: "web/{{.ID}}"
