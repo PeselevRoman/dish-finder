@@ -169,6 +169,7 @@ Deferred minors (found in the final M7 review, not fixed; see the rule in `CLAUD
 - [ ] `docs/runbooks/11-park-and-wake.md`: it points to the budget alert (runbook 01, now optional); add that a merge to `main` while parked makes CD fail, so rerun CD after waking
 - [ ] `docs/superpowers/specs/2026-12-10-m7-deploy-design.md`: the status line still says "draft for the owner's approval"
 - [ ] Not checked here (no AWS or Docker): the local Postgres major version against RDS 16 for `pg_dump`/`pg_restore` (a PG17 dump into 16 gives `transaction_timeout` errors); whether the account needs a Bedrock model-access or Marketplace step beyond the IAM policy; whether `t3.small` plus swap can build the web image; the `uv run --with pyyaml` CI step and the `images` job are untested until the first push
+- [ ] `infra/check-compose.py` and CI: `docker compose config` does not validate logging driver options, so the invalid `awslogs-stream-prefix` (ECS-only) passed CI and failed only on the first deploy (fixed: `tag`). Add the allowed `awslogs-*` keys (`awslogs-region`, `awslogs-group`, `awslogs-create-group`, `tag`) to the check
 
 **Done when:** merging a PR to `main` automatically deploys, `https://<host>/api/*/health` returns OK for all 3 services, and the demo flow works on the deployed site.
 
