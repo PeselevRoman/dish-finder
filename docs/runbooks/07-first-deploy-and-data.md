@@ -9,7 +9,7 @@ The seed (Bedrock enrichment, Titan embeddings, Unsplash photos) is slow and cos
 ## Steps
 ### A. Schemas in RDS (on the server)
 1. Session Manager shell on the instance, `sudo -i`.
-2. Install the PostgreSQL client: `dnf install -y postgresql16` (if the package is not found, `dnf search postgresql` and pick the client package).
+2. Install the PostgreSQL client: `apt-get install -y postgresql-client` (it includes `psql`, `pg_dump` and `pg_restore`).
 3. Load your connection string without printing it: `export DATABASE_URL=$(aws ssm get-parameter --name /dish-finder/DATABASE_URL --with-decryption --query Parameter.Value --output text --region us-east-1)`
 4. `psql "$DATABASE_URL" -f /opt/dish-finder/infra/postgres/init.sql` — it prints `CREATE SCHEMA` three times (or notices that they exist).
 
