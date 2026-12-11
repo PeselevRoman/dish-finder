@@ -66,7 +66,7 @@ Roles let AWS services act without storing passwords or access keys on the serve
 }
 ```
    The `sub` ties the role to this repository's `production` environment (runbook 09 limits that environment to the `main` branch).
-4. Add an inline policy `dish-finder-deploy` (fill `INSTANCE_ID` after runbook 06; you can edit it later):
+4. Add an inline policy: the role's **Permissions** tab → **Add permissions** → **Create inline policy** → switch **Visual** to **JSON**, paste the JSON below, replace `ACCOUNT_ID`, and for `INSTANCE_ID` use the dummy `i-00000000000000000` for now (the editor wants a well-formed ID; the server does not exist yet). **Next** → name `dish-finder-deploy` → **Create policy**. After runbook 06, open the policy again → **Edit** and put the real instance ID in place of the dummy; until then a deploy from GitHub cannot reach the server.
 
 ```json
 {
