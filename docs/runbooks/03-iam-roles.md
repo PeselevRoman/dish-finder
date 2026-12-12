@@ -59,13 +59,14 @@ Roles let AWS services act without storing passwords or access keys on the serve
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:PeselevRoman/dish-finder:environment:production"
+        "token.actions.githubusercontent.com:sub": "repo:PeselevRoman@97097372/dish-finder@1475139256:environment:production"
       }
     }
   }]
 }
 ```
    The `sub` ties the role to this repository's `production` environment (runbook 09 limits that environment to the `main` branch).
+   GitHub now puts the numeric owner id (`97097372`) and repository id (`1475139256`) in the `sub`, so the plain `repo:PeselevRoman/dish-finder:…` form is rejected with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. The ids are stable (they survive a rename). If the error appears anyway, read the real `sub` in CloudTrail → Event history → event name `AssumeRoleWithWebIdentity` → `userIdentity.userName`, and copy it into the policy.
 4. Add an inline policy: the role's **Permissions** tab → **Add permissions** → **Create inline policy** → switch **Visual** to **JSON**, paste the JSON below, replace `ACCOUNT_ID`, and for `INSTANCE_ID` use the dummy `i-00000000000000000` for now (the editor wants a well-formed ID; the server does not exist yet). **Next** → name `dish-finder-deploy` → **Create policy**. After runbook 06, open the policy again → **Edit** and put the real instance ID in place of the dummy; until then a deploy from GitHub cannot reach the server.
 
 ```json
