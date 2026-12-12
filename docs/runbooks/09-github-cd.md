@@ -13,7 +13,7 @@ Tell GitHub which AWS role and which server to use, and run the deploy workflow 
    - `AWS_REGION` = `us-east-1`
    - `EC2_INSTANCE_ID` = `i-…` from runbook 06.
 3. Check the `dish-finder-deploy` policy has the real instance id (runbook 03, B4).
-4. Actions → workflow **CD** → **Run workflow** (branch `main`). The log of the step "Run deploy script on EC2 via SSM" shows the deploy output and ends with `Deploy status: Success`. If it says `AccessDenied`, the role trust (`sub` = `repo:PeselevRoman/dish-finder:environment:production`) or policy is wrong. If the run waits forever on "Waiting for approval", the environment has a required reviewer: approve it or remove the rule.
+4. Actions → workflow **CD** → **Run workflow** (branch `main`). The log of the step "Run deploy script on EC2 via SSM" shows the deploy output and ends with `Deploy status: Success`. If it says `AccessDenied`, the role trust (`sub` = `repo:PeselevRoman@97097372/dish-finder@1475139256:environment:production`, with the owner and repository ids; see runbook 03) or policy is wrong. If the run waits forever on "Waiting for approval", the environment has a required reviewer: approve it or remove the rule.
 5. Merge a harmless change to `main` and watch CD start by itself.
 
 ## Check
