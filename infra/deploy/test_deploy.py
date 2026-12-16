@@ -54,6 +54,7 @@ class DeployScriptTest(unittest.TestCase):
             "APP_DIR": str(self.app),
             "STUB_LOG": str(self.log),
             "HEALTH_TIMEOUT_SECONDS": "2",
+            "DEPLOY_LOCK": str(self.app.parent / "deploy.lock"),
             **extra,
         }
         return subprocess.run(
@@ -116,6 +117,29 @@ class DeployScriptTest(unittest.TestCase):
         self.assertTrue(
             any("HOME=/root" in c and "AWS_DEFAULT_REGION=us-east-1" in c for c in self.calls())
         )
+
+    def test_health_checks_have_a_time_limit(self) -> None:
+        self.run_deploy()
+        curls = [c for c in self.calls() if c.startswith("curl ")]
+        self.assertTrue(curls)
+        self.assertTrue(all("--max-time 5" in c for c in curls))
+
+    def test_a_second_deploy_fails_while_one_holds_the_lock(self) -> None:
+        lock = self.app.parent / "deploy.lock"
+        # `exec sleep` keeps the lock on fd 9 until the test kills it.
+        holder = subprocess.Popen(
+            ["bash", "-c", f'exec 9>"{lock}"; flock -x 9; echo locked; exec sleep 30'],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(holder.stdout.close)
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        self.assertEqual(holder.stdout.readline().strip(), "locked")
+        result = self.run_deploy(DEPLOY_LOCK=str(lock))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("another deploy is running", result.stderr)
+        self.assertFalse(any(" build" in c for c in self.calls()))
 
     def test_build_output_is_quiet(self) -> None:
         self.run_deploy()

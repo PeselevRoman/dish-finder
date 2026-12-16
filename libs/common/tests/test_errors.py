@@ -38,6 +38,10 @@ def _app_with_routes() -> FastAPI:
     def db_bug() -> None:
         raise sqlalchemy.exc.ProgrammingError("x", {}, Exception("bad sql"))
 
+    @app.get("/db-interface")
+    def db_interface() -> None:
+        raise sqlalchemy.exc.InterfaceError("SELECT 1", {}, Exception("driver connection lost"))
+
     @app.get("/number/{value}")
     def number(value: int) -> int:
         return value
@@ -94,6 +98,13 @@ def test_database_connection_error_is_503_unavailable() -> None:
     body = _assert_problem(response, 503, "UNAVAILABLE")
     assert body["detail"] == "The database is unavailable."
     assert "rds-host" not in response.text
+
+
+def test_interface_error_is_503_without_details() -> None:
+    response = _client().get("/db-interface")
+    body = _assert_problem(response, 503, "UNAVAILABLE")
+    assert body["detail"] == "The database is unavailable."
+    assert "driver connection lost" not in response.text
 
 
 def test_pool_timeout_is_503() -> None:

@@ -5,6 +5,8 @@ import sys
 
 import yaml
 
+# The awslogs options the Docker daemon accepts. `awslogs-stream-prefix` is ECS-only and is rejected.
+AWSLOGS_OPTIONS = {"awslogs-region", "awslogs-group", "awslogs-create-group", "tag"}
 COMPOSE = pathlib.Path(__file__).with_name("docker-compose.yml")
 AWS_OVERRIDE = pathlib.Path(__file__).with_name("docker-compose.aws.yml")
 SERVICE_URLS = {
@@ -61,6 +63,11 @@ def main() -> int:
         logging = override.get(name, {}).get("logging", {})
         if logging.get("driver") != "awslogs":
             errors.append(f"docker-compose.aws.yml: {name} must use the awslogs driver")
+        for option in logging.get("options", {}):
+            if option not in AWSLOGS_OPTIONS:
+                errors.append(
+                    f"docker-compose.aws.yml: {name} has an unknown awslogs option: {option}"
+                )
     for name, svc in override.items():
         if "ports" in svc:
             errors.append(f"docker-compose.aws.yml: {name} must not publish a port")
