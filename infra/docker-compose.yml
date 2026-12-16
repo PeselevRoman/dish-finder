@@ -34,7 +34,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (RDS in production, see infra/docker-compose.yml)}
-      AWS_REGION: ${AWS_REGION:-}
+      AWS_REGION:
     expose: ["8000"]
     networks: [backend]
     restart: unless-stopped
@@ -59,14 +59,15 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (RDS in production, see infra/docker-compose.yml)}
       CATALOG_URL: http://catalog:8000
       PROFILE_URL: http://profile:8000
-      AWS_REGION: ${AWS_REGION:-}
+      AWS_REGION:
       # An empty model id turns the agent off (score-order fallback).
       BEDROCK_LLM_MODEL_ID: ${BEDROCK_LLM_MODEL_ID:-}
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
-      # Optional overrides (a parameter of the same name under /dish-finder/ in SSM). A key with
-      # no value is passed to the container only when it is set, so the code defaults apply.
+      LANGFUSE_PUBLIC_KEY:
+      LANGFUSE_SECRET_KEY:
+      LANGFUSE_HOST:
+      # Optional values (a parameter of the same name under /dish-finder/ in SSM). A key with no
+      # value is passed to the container only when it is set, so the code default applies; an empty
+      # string would not (boto3 rejects an empty region, and an empty LANGFUSE_HOST replaces the default).
       AGENT_TIMEOUT_SECONDS:
       EMBED_TIMEOUT_SECONDS:
       INDEX_RETRY_BACKOFF_SECONDS:

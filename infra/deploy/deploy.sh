@@ -13,6 +13,11 @@ export HOME=${HOME:-/root}
 export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
 cd "$APP_DIR"
 
+# One deploy at a time: a run that CD gave up on (after 25 minutes) may still be running here.
+DEPLOY_LOCK=${DEPLOY_LOCK:-/var/lock/dish-finder-deploy.lock}
+exec 9>"$DEPLOY_LOCK"
+flock -n 9 || { echo "another deploy is running ($DEPLOY_LOCK)" >&2; exit 1; }
+
 git fetch --quiet origin main
 git checkout --quiet main
 git reset --hard --quiet origin/main
@@ -48,7 +53,7 @@ done
 
 deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
 for path in /healthz /api/catalog/health /api/profile/health /api/recommender/health; do
-  until curl -fsS -o /dev/null "http://localhost:3000$path"; do
+  until curl -fsS --max-time 5 -o /dev/null "http://localhost:3000$path"; do
     if ((SECONDS >= deadline)); then
       echo "health check failed: $path" >&2
       exit 1
