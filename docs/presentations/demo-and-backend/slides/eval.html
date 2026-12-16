@@ -1,0 +1,16 @@
+<section id="eval" class="light" data-transition="fade">
+<p class="eyebrow">Quality · evaluation</p>
+<h2>Measured, not just demoed</h2>
+<p class="tsm" style="margin-top:16px;width:1664px">23 fixed scenarios (18 for tuning, 5 held out), two rounds each, run with the real agent on Claude Haiku 4.5.</p>
+<div style="display:flex;gap:32px;margin-top:32px">
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">100%</p><p class="t">No banned dish is ever shown. The filter guarantees it: a safety check.</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">98%</p><p class="t">of all shown dishes are a good fit on the tuning set</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">92%</p><p class="t">good fit on the held-out set, against 88% for plain score order</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">$0.0055</p><p class="t">per session, about half a cent. Score order: $0.0006</p></div>
+</div>
+<div style="display:flex;gap:32px;margin-top:32px">
+<div class="card" style="width:816px;height:215px;background:#17212b;color:#eaf0ee"><h3 style="color:#f2b518">What it changed</h3><p class="t">Prompt and weights were tuned on it. About 6% of the model’s reasons stated something the dish lacks, so a guard now replaces them.</p></div>
+<div class="card" style="width:816px;height:215px"><h3>Read with care</h3><p class="t">Only 23 scenarios and 5 held out, so 92% against 88% is a hint, not proof. The agent fell back to score order in about a quarter of the rounds.</p></div>
+</div>
+<aside>About 1 minute. The point of this slide: the helper was measured, not just shown. There are 23 fixed scenarios, 18 used for tuning and 5 held out, each run for two rounds, with the real agent. The first number is 100 percent, but say it plainly: compliance with tag rules is guaranteed by the filter, so it is a safety check, not a quality score. The interesting numbers are the share of shown dishes that are a good fit (98 percent on the tuning set, 92 on the held-out set) and the comparison with plain score order: on the held-out set 92 against 88 percent, on the tuning set a tie at 98, and a bit more variety (87 against 81 percent distinct restaurants). So the LLM adds a small gain in fit and variety, plus the reasons and the questions, for about half a cent instead of a twentieth of a cent per session. The evaluation also changed the system: the prompt was rewritten several times, and the grounding guard exists because about 6 percent of the model’s reasons (5 of 85) stated something the dish did not have; the guard flagged 11 percent, but about half of those were false alarms of its string match. Be honest about the limits: small sample, no LLM judge, the agent falls back to score order in about a quarter of rounds. Full results are in docs/eval.md.</aside>
+</section>

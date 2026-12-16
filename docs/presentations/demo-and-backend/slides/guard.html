@@ -1,0 +1,12 @@
+<section id="guard" class="dark" data-transition="fade">
+<p class="eyebrow">Backend · guardrails</p>
+<h2>The LLM never decides who is eligible</h2>
+<p class="t ondark" style="margin:12px 0 0">A user who banned peanuts must never see a peanut dish. A language model cannot promise that, so code does.</p>
+<div style="display:grid;grid-template-columns:816px 816px;gap:32px;margin-top:28px">
+<div class="dcard" style="height:270px"><h3>Exclusions live in code</h3><p class="t">Banned restaurants, dishes and ingredients are filtered out before the agent sees anything, then checked again on its answer.</p></div>
+<div class="dcard" style="height:270px"><h3>Every output is validated</h3><p class="t">Code checks every model answer before it reaches the user (Pydantic): shortlist IDs only, one dish per restaurant, nothing shown twice.</p></div>
+<div class="dcard" style="height:270px"><h3>Fail safe, never fail open</h3><p class="t">If Profile or Catalog is down, the answer is UNAVAILABLE. No results is better than results that ignore the exclusions.</p></div>
+<div class="dcard" style="height:270px"><h3>Reasons stay grounded</h3><p class="t">The prompt allows only retrieved dish data. A guard replaces any reason that names an ingredient, flavor or price the dish lacks.</p></div>
+</div>
+<aside>About 1.5 minutes. This is the slide to slow down on. The rule of the project: exclusions are enforced in code, never by the LLM. A user who banned a restaurant must never see it, and a language model cannot promise that. So the filter runs before the agent, and the result is checked again after it. Every model answer is parsed and validated, so a made-up dish ID or a duplicate cannot reach the user. If something upstream is down we fail closed: no results is better than results without the user’s exclusions. And the reasons: the model sees only ten dishes, so it may say only what is in their data, and a guard replaces any claim the dish does not support. In the evaluation about 6 percent of the model’s reasons (5 of 85) stated something the dish lacks; users see the plainer catalog reason instead.</aside>
+</section>

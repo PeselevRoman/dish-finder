@@ -1,0 +1,24 @@
+<section id="cd" class="light" data-transition="fade">
+<p class="eyebrow">Deployment · CI/CD</p>
+<h2>A merge to main deploys itself</h2>
+<p class="t" style="margin:12px 0 0">To ship a fix, merge a pull request. Nobody types commands on the server.</p>
+<div style="position:relative;width:1664px;height:150px;margin-top:24px">
+<!-- boxes at left 0,342,684,1026,1368 width 296 height 190 -->
+<div class="fbox plain" style="left:0px;height:150px"><p class="ft"><b>Pull request</b><br>CI: tests, lint, compose check, image build</p></div>
+<div class="fbox plain" style="left:342px;height:150px"><p class="ft"><b>Merge to main</b><br>CD starts by itself</p></div>
+<div class="fbox plain" style="left:684px;height:150px"><p class="ft"><b>GitHub OIDC</b><br>Proves its identity, gets a short-lived role. No stored keys.</p></div>
+<div class="fbox plain" style="left:1026px;height:150px"><p class="ft"><b>SSM Run Command</b><br>AWS runs the script on the server. No SSH.</p></div>
+<div class="fbox llm" style="left:1368px;height:150px"><p class="ft"><b>deploy.sh</b><br>Build, migrate, start, health checks</p></div>
+<x-connector x1="296" y1="75" x2="342" y2="75"></x-connector>
+<x-connector x1="638" y1="75" x2="684" y2="75"></x-connector>
+<x-connector x1="980" y1="75" x2="1026" y2="75"></x-connector>
+<x-connector x1="1322" y1="75" x2="1368" y2="75"></x-connector>
+</div>
+<div style="display:flex;gap:32px;margin-top:24px">
+<div class="card" style="width:816px;height:430px"><h3>Why it is safe</h3>
+<ul class="bul"><li>Secrets come from Parameter Store and are never printed.</li><li>Migrations run before the new containers start.</li><li>A failed build or migration stops the deploy before the old containers are touched.</li><li>Proven on 2026-12-12: a merge deployed this live site.</li></ul></div>
+<div class="dcard" style="width:816px;height:430px"><h3>What the first deploy taught us</h3>
+<ul class="bul"><li>Docker’s log driver rejected an option only ECS accepts. CI could not see it.</li><li>GitHub now puts numeric IDs in the OIDC subject, so the first login was refused.</li><li>Quotes typed into a parameter became part of its value.</li><li>All three are fixed; two follow-ups are in the plan.</li></ul></div>
+</div>
+<aside>About 1 minute. The flow: a pull request runs CI (tests, lint, a check of the compose files, and a build of every image). Merging to main starts the CD workflow. It logs in to AWS with GitHub OIDC: a short-lived role, no access keys stored anywhere. It then asks Systems Manager to run deploy.sh on the server. The script loads the secrets from Parameter Store, builds the images, runs the Alembic migrations before starting the new containers, starts them and checks every health endpoint. If the build or a migration fails, the deploy stops before the old containers are touched. A failed health check after the start does not roll back by itself: the run fails and the CD log shows which check. This exact path ran green on 12 December 2026, when a merge to main deployed the live site. The right card is the honest part and a good story for questions: the first real deploy found three bugs that no test could see, a log-driver option that only ECS accepts, a change in GitHub’s OIDC token format, and quotes typed into parameter values. All three are fixed. The OIDC one is written into the runbooks; two follow-ups are still open in the plan: a CI check for the allowed log options, and a runbook warning not to type quotes into parameter values.</aside>
+</section>

@@ -6,3 +6,4 @@ Work documents stay in `docs/` (`spec.md`, `plan.md`, `decisions.md`, `superpowe
 
 - `tech-stack.md`: the technology stack, built versus planned.
 - `architecture.md`: service, agent and feedback-flow diagrams plus what changed since the spec. It is a snapshot through M4 and is refreshed by hand before the presentation.
+- `saved-decks.md`: the three claude.ai decks (10-minute version, demo and backend, short version) saved as source files, with their versions.

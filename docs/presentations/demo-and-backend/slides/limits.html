@@ -1,0 +1,22 @@
+<section id="limits" class="light" data-transition="fade">
+<p class="eyebrow">Wrap-up</p>
+<h2>Honest limits, and what is next</h2>
+<div style="display:flex;gap:32px;margin-top:44px">
+<div class="card" style="width:1000px;height:600px"><h3>Limits</h3>
+<ul class="bul">
+<li>The dataset’s dietary tags are unreliable: about 265 dishes contradict their names. This is not an allergy tool.</li>
+<li>One demo user, no login. Dishes are synthetic and the photos are stock.</li>
+<li>The reason guard is a string match: it lowers the risk of a false claim, it does not remove it.</li>
+<li>One server, no failover. A failed health check after a deploy is not rolled back automatically.</li>
+</ul></div>
+<div style="width:632px;height:600px;background:#1e6b52;border-radius:20px;padding:32px 36px;box-sizing:border-box;color:#ffffff"><h3 style="color:#f2b518">Next</h3>
+<ul class="bul">
+<li>CloudWatch alarms: get alerted when errors rise</li>
+<li>OpenAPI contract tests: catch a broken API between services</li>
+<li>Menu upload through SQS: add menus without slowing requests</li>
+<li>Improve the UX: make the app easier and clearer to use</li>
+<li>Cost: stop the server and database between demos</li>
+</ul></div>
+</div>
+<aside>About 45 seconds. Say the limits yourself before someone asks. The dataset’s dietary tags are not trustworthy, so the helper must never be presented as allergy-safe. There is one demo user and no login; the dishes are synthetic and the photos are illustrations. The reason guard is a string match, so it lowers the chance of a false claim but does not rule it out. And it is one server with no failover. The evaluation is small too, 23 scenarios, but slide 8 already said so. Say it plainly: no automatic rollback after a failed health check, only a stop before the old containers are touched for a failed build or migration. Next steps, in order: CloudWatch alarms to be alerted when errors rise, contract tests from the OpenAPI files to catch a broken API between services, menu upload through SQS so restaurants can add menus without slowing requests, improving the UX, and a routine to stop the server and the database between demos to keep the cost low.</aside>
+</section>

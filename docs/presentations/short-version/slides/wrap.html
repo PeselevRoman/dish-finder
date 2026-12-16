@@ -1,0 +1,25 @@
+<section id="wrap" class="light" data-transition="fade">
+<p class="eyebrow">Wrap-up</p>
+<h2>Measured, deployed, and honest about limits</h2>
+<div style="display:flex;gap:28px;margin-top:36px">
+<div class="card" style="width:536px"><h3>Measured</h3>
+<p class="stat" style="font-size:72px;white-space:nowrap">98%</p>
+<p class="t">of shown dishes are a good fit on the 18 tuning scenarios. On the 5 held-out ones: 92%, against 88% for plain score order.</p>
+<p class="tsm" style="margin-top:18px">About half a cent per session.</p></div>
+<div class="card" style="width:536px"><h3>Deployed</h3>
+<ul class="bul">
+<li>Live on AWS: load balancer with HTTPS, one server, a private PostgreSQL database.</li>
+<li>A merge to main deploys itself, with no stored keys.</li>
+<li>Proven on 2026-12-12.</li>
+</ul></div>
+<div class="dcard" style="width:536px"><h3>Honest limits</h3>
+<ul class="bul">
+<li>Dataset dietary tags are unreliable: not an allergy tool.</li>
+<li>One demo user, synthetic dishes.</li>
+<li>One server, no failover.</li>
+<li>A small evaluation: 23 scenarios.</li>
+</ul></div>
+</div>
+<div style="margin-top:28px;background:#1e6b52;border-radius:20px;padding:24px 36px;box-sizing:border-box;color:#ffffff"><h3 style="color:#f2b518;margin:0 0 8px 0">Still to build</h3><p class="t" style="color:#ffffff">CloudWatch alarms · API contract tests · Menu upload through SQS · Improve the UX</p></div>
+<aside>About 2 minutes, then questions. Measured: 23 fixed scenarios, 18 used for tuning and 5 held out, each run for two rounds with the real agent on Claude Haiku 4.5. 98 percent of shown dishes are a good fit on the tuning set; on the held-out set it is 92 percent against 88 for plain score order, so the LLM adds a small gain, plus the reasons and the questions, for about half a cent a session. Be honest: five held-out scenarios is a hint, not proof, and compliance with the tag rules is guaranteed by the filter, so it is a safety check, not a quality score. Deployed: the site runs on AWS behind HTTPS at dishfinder.oz-ai.click, with a load balancer in front, one EC2 server running the four containers, and a private PostgreSQL database. A merge to main deploys itself: CI, then CD logs in with a short-lived role, no access keys stored anywhere, and runs the deploy script on the server. If the build or a migration fails, the old containers keep running; a failed health check afterwards is not rolled back by itself. The first real deploy found three bugs no test could see, and all three are fixed and in the runbooks. Limits, said before anyone asks: the dataset's dietary tags are not trustworthy, there is one demo user and the dishes are synthetic, it is one server with no failover, and the evaluation is small. Still to build, in order: CloudWatch alarms, contract tests from the OpenAPI files, menu upload through SQS, and improving the UX. Likely questions: why three services (a deliberate boundary for the LLM key and slow calls, a modular monolith would also work); why no vector database (1,000 dishes fit in memory in a NumPy array); what if the LLM is down (the user still gets dishes in score order); how much does it cost (about half a cent per session for the model, and the AWS resources can be stopped between demos).</aside>
+</section>
