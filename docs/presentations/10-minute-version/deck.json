@@ -1,0 +1,51 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-14T08:30:53Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Dish Finder: 10-minute version",
+  "order": [
+    "cover",
+    "problem",
+    "arch",
+    "flow",
+    "guard",
+    "proof",
+    "next",
+    "close"
+  ],
+  "cover": "cover",
+  "sections": {
+    "s1": {
+      "description": "About me and the problem (1.5 minutes).",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Architecture with the live demo (5 minutes).",
+      "start": "arch"
+    },
+    "s4": {
+      "description": "What was special: guardrails, measurement, deployment, and what is next (2.5 minutes).",
+      "start": "guard"
+    },
+    "s5": {
+      "description": "Questions (1 minute).",
+      "start": "close"
+    }
+  },
+  "faces": {
+    "bricolage-grotesque": {
+      "family": "Bricolage Grotesque",
+      "href": "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

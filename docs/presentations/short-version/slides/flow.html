@@ -1,0 +1,27 @@
+<section id="flow" class="light" data-transition="fade">
+<p class="eyebrow">Backend · one request, end to end</p>
+<h2>Code around the LLM, not the other way round</h2>
+<p class="t" style="margin:12px 0 0">The model only chooses and explains. Code decides what it is allowed to choose from.</p>
+<div style="position:relative;width:1664px;height:220px;margin-top:28px">
+<div class="fbox" style="left:0px;width:270px;top:0px;height:220px"><p class="ft"><b>1. get_context</b><br>Who is asking, what they avoid, what they have already seen.</p></div>
+<div class="fbox" style="left:310px;width:270px;top:0px;height:220px"><p class="ft"><b>2. search_dishes</b><br>Drop bans and shown dishes, score, keep the top 10.</p></div>
+<div class="fbox llm" style="left:620px;width:270px;top:0px;height:220px"><p class="ft"><b>3. agent (LLM)</b><br>Pick 2 or 3 dishes with reasons, or decide to ask a question.</p></div>
+<div class="fbox" style="left:1007px;width:270px;top:0px;height:105px;padding:10px 20px"><p class="ft"><b>4a. validate</b><br>Dishes: IDs and bans checked.</p></div>
+<div class="fbox" style="left:1007px;width:270px;top:115px;height:105px;padding:10px 20px"><p class="ft"><b>4b. best_question</b><br>A question: code picks it.</p></div>
+<div class="fbox" style="left:1394px;width:270px;top:0px;height:220px"><p class="ft"><b>5. respond</b><br>Dishes with a reason each, one question, or a rephrase prompt.</p></div>
+<x-connector x1="270" y1="110" x2="310" y2="110"></x-connector>
+<x-connector x1="580" y1="110" x2="620" y2="110"></x-connector>
+<x-connector x1="890" y1="110" x2="1007" y2="52" route="elbow"></x-connector>
+<x-connector x1="890" y1="110" x2="1007" y2="168" route="elbow"></x-connector>
+<x-connector x1="1277" y1="52" x2="1394" y2="110" route="elbow"></x-connector>
+<x-connector x1="1277" y1="168" x2="1394" y2="110" route="elbow"></x-connector>
+</div>
+<p class="label" style="margin:20px 0 12px 0">THE GUARDRAILS AROUND IT</p>
+<div style="display:flex;gap:32px">
+<div class="card" style="width:392px"><h3>Exclusions live in code</h3><p class="t">Bans are filtered before the agent sees anything, and checked again on its answer.</p></div>
+<div class="card" style="width:392px"><h3>Every answer is validated</h3><p class="t">Shortlist IDs only, one dish per restaurant, nothing shown twice.</p></div>
+<div class="card" style="width:392px"><h3>Fail safe</h3><p class="t">A service is down: UNAVAILABLE, never results that ignore the bans. LLM slow or wrong: score order.</p></div>
+<div class="card" style="width:392px"><h3>Reasons stay grounded</h3><p class="t">A guard replaces any reason that names an ingredient, flavor or price the dish lacks.</p></div>
+</div>
+<aside>About 3 minutes. Walk left to right along the boxes. A request starts by loading the profile, the exclusions and the session. Then search_dishes drops banned and already shown dishes, scores the rest and keeps the top 10. Only now does the LLM run, in the yellow box: one call that decides between two things. This is the fork on the slide. Either it picks 2 or 3 dishes (2 the first time, 3 after that) and writes a reason for each, and then code validates them (4a). Or it says it is not sure, and then code, not the model, picks the best yes/no question (4b). Both paths end in the respond step: dishes with reasons, or one question. The yellow box is the only LLM step in the main path, everything else is plain code. Then the four cards, which is the rule of the project: the LLM never decides who is eligible. A user who banned peanuts must never see a peanut dish, and a language model cannot promise that, so the filter runs before the agent and the result is checked again after it. Every model answer is validated, so a made-up dish ID or a duplicate cannot reach the user. If the Profile or Catalog service is down the answer is UNAVAILABLE, because no results is better than results that ignore the exclusions; if the model is slow or wrong we fall back to the score order. And the reasons: the model sees only ten dishes, a guard replaces any reason that names an ingredient, flavor or price the dish lacks, and in the evaluation about 6 percent of the model’s reasons (5 of 85) needed it. The guard is a string match, so it lowers the risk and does not remove it. Free text costs one extra model call that turns the wish into tags from a closed list.</aside>
+</section>

@@ -1,0 +1,16 @@
+<section id="prompt" class="light" data-transition="fade">
+<p class="eyebrow">Cost · prompt tuning</p>
+<h2>A shorter prompt cut the cost by about 10%</h2>
+<p class="tsm" style="margin-top:16px;width:1664px">The agent prompt lists the 10 candidate dishes. Printing each tag once per group, and skipping diet tags nobody asked for, made it smaller.</p>
+<div style="display:flex;gap:32px;margin-top:32px">
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">−15%</p><p class="t">input tokens on the same scenario: 4,305 down to 3,644</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">−9%</p><p class="t">cost of a two-round session: $0.0058 down to $0.0053</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">−11%</p><p class="t">per agent call in Langfuse: $0.00283 down to $0.00252</p></div>
+<div class="card" style="width:392px;height:290px"><p class="stat" style="font-size:72px;white-space:nowrap">Same</p><p class="t">quality on the checked scenario: only the prompt’s format changed</p></div>
+</div>
+<div style="display:flex;gap:32px;margin-top:32px">
+<div class="card" style="width:816px;height:215px;background:#17212b;color:#eaf0ee"><h3 style="color:#f2b518">Why not more</h3><p class="t">Output tokens cost five times more, and they are the reasons. Shorter reasons would save more, but would change what the user sees, so we kept them.</p></div>
+<div class="card" style="width:816px;height:215px"><h3>Read with care</h3><p class="t">Checked on one scenario, and two Langfuse traces. A long session still costs about $0.01, right at the target, not clearly below it.</p></div>
+</div>
+<aside>About 1 minute. This is a small, honest win from tuning the prompt. The agent prompt lists the ten candidate dishes with their tags. In version m3-v4 each tag group is printed once, for example ingredient colon dill, garlic, and a dish's diet tags are shown only when the session asked for that diet, because every candidate has already passed the filters. On the same scenario, input tokens went from 4,305 to 3,644, about 15 percent less. The cost of a two-round session went from 0.58 to 0.53 of a cent, about 9 percent, because output tokens cost five times more and did not change. Langfuse agrees on one trace of each version: 11 percent cheaper per agent call, with the same latency. Quality did not drop on the scenario we checked; only the way the prompt lists the dishes changed. Be honest about the limits: one scenario and two traces, so call it about ten percent, not exactly twelve. We could save more with shorter reasons or fewer ingredients per dish, but that changes what the user sees, so we chose not to. A three or four action session is still about one cent, at the edge of the under-one-cent target. Details are in decision D61.</aside>
+</section>

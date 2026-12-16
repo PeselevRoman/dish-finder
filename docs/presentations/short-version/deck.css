@@ -1,0 +1,39 @@
+body { font-family: 'Bricolage Grotesque', Arial, sans-serif; font-size: 32px; font-weight: 500; color: #17212b; }
+section { padding: 128px; box-sizing: border-box; }
+section.light { background: #eaf0ee; color: #17212b; }
+section.dark { background: #17212b; color: #eaf0ee; }
+
+h1 { font-size: 150px; font-weight: 700; line-height: 1; margin: 0; }
+h2 { font-size: 64px; font-weight: 700; line-height: 1.1; margin: 0; }
+h3 { font-size: 36px; font-weight: 700; line-height: 1.15; margin: 0 0 14px 0; }
+
+.eyebrow { font-size: 24px; font-weight: 600; color: #1e6b52; margin: 0 0 14px 0; }
+section.dark .eyebrow { color: #f2b518; }
+.lead { font-size: 44px; line-height: 1.25; margin: 0; }
+.t { font-size: 28px; line-height: 1.35; margin: 0; }
+.tsm { font-size: 26px; line-height: 1.35; margin: 0; color: #5b6b76; }
+.ondark { color: #b9c6cd; }
+.label { font-size: 24px; font-weight: 600; color: #5b6b76; margin: 0 0 10px 0; }
+
+.card { background: #ffffff; border-radius: 20px; padding: 32px 36px; box-sizing: border-box; }
+.dcard { background: #24323f; color: #eaf0ee; border-radius: 20px; padding: 32px 36px; box-sizing: border-box; }
+.dcard h3 { color: #f2b518; }
+.stat { font-size: 80px; font-weight: 700; line-height: 1; margin: 0 0 14px 0; color: #1e6b52; }
+
+ul.bul { margin: 0; padding-left: 34px; font-size: 28px; line-height: 1.35; }
+.bul li { margin: 12px 0 0 0; }
+
+/* architecture and AWS diagrams: one pinned paragraph per box */
+.node { position: absolute; box-sizing: border-box; margin: 0; padding: 18px 24px; background: #ffffff; color: #17212b; border: 3px solid #17212b; border-radius: 18px; }
+.node.hot { background: #f2b518; }
+.node.ext { background: #f6f8f7; border-color: #5b6b76; }
+
+/* agent flow and pipeline boxes */
+.fbox { position: absolute; top: 0; box-sizing: border-box; margin: 0; padding: 20px; width: 296px; height: 220px; border-radius: 18px; color: #ffffff; background: #1e6b52; }
+.fbox.llm { background: #f2b518; color: #17212b; }
+.fbox.plain { background: #ffffff; color: #17212b; border: 3px solid #17212b; }
+
+x-connector { color: #17212b; border-width: 3px; }
+
+.nt { font-size: 26px; line-height: 1.25; margin: 0; }
+.ft { font-size: 24px; line-height: 1.3; margin: 0; }

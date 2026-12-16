@@ -1,0 +1,32 @@
+<section id="aws" class="light" data-transition="fade">
+<p class="eyebrow">Deployment · AWS</p>
+<h2>Running on AWS, behind HTTPS</h2>
+<p class="t" style="margin:12px 0 0">Only the load balancer faces the internet. The server accepts traffic only from it, the database only from the server.</p>
+<div style="position:relative;width:1664px;height:560px;margin-top:40px">
+<!-- row 1 top 0 h 230: Browser 0,220  Route53 290,220  ALB 580,260  EC2 910,420  RDS 1400,264 ; row 2 top 380 h 180: note 0,560  SSM 630,300  CW 970,300  Bedrock 1310,354 -->
+<div class="node" style="left:0px;top:0px;width:220px;height:230px"><p class="nt"><b>Browser</b><br>HTTPS</p></div>
+<div class="node" style="left:290px;top:0px;width:220px;height:230px"><p class="nt"><b>Route 53</b><br>DNS alias to the load balancer</p></div>
+<div class="node" style="left:580px;top:0px;width:260px;height:230px"><p class="nt"><b>Load balancer</b><br>HTTPS, ACM certificate, port 80 redirects</p></div>
+<div class="node hot" style="left:910px;top:0px;width:420px;height:230px"><p class="nt"><b>EC2 · Ubuntu 24.04</b><br>Docker Compose: web, catalog, profile, recommender</p></div>
+<div class="node" style="left:1400px;top:0px;width:264px;height:230px"><p class="nt"><b>RDS PostgreSQL 16</b><br>Private subnet, TLS</p></div>
+<div class="node ext" style="background:#d3e0da;left:630px;top:380px;width:300px;height:180px"><p class="nt"><b>Parameter Store</b><br>Secrets, never in the repo</p></div>
+<div class="node ext" style="background:#d3e0da;left:970px;top:380px;width:300px;height:180px"><p class="nt"><b>CloudWatch Logs</b><br>One stream per container</p></div>
+<div class="node ext" style="background:#d3e0da;left:1310px;top:380px;width:354px;height:180px"><p class="nt"><b>Amazon Bedrock</b><br>Claude Haiku 4.5, Titan V2</p></div>
+<x-shape kind="rect" style="position:absolute;left:0px;top:410px;width:28px;height:28px;background:#ffffff;border:2px solid #17212b"></x-shape>
+<p class="tsm" style="position:absolute;left:44px;top:406px;width:520px;margin:0">Request path, left to right</p>
+<x-shape kind="rect" style="position:absolute;left:0px;top:462px;width:28px;height:28px;background:#f2b518;border:2px solid #17212b"></x-shape>
+<p class="tsm" style="position:absolute;left:44px;top:458px;width:520px;margin:0">The app server</p>
+<x-shape kind="rect" style="position:absolute;left:0px;top:514px;width:28px;height:28px;background:#d3e0da;border:2px solid #5b6b76"></x-shape>
+<p class="tsm" style="position:absolute;left:44px;top:510px;width:520px;margin:0">Services the server uses</p>
+<x-connector x1="220" y1="115" x2="290" y2="115"></x-connector>
+<x-connector x1="510" y1="115" x2="580" y2="115"></x-connector>
+<x-connector x1="840" y1="115" x2="910" y2="115"></x-connector>
+<x-connector x1="1330" y1="115" x2="1400" y2="115"></x-connector>
+<x-connector x1="1120" y1="230" x2="1120" y2="380"></x-connector>
+<x-connector x1="1120" y1="300" x2="780" y2="300" head="none"></x-connector>
+<x-connector x1="1120" y1="300" x2="1487" y2="300" head="none"></x-connector>
+<x-connector x1="780" y1="300" x2="780" y2="380"></x-connector>
+<x-connector x1="1487" y1="300" x2="1487" y2="380"></x-connector>
+</div>
+<aside>About 1 minute. Follow the line from left to right. The browser reaches dishfinder.oz-ai.click through Route 53, which points at an Application Load Balancer. The load balancer holds the TLS certificate from ACM and redirects plain HTTP to HTTPS. Behind it is one EC2 server running the four containers with Docker Compose. The database is RDS PostgreSQL 16 in a private subnet, reachable only from the app’s security group, with TLS required. Under the server: secrets live in Parameter Store and are read at deploy time, never stored in the repository; container logs go to CloudWatch; model calls go to Bedrock through the instance role, so there are no API keys on the server. One honest design note: this is one server, chosen for a demo project; the services are separate containers, so splitting them later would not change the code. To save money between demos the server and the database can be stopped. If asked: ACM is the AWS service that issues the free certificate, TLS is the encryption behind HTTPS, and a security group is a firewall attached to a server or database. The server does have a public IP address, but its security group lets in only the load balancer.</aside>
+</section>

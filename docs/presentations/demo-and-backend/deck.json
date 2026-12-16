@@ -1,0 +1,23 @@
+{
+  "v": 5,
+  "createdOnFiles": { "v": 1, "at": "2026-12-12T17:48:28Z" },
+  "lists": "css",
+  "format": { "v": 1, "shared": ["project/deck.css"] },
+  "title": "Dish Finder: demo and backend",
+  "order": ["cover", "problem", "demo", "arch", "flow", "guard", "retrieve", "eval", "prompt", "aws", "cd", "limits", "close"],
+  "cover": "cover",
+  "sections": {
+    "s1": { "description": "Opening and the problem Dish Finder solves.", "start": "cover" },
+    "s2": { "description": "Live demo of the deployed app.", "start": "demo" },
+    "s3": { "description": "How the backend works: services, agent, guardrails, retrieval.", "start": "arch" },
+    "s4": { "description": "How it is measured, deployed and where it stops.", "start": "eval" },
+    "s5": { "description": "Close and questions.", "start": "close" }
+  },
+  "faces": {
+    "bricolage-grotesque": {
+      "family": "Bricolage Grotesque",
+      "href": "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

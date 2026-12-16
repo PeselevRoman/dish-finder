@@ -1,0 +1,31 @@
+<section id="arch" class="light" data-transition="fade">
+<p class="eyebrow">Backend · architecture</p>
+<h2>Three small services and one agent</h2>
+<p class="tsm" style="margin:10px 0 0 0;width:1664px">4 containers on AWS · 3 database schemas with Alembic migrations · 720+ tests in CI · deployed on every merge</p>
+<div style="display:flex;width:1664px;height:630px;margin-top:20px">
+<div style="position:relative;width:1340px;height:630px">
+<!-- Web 0,225,240,180  Catalog 340,0,400,150  Rec 340,195,400,240  Profile 340,480,400,150  Bedrock 880,160,320,130  Langfuse 880,340,320,130  DB 1340,0,324,630 (header to y 138, rule at 150, chips at 180, 330, 480) -->
+<div class="node" style="left:0px;top:225px;width:240px;height:180px"><x-icon name="Globe" style="position:absolute;left:192px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Web UI</b><br>Next.js 15, the only public entry</p></div>
+<div class="node" style="left:340px;top:0px;width:400px;height:150px"><x-icon name="Book" style="position:absolute;left:352px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Catalog</b><br>FastAPI · menu, tags and embeddings</p></div>
+<div class="node hot" style="left:340px;top:195px;width:400px;height:240px"><x-icon name="Lightning" style="position:absolute;left:352px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Recommender</b><br>FastAPI · LangGraph agent · NumPy index (1,000 × 1,024). The only service that calls the LLM.</p></div>
+<div class="node" style="left:340px;top:480px;width:400px;height:150px"><x-icon name="Users" style="position:absolute;left:352px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Profile</b><br>FastAPI · bans, tastes and orders</p></div>
+<div class="node ext" style="left:880px;top:160px;width:320px;height:130px;padding:14px 24px"><x-icon name="Cloud" style="position:absolute;left:272px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Amazon Bedrock</b><br>Claude Haiku 4.5 · Titan V2</p></div>
+<div class="node ext" style="left:880px;top:340px;width:320px;height:130px;padding:14px 24px"><x-icon name="Activity" style="position:absolute;left:272px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt"><b>Langfuse</b><br>traces and token cost</p></div>
+<x-connector x1="240" y1="315" x2="340" y2="315"></x-connector>
+<x-connector x1="290" y1="75" x2="290" y2="555" head="none"></x-connector>
+<x-connector x1="290" y1="75" x2="340" y2="75"></x-connector>
+<x-connector x1="290" y1="555" x2="340" y2="555"></x-connector>
+<x-connector x1="740" y1="75" x2="1340" y2="75"></x-connector>
+<x-connector x1="740" y1="555" x2="1340" y2="555"></x-connector>
+<x-connector x1="740" y1="225" x2="880" y2="225"></x-connector>
+<x-connector x1="740" y1="315" x2="1340" y2="315"></x-connector>
+<x-connector x1="740" y1="405" x2="880" y2="405"></x-connector>
+<x-connector x1="440" y1="195" x2="440" y2="150"></x-connector>
+<x-connector x1="440" y1="435" x2="440" y2="480"></x-connector>
+</div>
+<div style="position:relative;width:324px;height:630px">
+<div class="node ext" style="left:0px;top:0px;width:324px;height:630px"><x-icon name="Database" style="position:absolute;left:276px;top:10px;width:36px;height:36px;color:#17212b"></x-icon><p class="nt" style="font-size:24px;line-height:1.25"><b>PostgreSQL on RDS</b><br>Private subnet<br>One schema per service</p><div style="position:absolute;box-sizing:border-box;left:24px;top:180px;width:276px;height:56px;background:#ffffff;border:2px solid #5b6b76;border-radius:12px;padding:12px 10px"><p style="font-size:26px;font-weight:600;line-height:1.2;margin:0;text-align:center">catalog</p></div><div style="position:absolute;box-sizing:border-box;left:24px;top:330px;width:276px;height:56px;background:#ffffff;border:2px solid #5b6b76;border-radius:12px;padding:12px 10px"><p style="font-size:26px;font-weight:600;line-height:1.2;margin:0;text-align:center">recommender</p></div><div style="position:absolute;box-sizing:border-box;left:24px;top:480px;width:276px;height:56px;background:#ffffff;border:2px solid #5b6b76;border-radius:12px;padding:12px 10px"><p style="font-size:26px;font-weight:600;line-height:1.2;margin:0;text-align:center">profile</p></div><hr style="position:absolute;left:24px;top:150px;width:276px;border-top:2px solid #5b6b76"></div>
+</div>
+</div>
+<aside>About 2.5 minutes including the demo (this slide and the next are 5 minutes together: architecture and demo). First, about a minute on the diagram. The line under the title does not need reading, it is for the reviewers; if there is time, say: "Four containers on AWS, more than 720 tests in CI, and every merge deploys itself." The web app is the only public entry, and it talks to three small FastAPI services over HTTP and JSON. Catalog publishes the menu: restaurants, dishes, tags and vectors. Profile holds the demo user's favorites, bans, soft preferences and mock orders. The Recommender is in the middle: it holds the agent, the in-memory index and the sessions. It reads the menu from Catalog and the profile from Profile over HTTP (the two short arrows up and down), keeps sessions in its own schema, and it is the only service that calls the LLM, so it can fail or restart without touching menu or user data. One PostgreSQL, one schema per service: each service reads only its own schema, and everything else goes over HTTP. Model calls go to Amazon Bedrock (Claude Haiku 4.5 for the agent, Titan V2 for embeddings), and every LLM call is traced in Langfuse with its token cost. Then switch to the browser (about 1.5 minutes): 1. Onboarding: two or three favorite cuisines and one exclusion; say this is saved in Profile. 2. The first two dishes: the Recommender read the profile from Profile and the menu from Catalog; read one reason aloud. Then back to the slides, next slide. If asked why three services: a deliberate boundary around the LLM key and the slow calls; at this size a modular monolith would also work.</aside>
+</section>

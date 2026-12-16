@@ -1,0 +1,19 @@
+<section id="retrieve" class="light" data-transition="fade">
+<p class="eyebrow">Backend · retrieval</p>
+<h2>Retrieve in code, reason with the LLM</h2>
+<p class="t" style="margin:12px 0 0">Code finds the right dishes first. The LLM only chooses among them and explains.</p>
+<div style="display:flex;gap:56px;margin-top:28px;height:600px">
+<div style="width:1000px;display:flex;flex-direction:column;justify-content:space-between">
+<div style="display:flex;gap:28px"><p style="width:64px;height:64px;border-radius:32px;background:#f2b518;font-size:34px;font-weight:700;text-align:center;line-height:64px;margin:0">A</p><div style="width:900px"><h3 style="margin:0 0 6px 0">Embed</h3><p class="t">Titan V2 turned each dish into 1024 numbers once, ahead of time. At request time only the user’s own words are embedded.</p></div></div>
+<div style="display:flex;gap:28px"><p style="width:64px;height:64px;border-radius:32px;background:#f2b518;font-size:34px;font-weight:700;text-align:center;line-height:64px;margin:0">B</p><div style="width:900px"><h3 style="margin:0 0 6px 0">Retrieve</h3><p class="t">The dish vectors sit in memory (NumPy, refreshed from Catalog every 5 minutes). Similar meaning means a close vector: the nearest dishes win.</p></div></div>
+<div style="display:flex;gap:28px"><p style="width:64px;height:64px;border-radius:32px;background:#f2b518;font-size:34px;font-weight:700;text-align:center;line-height:64px;margin:0">C</p><div style="width:900px"><h3 style="margin:0 0 6px 0">Filter and score</h3><p class="t">Drop bans and shown dishes, then score: similarity, session tags, long-term taste, novelty.</p></div></div>
+<div style="display:flex;gap:28px"><p style="width:64px;height:64px;border-radius:32px;background:#f2b518;font-size:34px;font-weight:700;text-align:center;line-height:64px;margin:0">D</p><div style="width:900px"><h3 style="margin:0 0 6px 0">Ground the LLM</h3><p class="t">Only the top 10 dishes go into the prompt, and its reasons can cite only those.</p></div></div>
+</div>
+<div style="width:608px;display:flex;flex-direction:column;gap:24px">
+<div class="card" style="flex:1 1 0;display:flex;flex-direction:column;justify-content:center"><p class="stat" style="font-size:40px;line-height:1.1;margin:0 0 8px;color:#17212b">1,000</p><p class="t">dishes from about 50 restaurants. Synthetic menu data.</p></div>
+<div class="card" style="flex:1 1 0;display:flex;flex-direction:column;justify-content:center"><h3 style="margin:0 0 8px 0">Learns as you click</h3><p class="t">Thumbs move the session vector. Orders update long-term taste.</p></div>
+<div class="card" style="flex:1 1 0;display:flex;flex-direction:column;justify-content:center"><h3 style="margin:0 0 8px 0">Closed vocabulary</h3><p class="t">Tags outside the list are rejected, whoever wrote them.</p></div>
+</div>
+</div>
+<aside>About 1.5 minutes. This is RAG without a vector database: look up the right dishes first, then let the LLM write from them. The dishes were embedded once, ahead of time, with Amazon Titan V2 and stored in Catalog. Per request only the user’s free text is embedded, with the same model, so both live in one vector space. The Recommender keeps the vectors in a NumPy array in memory, loaded from Catalog and refreshed every five minutes, which is plenty for 1,000 dishes and avoids another database. Candidates are filtered by exclusions, then scored by similarity to the session’s want vector plus tag matches, long-term taste and a small novelty bonus. Only the top ten go into the prompt, so the model’s reasons can be checked against them. On the right: the session learns from thumbs (Rocchio-style update of the want vector), answers change tag weights, and mock orders update long-term taste. Every tag comes from a closed vocabulary, so a hallucinated tag is rejected. The data is synthetic (MenuVision dataset, about 1,000 dishes) with illustrative photos.</aside>
+</section>
