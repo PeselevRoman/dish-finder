@@ -11,13 +11,14 @@ Most resources bill every hour they exist. The server and the database can be st
 1. EC2 → select `dish-finder` → Instance state → **Stop instance**.
 2. RDS → select `dish-finder-db` → Actions → **Stop temporarily**.
 3. What still bills: the ALB, both disks/storage, the public IPv4 address of the ALB. Look at `00-overview.md` for your numbers.
-4. **AWS restarts a stopped RDS database after 7 days.** Put a reminder in your calendar for day 6, and stop it again. If you miss it, the budget alert (runbook 01) and the RDS console status ("Available") tell you.
+4. **AWS restarts a stopped RDS database after 7 days.** Put a reminder in your calendar for day 6, and stop it again. If you miss it, the RDS console status ("Available") tells you; the budget alert (runbook 01, optional) does too if you set it up.
 
 ### Wake (before a demo, allow 10 minutes)
 1. RDS → Start; wait for status **Available** (several minutes).
 2. EC2 → Start. The containers start by themselves (`restart: unless-stopped`); the public IP changes, which does not matter because the ALB finds the instance by its id.
 3. EC2 → Target groups → `dish-finder-web` → wait until the instance is **healthy**.
 4. Run the smoke test with `--wait 300` (runbook 10).
+5. A merge to `main` while the site was parked makes its CD run fail (the server was stopped). Rerun CD after the wake: Actions → CD → Run workflow.
 
 ### Long break (weeks): delete the load balancer
 1. Write down these settings (they are what you need to recreate it): name `dish-finder-alb`; internet-facing; subnets `public-a`, `public-b`; security group `dish-finder-alb-sg`; listener 443 → target group `dish-finder-web` with the ACM certificate for `dishfinder.oz-ai.click`; listener 80 → redirect to 443; DNS record `dishfinder` → the ALB.

@@ -13,11 +13,11 @@ Tell GitHub which AWS role and which server to use, and run the deploy workflow 
    - `AWS_REGION` = `us-east-1`
    - `EC2_INSTANCE_ID` = `i-…` from runbook 06.
 3. Check the `dish-finder-deploy` policy has the real instance id (runbook 03, B4).
-4. Actions → workflow **CD** → **Run workflow** (branch `main`). The log of the step "Run deploy script on EC2 via SSM" shows the deploy output and ends with `Deploy status: Success`. If it says `AccessDenied`, the role trust (`sub` = `repo:PeselevRoman@97097372/dish-finder@1475139256:environment:production`, with the owner and repository ids; see runbook 03) or policy is wrong. If the run waits forever on "Waiting for approval", the environment has a required reviewer: approve it or remove the rule.
+4. Actions → workflow **CD** → **Run workflow** (branch `main`). The log of the step "Run deploy script on EC2 via SSM" shows the deploy output and ends with `Deploy status: Success`. If it says `AccessDenied`, the role trust (`sub` = `repo:PeselevRoman@97097372/dish-finder@1475139256:environment:production`, with the owner and repository ids; see runbook 03) or policy is wrong. If the run waits forever on "Waiting for approval", the environment has a required reviewer: approve it or remove the rule. Many repeated `Assuming role with OIDC` lines mean the role trust refuses GitHub's token: cancel the run and read the real `sub` in CloudTrail (runbook 03, step 3). The run is slow only in that case.
 5. Merge a harmless change to `main` and watch CD start by itself.
 
 ## Check
-The workflow is green and `https://dishfinder.oz-ai.click/api/recommender/health` still answers after the deploy.
+The workflow is green and `https://dishfinder.oz-ai.click/api/recommender/health` still answers after the deploy. Known limit: a failed health check after start leaves the new containers running (no automatic rollback); a failed build or migration leaves the old containers running.
 
 ## Cost
 Free (GitHub Actions minutes for a public repository, SSM Run Command, OIDC).
