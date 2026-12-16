@@ -1,5 +1,7 @@
 # Dish Finder: AI food helper for a Wolt-like app
 
+**Status (2026-12-16):** the Must scope is built and deployed (M7, live since 2026-12-12). This document describes the build; where the first plan differed, the text says what was built. Stretch items (§11) are not built.
+
 ## 1. Business
 
 - **Product:** an AI helper inside a food-delivery marketplace like Wolt.
@@ -114,7 +116,7 @@ flowchart LR
 
 **`search_dishes` in detail**
 1. **Filter (code):** remove dishes matching persistent exclusions (banned restaurant or dish, hated ingredient), session-required/excluded tags, and dishes already shown in this session.
-2. **Score (code):** `score = w1·cos(want_vec, dish_vec) + w2·tag_match(session) + w3·long_term_prefs + w4·novelty`, where novelty is a small bonus for restaurants the user hasn't ordered from.
+2. **Score (code):** `score = 1.0·cos(want_vec, dish_vec) + 0.5·(share of the session's preferred tags the dish has) + 0.5·(session yes/no and thumb tag weights) + 0.3·long_term_prefs + 0·novelty`. The preferred tags come from this session's free text or answers, not from long-term taste. The novelty term (a bonus for restaurants the user has not ordered from) is wired but off in the MVP (weight 0, D50).
 3. **Return** 10 eligible candidates: the best dish of each restaurant first, filled up to 10 with the next-best dishes.
 
 **Agent node** (one LLM call per user action)
@@ -136,7 +138,7 @@ flowchart LR
 - Accept only unique IDs from the shortlist. Re-check exclusions and already-shown status, and allow at most one dish per restaurant per set, relaxed only when fewer than the requested number of restaurants are eligible, so a set always has the requested size when enough eligible dishes exist.
 - On timeout (2.5 s per LLM call, no retries), invalid JSON, invalid IDs or any other LLM failure, fall back to score order. The response then has `source: "fallback"` (see the API notes for when `source` is meaningful).
 - **The agent never decides eligibility.**
-- Return 2 suggestions initially and 3–4 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
+- Return 2 suggestions initially and 3 after each feedback round, when enough candidates exist. If none remain, say why and offer to relax session preferences.
 
 **Session updates**
 - **Thumbs:** Rocchio-style update, `want_vec += α·dish_vec` (👍) or `want_vec −= β·dish_vec` (👎), then normalize, and adjust the dish's tag weights. Session only.
@@ -192,7 +194,7 @@ A missing ingredient tag does not mean a dish is free of that ingredient.
 | FR1 | Complete onboarding for the demo profile: favorite cuisines and persistent exclusions (dish favorites from earlier profiles stay editable in Settings) |
 | FR2 | View and edit favorites, soft preferences and exclusions in settings |
 | FR3 | Return 2 initial dish suggestions with reasons and photos, when eligible dishes exist |
-| FR4 | 👍/👎 update session intent and also nudge long-term weights slightly (cuisine, dish type, ingredients, bounded); thumbs alone never create bans; return 3–4 new suggestions |
+| FR4 | 👍/👎 update session intent and also nudge long-term weights slightly (cuisine, dish type, ingredients, bounded); thumbs alone never create bans; return 3 new suggestions |
 | FR5 | Refinement repeats without limit; the user can mix thumbs, questions and free text in any order |
 | FR6 | The agent asks a yes/no question when candidates are too spread; the user can also request one. Answers change session preferences only |
 | FR7 | Free text is parsed into validated required, excluded and preferred tags and embedded for retrieval |
@@ -283,8 +285,9 @@ flowchart LR
 | Property | Random catalogs and preferences: no result ever violates constraints, even when the mocked LLM returns banned, unknown, duplicate or non-candidate IDs | `hypothesis` |
 | Agent graph | Routing with a mocked LLM: free text → parse path; "ask" → question; "recommend" → validate | LangGraph with fake LLM |
 | Fallback | Timeout, invalid JSON, invalid IDs → score order; parser failure → "please rephrase" | Mocked LLM client |
-| AI evaluation | ~20 fixed scenarios, each with acceptance criteria (e.g. "vegetarian, spicy, not Italian"). Metrics: constraint compliance, **hit@2** (at least one top-2 dish meets the criteria), restaurant diversity, and ungrounded-reason rate. Each scenario runs with the agent and with score order only | Real model, on demand; results in Langfuse |
+| AI evaluation | 23 fixed scenarios (18 for tuning, 5 held out), each with acceptance criteria (e.g. "vegetarian, spicy, not Italian"). Metrics: constraint compliance, **hit@2** (at least one top-2 dish meets the criteria), restaurant diversity, and ungrounded-reason rate. Each scenario runs with the agent and with score order only | Real model, on demand; results and decisions in `docs/eval.md` |
 | Performance | Retrieval + scoring on 10,000 dishes, without model or network calls | pytest-benchmark |
+| Browser (web) | Keyboard focus and the demo flow in a real browser | Playwright (`web/e2e`) |
 | E2E smoke | Deployed flow: onboarding → suggestions → feedback, question, free text → Never show → mock order → updated preferences | After each deploy |
 
 CI runs unit, API/integration, property, agent-graph and fallback tests on every PR, with the LLM, Langfuse and Unsplash mocked. AI evaluation, benchmarks and E2E run separately.
@@ -313,3 +316,5 @@ CI runs unit, API/integration, property, agent-graph and fallback tests on every
 | 10-12 | E2E on EC2, AI evaluation, prompt and weight tuning, 10k benchmark |
 | 11-12 | Buffer |
 | 12-12 | Freeze, update spec, submit |
+
+Status: every Must item is built. The M7 deploy went live on 12-12 (dates above are the original plan).

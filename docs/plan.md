@@ -183,5 +183,5 @@ Deferred minors (found in the final M7 review, not fixed; see the rule in `CLAUD
 Only if M0–M7 are merged and deployed. Stretch candidates, in order: CloudWatch alarms → OpenAPI contract tests → SQS menu upload.
 
 ## M9: Freeze ⬜
-- [ ] Update `docs/spec.md` to match what was built
-- [ ] README: what it is, how to run it, the deployed URL, a demo script for the 20-minute review
+- [x] Update `docs/spec.md` to match what was built (2026-12-16: scoring formula, next-set size, 23 scenarios, browser tests, status note)
+- [x] README: what it is, how to run it, the deployed URL, a demo script (2026-12-16; the demo script has no time length)

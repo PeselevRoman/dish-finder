@@ -2,6 +2,7 @@
 
 AI food helper for a Wolt-like app: suggests individual dishes, refined by 👍/👎, yes/no questions and free text. Mid-course project (Oz V'Ruach AI backend course). Part 2 (implementation) is due **12-12-2026**; staff review is on **15-12-2026**.
 
+- **Live site:** https://dishfinder.oz-ai.click (parked between demos; see Deployment)
 - **Spec (source of truth):** `docs/spec.md`
 - **Why things are the way they are:** `docs/decisions.md`. Read it before proposing a design change.
 - **What to build next:** `docs/plan.md`. Work one milestone at a time.
@@ -56,6 +57,20 @@ Each service has its own `app/`, `tests/`, `Dockerfile`, `pyproject.toml` and Al
 - Ask before adding a new service, a new AWS resource or a heavy dependency.
 - Prefer simple, explicit code over frameworks. Must-have scope comes before any stretch item (spec §11).
 
+## Demo script
+
+Run it on the live site, or locally after the services are up. Start from onboarding ("Use demo profile" resets the demo user).
+
+1. **Onboarding:** on `/onboarding`, pick a few cuisines from the photo tiles, or click "Use demo profile".
+2. **First suggestions:** `/` shows 2 dishes, each with a reason. Point out the restaurant and the reason text.
+3. **Thumbs:** 👍 one dish and 👎 another. The next set changes.
+4. **Never show:** choose "Never show..." on a dish and pick the restaurant. It does not come back in later sets.
+5. **Question:** when the helper is unsure, it asks a yes/no question. Answer it or skip it.
+6. **Free text:** type something like "something light, not pizza". Text it cannot map gets a rephrase message and changes nothing.
+7. **Order:** open a dish and place a mock order, then look at `/settings` for the learned preferences.
+
+The results reflect catalog tags only. The helper is not an allergy tool (spec §2).
+
 ## Commands
 
 Run locally with no Docker. Services use ports 8001-8003 and the web app uses 3000.
@@ -63,6 +78,7 @@ Run locally with no Docker. Services use ports 8001-8003 and the web app uses 30
 ```
 # one-time setup (needs uv and Node 22)
 (cd libs/common && uv sync)
+(cd libs/embeddings && uv sync)
 (cd services/catalog && uv sync)
 (cd services/profile && uv sync)
 (cd services/recommender && uv sync)
@@ -149,7 +165,7 @@ The layout is Desktop by default (cards in a row). Open the app with `?phone=1` 
 
 Tech view is off by default. Open the app with `?tech=1` (for example `http://localhost:3000/?tech=1`) to turn it on; `?tech=0` turns it off. The choice is remembered for the browser tab (`sessionStorage`, `df.tech`). When it is on, each card has a "How it was picked" slip and a session strip shows the session state from `GET /sessions/{id}/debug`.
 
-Web tests cover the client logic in `web/lib/`; components have no unit tests and there is no Playwright yet (M6).
+Web unit tests (Vitest) cover the client logic in `web/lib/`; components have no unit tests. Browser tests (Playwright) are in `web/e2e`: keyboard focus and the demo flow, run with `npm run e2e` (needs the services running).
 
 ### Recommender (local)
 
