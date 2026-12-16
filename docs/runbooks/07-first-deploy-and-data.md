@@ -30,7 +30,9 @@ RDS is in a private subnet, so your machine cannot reach it directly. Instead of
 5. Clean up: `rm /root/catalog.dump` on the server and `catalog.dump` on your machine; in S3 delete the object and then the bucket; in IAM delete the `dish-finder-dump-read` inline policy.
 
 ### C. First deploy (on the server)
-1. `bash /opt/dish-finder/infra/deploy/deploy.sh` — the first run builds the images (several minutes) and runs the migrations. It ends with `deploy ok`. If it fails, read the last lines: a failed migration or health check names the step.
+The M7 code must be on `main` before this step: `deploy.sh` resets the server to `origin/main`, and until that merge `main` still has the M0 placeholder script, which fails with `ParameterNotFound`.
+
+1. `bash /opt/dish-finder/infra/deploy/deploy.sh` — the first run builds the images (several minutes) and runs the migrations. It ends with `deploy ok`. If it fails, read the last lines: a failed migration or health check names the step. A failed health check after start leaves the new containers running (there is no automatic rollback); a failed build or migration leaves the old containers running.
 2. Check the stack: `curl -s localhost:3000/healthz`, `curl -s localhost:3000/api/catalog/health`.
 3. Check the data (the catalog container answers on its own port, 8000, inside the Docker network):
    ```
@@ -39,10 +41,16 @@ RDS is in a private subnet, so your machine cannot reach it directly. Instead of
    ```
 
 ## Check
-Step C.3 prints `1000 amazon.titan-embed-text-v2:0 1024`. `docker ps` shows four containers running (web, catalog, profile, recommender). In CloudWatch → Log groups → `dish-finder` you see log streams for each service.
+Step C.3 prints `1000 amazon.titan-embed-text-v2:0 1024`. `docker ps` shows four containers running (web, catalog, profile, recommender). In CloudWatch → Log groups → `dish-finder` you see log streams for each service. On the server use `docker ps` and `docker logs <name>`: `docker compose ps` and `docker compose logs` need `DATABASE_URL` and `AWS_REGION` exported first, because the compose file requires them.
 
 ## Cost
 No new resource. Bedrock is not called by the deploy.
+
+## First-run errors (seen 2026-12-12)
+- `invalid sslmode value "require   "`: trailing spaces in `DATABASE_URL`. Re-save the parameter with no spaces (runbook 04).
+- `password authentication failed`: the password in `DATABASE_URL` does not match RDS, or has `#`, `?`, `%` or `:` that is not percent-encoded (runbook 05).
+- `database "dishfinder" does not exist`: the database was not created. Connect to the `postgres` database and run `CREATE DATABASE dishfinder;` (runbook 05).
+- The app answers 503 `UNAVAILABLE` for a bad `DATABASE_URL`, not a password error: database errors are treated as an outage. Check the URL first when you see 503.
 
 ## Undo
 Drop the schemas in RDS (`DROP SCHEMA catalog CASCADE;` etc.) to start over, or delete the database (runbook 05).
