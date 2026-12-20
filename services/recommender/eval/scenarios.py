@@ -65,6 +65,28 @@ def _tags(sid: str, values: list[str]) -> frozenset[str]:
     return frozenset(out)
 
 
+def _cuisines(sid: str, values: list[str]) -> tuple[str, ...]:
+    _tags(sid, [f"cuisine:{v}" for v in values])
+    return tuple(values)
+
+
+def _ingredients(sid: str, values: list[str]) -> frozenset[str]:
+    _tags(sid, [f"ingredient:{v}" for v in values])
+    return frozenset(values)
+
+
+def _weights(sid: str, raw: Mapping[str, float]) -> dict[str, float]:
+    _tags(sid, list(raw))  # validates every key
+    return {k: float(v) for k, v in raw.items()}
+
+
+def _dish_ids(sid: str, values: list) -> tuple[int, ...]:
+    for v in values:
+        if not isinstance(v, int) or isinstance(v, bool):
+            raise TypeError(f"scenario {sid}: favorite_dish_ids must be integers, got {v!r}")
+    return tuple(values)
+
+
 def _answers(sid: str, raw: Mapping[str, float]) -> dict[str, float]:
     _tags(sid, list(raw))  # validates every tag
     return {k: float(v) for k, v in raw.items()}
@@ -101,10 +123,10 @@ def load_scenarios(path: Path) -> list[Scenario]:
                 id=sid,
                 name=raw["name"],
                 split=split,
-                favorite_dish_ids=tuple(raw.get("favorite_dish_ids", [])),
-                favorite_cuisines=tuple(raw.get("favorite_cuisines", [])),
-                hated_ingredients=frozenset(raw.get("hated_ingredients", [])),
-                tag_weights=dict(raw.get("tag_weights", {})),
+                favorite_dish_ids=_dish_ids(sid, raw.get("favorite_dish_ids", [])),
+                favorite_cuisines=_cuisines(sid, raw.get("favorite_cuisines", [])),
+                hated_ingredients=_ingredients(sid, raw.get("hated_ingredients", [])),
+                tag_weights=_weights(sid, raw.get("tag_weights", {})),
                 answers=_answers(sid, raw.get("answers", {})),
                 required=_tags(sid, raw.get("required", [])),
                 excluded=_tags(sid, raw.get("excluded", [])),
