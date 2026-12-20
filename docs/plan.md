@@ -126,13 +126,13 @@ Status: done and merged (built 2026-12-09). Results, limits and the rerun comman
 **Done when:** eval results are in the repo (`docs/eval.md`) and the local E2E smoke passes.
 
 Deferred minors (found in the M6 reviews, not fixed; see the rule in `CLAUDE.md`):
-- [ ] `web/e2e/keyboard.spec.ts`: the focus-ring detector counts any non-`none` `box-shadow` as a ring, so a Tailwind `ring-*` class (including `ring-transparent`) can hide a removed outline. Compare the shadow before and after focus instead
-- [ ] `web/e2e/keyboard.spec.ts`: the two layout tests sit inside a `for` loop without indentation (no formatter is configured for the web code)
-- [ ] `scripts/e2e_smoke.py`: the "ask me a question" step fails when the agent legitimately has nothing to ask (`NOTHING_TO_ASK_MESSAGE`); accept a suggestions answer with a message
+- [x] `web/e2e/keyboard.spec.ts`: the focus-ring detector counts any non-`none` `box-shadow` as a ring, so a Tailwind `ring-*` class (including `ring-transparent`) can hide a removed outline. Compare the shadow before and after focus instead
+- [x] `web/e2e/keyboard.spec.ts`: the two layout tests sit inside a `for` loop without indentation (no formatter is configured for the web code)
+- [x] `scripts/e2e_smoke.py`: the "ask me a question" step fails when the agent legitimately has nothing to ask (`NOTHING_TO_ASK_MESSAGE`); accept a suggestions answer with a message
 - [x] `scripts/e2e_smoke.py`: an unexpected response shape (`KeyError` on `kind` or `learning`) escapes `main` as a traceback with no summary; catch `Exception` next to `Abort` (done in M7)
 - [x] `scripts/e2e_smoke.py` and `web/e2e/helpers.ts`: both reset the demo profile at whatever URL they are given. Add a `--yes-reset` flag or a warning for a non-localhost URL before the M7 run against the deployed app. Done in M7 for the script (`--yes-reset`); `web/e2e/helpers.ts` is hard-coded to `127.0.0.1`, so it needs nothing
-- [ ] `eval/scenarios.py`: `hated_ingredients`, `favorite_cuisines` and `tag_weights` are not validated (a typo silently turns a constraint into a no-op), and `favorite_dish_ids` is not checked against the snapshot
-- [ ] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
+- [x] `eval/scenarios.py`: `hated_ingredients`, `favorite_cuisines` and `tag_weights` are not validated (a typo silently turns a constraint into a no-op), and `favorite_dish_ids` is not checked against the snapshot
+- [x] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
 - [x] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7). Done in M7: an INFO log line `grounding guard replaced N of M reasons`; no trace field
 - [ ] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`)
 - [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason

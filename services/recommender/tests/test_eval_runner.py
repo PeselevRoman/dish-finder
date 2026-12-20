@@ -1,3 +1,5 @@
+import pytest
+
 from app.agent.llm import LlmError
 from app.index import CatalogIndex
 from eval.runner import CountingLlm, profile_for, run_scenario
@@ -25,7 +27,8 @@ def test_score_mode_withholds_the_agent_call_but_parses_free_text():
     rec = run_scenario(s, _index(), "score", llm)
 
     assert _tools(llm) == ["set_intent"]
-    assert rec.sources == ["fallback", "fallback"]
+    # Round 1 is withheld; round 2 has nothing left to pick (exhausted), so the agent is not called.
+    assert rec.sources == ["withheld", "exhausted"]
     assert all(d in {2, 4} for d in rec.rounds[0] + rec.rounds[1])
     assert rec.required_tags == ("cuisine:thai",)
 
@@ -49,6 +52,11 @@ def test_llm_error_is_recorded_as_fallback_with_picks_still_present():
 
     assert rec.sources == ["fallback", "fallback"]
     assert [len(r) for r in rec.rounds] == [2, 3]
+
+
+def test_unknown_favorite_dish_id_is_rejected():
+    with pytest.raises(ValueError, match="not in the snapshot"):
+        run_scenario(_scenario(favorite_dish_ids=(999,)), _index(), "agent", None)
 
 
 def test_no_llm_runs_score_order_without_repeats():

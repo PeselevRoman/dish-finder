@@ -86,3 +86,32 @@ def test_bad_answer_tag_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="a.*atlantis"):
         load_scenarios(path)
+
+
+def test_unknown_cuisine_in_favorites_rejected(tmp_path):
+    body = '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\nfavorite_cuisines = ["atlantis"]\n'
+    with pytest.raises(ValueError, match="atlantis"):
+        load_scenarios(_write(tmp_path, body))
+
+
+def test_unknown_hated_ingredient_rejected(tmp_path):
+    body = (
+        '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\nhated_ingredients = ["unobtainium"]\n'
+    )
+    with pytest.raises(ValueError, match="unobtainium"):
+        load_scenarios(_write(tmp_path, body))
+
+
+def test_unknown_tag_weight_key_rejected(tmp_path):
+    body = (
+        '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\n'
+        'tag_weights = { "cuisine:atlantis" = 1.0 }\n'
+    )
+    with pytest.raises(ValueError, match="atlantis"):
+        load_scenarios(_write(tmp_path, body))
+
+
+def test_favorite_dish_ids_must_be_integers(tmp_path):
+    body = '[[scenario]]\nid = "a"\nname = "A"\nsplit = "tune"\nfavorite_dish_ids = ["12"]\n'
+    with pytest.raises(TypeError, match="integers"):
+        load_scenarios(_write(tmp_path, body))
