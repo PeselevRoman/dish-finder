@@ -1,5 +1,7 @@
 # Surprise Me Implementation Plan
 
+**Status:** deferred by the owner on 2026-12-20. Not to be started until the owner reopens it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A slider from "my usual" (0) to "anything" (1). The higher the value, the more of each set comes from eligible dishes outside the usual score order, chosen at random.

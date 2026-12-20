@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Migrations are forward-only. **Ruling:** a rollback restores code, not the database. This is safe only when the migration that the failed deploy applied is backward compatible with the previous code. The plan adds a rule to the runbook, not a check in code.
+- Migrations are forward-only. **Accepted by the owner on 2026-12-20:** a rollback restores code, not the database. This is safe only when the migration that the failed deploy applied is backward compatible with the previous code. The plan adds a rule to the runbook, not a check in code.
 - The deploy lock (`DEPLOY_LOCK`, `flock -n`) stays held through the rollback.
 - Secrets are never echoed (`deploy.sh` header rule).
 

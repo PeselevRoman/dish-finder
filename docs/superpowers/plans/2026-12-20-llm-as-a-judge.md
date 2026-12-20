@@ -118,11 +118,12 @@ git add services/recommender/app/agent/graph.py services/recommender/app/setting
 git commit -m "feat(agent): optional judge node after validation"
 ```
 
-### Task 3: Measure the judge in the eval
+### Task 3: Measure improvement against cost
 
 **Files:**
 - Modify: `services/recommender/eval/runner.py` (a `judge` flag on `run_scenario`)
 - Create: `services/recommender/eval/judge_labels.toml` (40 reasons, hand-labelled supported / unsupported)
+- Modify: `docs/eval.md` (the results)
 - Test: `services/recommender/tests/test_eval_judge.py`
 
 **Interfaces:**
@@ -136,7 +137,16 @@ git commit -m "feat(agent): optional judge node after validation"
 
 **Ruling (cost):** the real eval run with the judge is a Bedrock run. It needs your approval before it starts, and its result goes in `docs/eval.md`.
 
+## Improvement against cost (owner's requirement)
+
+The judge ships only if the eval shows an improvement that is worth its cost. Run the same 23 scenarios with the judge off and on, and record in `docs/eval.md`:
+- the improvement: the ungrounded-reason rate, and the string guard's false positives and misses, judged against the hand labels;
+- the cost: the extra LLM call's tokens and dollars per session, and the added latency;
+- the decision: ship, or leave the setting off. The result is written to `docs/decisions.md`.
+
+This also covers the grounding false positives (plan line 138): the judge is expected to remove them, and the eval must show whether it does.
+
 ## Deferred and open
 
 - The judge has no effect on `hit@2`, which scores dishes, not text. Its value shows only in the ungrounded-reason rate.
-- Whether a third call per action is acceptable is your decision (see Global Constraints).
+- Whether a third call per action is acceptable depends on the eval result above. If the judge ships, the budget rule in `docs/spec.md` must be amended in the same PR.

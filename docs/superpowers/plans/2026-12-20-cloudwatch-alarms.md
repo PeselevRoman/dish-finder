@@ -1,5 +1,7 @@
 # CloudWatch Alarms Implementation Plan
 
+**Status:** approved by the owner on 2026-12-20 (the SNS topic and the alarms in this plan). Not started: it runs when the owner asks.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Send an email when the deployed app logs errors at a rate that means something is broken.
@@ -12,7 +14,7 @@
 
 ## Global Constraints
 
-- Ask before adding a new AWS resource (`docs/spec.md` and README workflow rule). The first task creates SNS and CloudWatch resources, so it starts only after your approval.
+- Approved 2026-12-20: the SNS topic, the metric filters and the alarms in this plan. Any other new AWS resource still needs the owner's approval (`docs/spec.md` and README workflow rule).
 - Secrets: the email address for the subscription is not written to the repo. It is passed as an argument.
 - Costs: alarms and metric filters cost a few cents a month; record the figure in `docs/runbooks/00-overview.md`.
 

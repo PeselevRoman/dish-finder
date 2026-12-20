@@ -135,7 +135,7 @@ Deferred minors (found in the M6 reviews, not fixed; see the rule in `CLAUDE.md`
 - [ ] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
 - [x] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7). Done in M7: an INFO log line `grounding guard replaced N of M reasons`; no trace field
 - [ ] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`)
-- [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason
+- [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason. Left for now: handled by the LLM-as-a-judge plan (`docs/superpowers/plans/2026-12-20-llm-as-a-judge.md`)
 
 ## M7: Deploy to AWS 🟨
 Branch: `feat/m7-deploy`
@@ -164,7 +164,7 @@ Deferred minors (found in the final M7 review, not fixed; see the rule in `CLAUD
 - [x] Known limit: a failed health check leaves the new, broken containers running (no rollback); only a failed build or migration leaves the old stack untouched. Write it in the deploy runbooks
 - [x] `infra/docker-compose.yml` and `docker-compose.aws.yml`: `${DATABASE_URL:?}` and `${AWS_REGION:?}` make ad-hoc `docker compose ps/logs` on the host fail unless the parameters are exported. Say in runbook 07 to use `docker ps` / `docker logs`
 - [x] `infra/docker-compose.yml`: `AWS_REGION: ${AWS_REGION:-}` and `LANGFUSE_*: ${…:-}` pass an empty string (boto3 rejects `region_name=""`; an empty `LANGFUSE_HOST` may confuse the SDK). Use value-less pass-through keys
-- [ ] `libs/common/src/dish_common/errors.py`: the 503 handler also covers non-outage `OperationalError` (wrong password, missing database, missing `sslmode`), so a bad `DATABASE_URL` looks like an outage; there is no test for `InterfaceError`. Mention it in the runbook 07 troubleshooting Test for `InterfaceError` added; the classification (a bad password still gives 503) is still open.
+- [ ] `libs/common/src/dish_common/errors.py`: the 503 handler also covers non-outage `OperationalError` (wrong password, missing database, missing `sslmode`), so a bad `DATABASE_URL` looks like an outage; there is no test for `InterfaceError`. Mention it in the runbook 07 troubleshooting Test for `InterfaceError` added; the classification (a bad password still gives 503) is still open. Planned in `docs/superpowers/plans/2026-12-20-minor-fixes.md`.
 - [x] `docs/runbooks/05-rds.md` and `04-ssm-parameters.md`: say "Credentials management: Self managed" (the default Secrets Manager rotation breaks the stored `DATABASE_URL`), and that a password with `#`, `?`, `%` or `:` must be percent-encoded or chosen from letters and digits
 - [x] `docs/runbooks/06-ec2.md`: add a check that the instance metadata hop limit is at least 2 (containers fetch role credentials through it; with 1, Bedrock calls fail and the agent silently falls back)
 - [x] `docs/runbooks/11-park-and-wake.md`: it points to the budget alert (runbook 01, now optional); add that a merge to `main` while parked makes CD fail, so rerun CD after waking
