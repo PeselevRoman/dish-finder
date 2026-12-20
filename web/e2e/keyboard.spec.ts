@@ -30,11 +30,12 @@ async function tabThrough(page: Page, max: number): Promise<Stop[]> {
   return stops;
 }
 
-test("onboarding: Tab reaches Skip for now and every stop shows a focus ring", async ({ page }) => {
+test("onboarding: Tab reaches Skip for now within the first few stops and every stop shows a focus ring", async ({ page }) => {
   await page.goto("/onboarding");
   await expect(page.getByRole("button", { name: "Skip for now" })).toBeVisible();
   await expect(page.getByText("Loading cuisines")).toHaveCount(0);
   const stops = await tabThrough(page, 90);
+  expect(stops.slice(0, 3).map((s) => s.label)).toContain("Skip for now");
   expect(stops.map((s) => s.label)).toContain("Skip for now");
   expect(stops.filter((s) => !s.ring).map((s) => s.label)).toEqual([]);
 });
