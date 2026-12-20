@@ -125,6 +125,7 @@ export default function OnboardingPage() {
             <h2 className="m-0 text-xl">Pick cuisines you love</h2>
             <p className="m-0 mt-1 text-muted">Choose at least one. We use them to pick dishes you will like.</p>
           </div>
+          {skipButton}
           {problem && <ProblemBanner problem={problem} onRetry={retry} />}
           {tiles === null && !problem && <p className="text-muted">Loading cuisines…</p>}
           {tiles !== null && tiles.length === 0 && <p className="text-muted">No cuisines are available yet.</p>}
@@ -157,7 +158,6 @@ export default function OnboardingPage() {
           <button type="button" className={primary} disabled={selected.length === 0 || busy} onClick={saveFavorites}>
             Continue
           </button>
-          {skipButton}
         </>
       ) : (
         <>

@@ -134,7 +134,7 @@ Deferred minors (found in the M6 reviews, not fixed; see the rule in `CLAUDE.md`
 - [x] `eval/scenarios.py`: `hated_ingredients`, `favorite_cuisines` and `tag_weights` are not validated (a typo silently turns a constraint into a no-op), and `favorite_dish_ids` is not checked against the snapshot
 - [x] `eval/report.py`: in score mode every round counts as a fallback (the pick call is withheld), so a real parse failure there does not stand out; count only fallbacks with another cause
 - [x] `app/agent/graph.py`: a reason dropped by the grounding guard (D63) is not logged or traced; add a count so the share replaced can be watched in production (M7). Done in M7: an INFO log line `grounding guard replaced N of M reasons`; no trace field
-- [ ] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`)
+- [x] Onboarding: "Skip for now" comes after more than 40 tab stops (each cuisine tile has a photo credit link and a select button); consider moving the skip link up (owner's call, see `docs/eval.md`) Done: the skip link is now under the heading on the cuisine step; the keyboard test checks it is reached within three stops.
 - [ ] Grounding check (D63): comparisons to the user's request ("lighter than pad thai") and wording such as "smoky" for "smoked" are still flagged, so some good reasons become the plain catalog reason
 
 ## M7: Deploy to AWS 🟨
