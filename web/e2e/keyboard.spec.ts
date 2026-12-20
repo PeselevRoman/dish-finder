@@ -21,7 +21,13 @@ async function tabThrough(page: Page, max: number): Promise<Stop[]> {
       const label =
         el.getAttribute("aria-label") || el.innerText?.trim().split("\n")[0] || el.tagName;
       const outline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
-      const ring = outline || (style.boxShadow !== "none" && style.boxShadow !== "");
+      // A focus ring is a shadow that appears on focus: compare the shadow with and without focus.
+      // A transparent ring-* shadow is there either way, so it does not count.
+      const focusedShadow = style.boxShadow;
+      el.blur();
+      const unfocusedShadow = getComputedStyle(el).boxShadow;
+      el.focus({ preventScroll: true });
+      const ring = outline || focusedShadow !== unfocusedShadow;
       return { label, ring };
     });
     if (stop === null) break;
@@ -43,44 +49,48 @@ for (const [layout, url] of [
   ["desktop", "/"],
   ["phone", "/?phone=1"],
 ] as const) {
-test(`helper (${layout}): Tab reaches the thumbs, Never show, Order and the free text box`, async ({
-  page,
-  request,
-}) => {
-  await seedCuisines(request);
-  await page.goto(url);
-  const cards = await reachDishes(page);
-  const name = await cards.first().getByRole("heading").innerText();
+  test(`helper (${layout}): Tab reaches the thumbs, Never show, Order and the free text box`, async ({
+    page,
+    request,
+  }) => {
+    await seedCuisines(request);
+    await page.goto(url);
+    const cards = await reachDishes(page);
+    const name = await cards.first().getByRole("heading").innerText();
 
-  const stops = await tabThrough(page, 60);
-  const labels = stops.map((s) => s.label);
-  for (const wanted of [
-    `Like ${name}`,
-    `Dislike ${name}`,
-    "Never show…",
-    "Order",
-    "Ask me a question",
-    "Describe what you want",
-  ]) {
-    expect(labels, `Tab never reached "${wanted}"`).toContain(wanted);
-  }
-  // Order of one card: Like, Dislike, Never show, Order.
-  const at = (l: string) => labels.indexOf(l);
-  expect(at(`Like ${name}`)).toBeLessThan(at(`Dislike ${name}`));
-  expect(at(`Dislike ${name}`)).toBeLessThan(at("Never show…"));
-  expect(at("Never show…")).toBeLessThan(at("Order"));
-  expect(stops.filter((s) => !s.ring).map((s) => s.label)).toEqual([]);
-});
+    const stops = await tabThrough(page, 60);
+    const labels = stops.map((s) => s.label);
+    for (const wanted of [
+      `Like ${name}`,
+      `Dislike ${name}`,
+      "Never show…",
+      "Order",
+      "Ask me a question",
+      "Describe what you want",
+    ]) {
+      expect(labels, `Tab never reached "${wanted}"`).toContain(wanted);
+    }
+    // Order of one card: Like, Dislike, Never show, Order.
+    const at = (l: string) => labels.indexOf(l);
+    expect(at(`Like ${name}`)).toBeLessThan(at(`Dislike ${name}`));
+    expect(at(`Dislike ${name}`)).toBeLessThan(at("Never show…"));
+    expect(at("Never show…")).toBeLessThan(at("Order"));
+    expect(stops.filter((s) => !s.ring).map((s) => s.label)).toEqual([]);
+  });
 }
 
 test("the focus-ring check can fail: a button with its outline removed is reported", async ({
   page,
 }) => {
-  await page.setContent('<button style="outline:none">bare</button><button>plain</button>');
-  const stops = await tabThrough(page, 2);
+  await page.setContent(
+    '<button style="outline:none">bare</button><button>plain</button>' +
+      '<button style="outline:none;box-shadow:0 0 0 2px transparent">ringless</button>',
+  );
+  const stops = await tabThrough(page, 3);
   expect(stops.map((s) => [s.label, s.ring])).toEqual([
     ["bare", false],
     ["plain", true],
+    ["ringless", false],
   ]);
 });
 

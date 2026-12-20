@@ -32,6 +32,10 @@ class StepResult:
 RESULTS: list[StepResult] = []
 
 
+# app/agent/graph.py NOTHING_TO_ASK_MESSAGE: the agent's answer when it has no useful question.
+NOTHING_TO_ASK = "Nothing useful to ask right now."
+
+
 def reset() -> None:
     RESULTS.clear()
 
@@ -231,7 +235,12 @@ class Smoke:
             assert answered is not None
             check_step("skip returns dishes", answered["kind"] == "suggestions", answered["kind"])
         else:
-            check_step("the agent asked a question", False, f"kind was {ask['kind']}")
+            nothing = ask["kind"] == "suggestions" and ask.get("message") == NOTHING_TO_ASK
+            check_step(
+                "the agent asked a question, or had nothing to ask",
+                nothing,
+                f"kind was {ask['kind']}",
+            )
 
         relaxed = self.call("relax the session", "POST", f"{self.rec}/sessions/{sid}/relax", 200)
         assert relaxed is not None

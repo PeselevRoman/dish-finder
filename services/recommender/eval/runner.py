@@ -49,9 +49,11 @@ class CountingLlm:
         self.input_tokens = 0
         self.output_tokens = 0
         self.calls = 0
+        self.withheld = 0
 
     def call(self, system: str, user: str, tool: ToolSpec) -> LlmResult:
         if self._withhold and tool.name == AGENT_TOOL.name:
+            self.withheld += 1
             raise LlmError("agent call withheld for score-only mode")
         result = self._inner.call(system, user, tool)
         self.calls += 1
@@ -68,6 +70,8 @@ class RunRecord:
     reasons: dict[int, str] = field(default_factory=dict)
     # The model's own reasons before the grounding guard replaced some (what the eval scores).
     raw_reasons: dict[int, str] = field(default_factory=dict)
+    # Per round: "agent", "fallback" (a real failure), "withheld" (score-only mode, by design) or
+    # "exhausted" (no eligible dish left, so the agent was not called).
     sources: list[str] = field(default_factory=list)
     required_tags: tuple[str, ...] = ()
     matching: int | None = None
@@ -118,14 +122,25 @@ def run_scenario(
         pending_question=None,
         intent_text=None,
     )
+    unknown = [d for d in s.favorite_dish_ids if d not in index.meta]
+    if unknown:
+        raise ValueError(f"scenario {s.id}: favorite dish ids not in the snapshot: {unknown}")
     record = RunRecord(s.id, mode)
     for n in range(rounds):
         request = AgentRequest(free_text=s.free_text if n == 0 else None, allow_question=False)
+        withheld_before = counting.withheld if counting is not None else 0
         result = runner.run(state, request)
+        withheld = counting is not None and counting.withheld > withheld_before
         record.rounds.append([c.dish_id for c in result.picks])
         record.reasons.update(result.reasons)
         record.raw_reasons.update(result.raw_reasons)
-        record.sources.append(result.source)
+        if result.exhausted:
+            source = "exhausted"
+        elif withheld and result.source == "fallback":
+            source = "withheld"
+        else:
+            source = result.source
+        record.sources.append(source)
         if n == 0:
             record.matching = result.matching
         state = result.state
